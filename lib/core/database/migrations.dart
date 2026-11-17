@@ -1,0 +1,236 @@
+/// One step in the history of the database structure.
+class Migration {
+  const Migration({
+    required this.version,
+    required this.description,
+    required this.statements,
+  });
+
+  final int version;
+  final String description;
+
+  /// SQL commands run in order when this migration is applied.
+  final List<String> statements;
+}
+
+/// The full history of the database.
+///
+/// RULES (important for a database you will keep for years):
+///  1. Never edit a migration after you have run the app with it.
+///  2. To change the database, add a NEW migration with the next version.
+///  3. Money columns end in _minor and hold whole numbers (dirhams).
+///  4. Dates are stored as text: 'YYYY-MM-DD' for dates, ISO-8601 for times.
+class Migrations {
+  Migrations._();
+
+  static const List<Migration> all = [_v1, _v2, _v3];
+
+  static int get latestVersion => all.last.version;
+
+  // ---------------------------------------------------------------------
+  // Version 1: settings, accounts, categories, transactions
+  // ---------------------------------------------------------------------
+  static const Migration _v1 = Migration(
+    version: 1,
+    description: 'Core finance tables: accounts, categories, transactions',
+    statements: [
+      // Records which migrations have been applied.
+      '''
+CREATE TABLE schema_migrations (
+  version     INTEGER PRIMARY KEY,
+  description TEXT    NOT NULL,
+  applied_at  TEXT    NOT NULL
+)
+''',
+
+      // Simple key/value settings (currency, theme choice later, etc.).
+      '''
+CREATE TABLE app_settings (
+  key        TEXT PRIMARY KEY,
+  value      TEXT NOT NULL,
+  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+)
+''',
+      '''
+INSERT INTO app_settings (key, value) VALUES ('currency', 'QAR')
+''',
+
+      // Places where money lives: cash, bank, wallet.
+      // The current balance is NOT stored. It is calculated from
+      // opening_balance_minor + transactions, so it can never go out of sync.
+      '''
+CREATE TABLE accounts (
+  id                    INTEGER PRIMARY KEY AUTOINCREMENT,
+  name                  TEXT    NOT NULL UNIQUE,
+  type                  TEXT    NOT NULL CHECK (type IN ('cash', 'bank', 'wallet')),
+  currency_code         TEXT    NOT NULL DEFAULT 'QAR',
+  opening_balance_minor INTEGER NOT NULL DEFAULT 0,
+  is_archived           INTEGER NOT NULL DEFAULT 0 CHECK (is_archived IN (0, 1)),
+  created_at            TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  updated_at            TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+)
+''',
+
+      // Income categories and expense categories.
+      '''
+CREATE TABLE categories (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  name        TEXT    NOT NULL,
+  kind        TEXT    NOT NULL CHECK (kind IN ('income', 'expense')),
+  sort_order  INTEGER NOT NULL DEFAULT 0,
+  is_archived INTEGER NOT NULL DEFAULT 0 CHECK (is_archived IN (0, 1)),
+  UNIQUE (name, kind)
+)
+''',
+      '''
+INSERT INTO categories (name, kind, sort_order) VALUES
+  ('Salary',         'income',  1),
+  ('Overtime',       'income',  2),
+  ('Bonus',          'income',  3),
+  ('Gift',           'income',  4),
+  ('Business',       'income',  5),
+  ('Other Income',   'income',  6),
+  ('Food',           'expense', 1),
+  ('Transport',      'expense', 2),
+  ('Shopping',       'expense', 3),
+  ('Bills',          'expense', 4),
+  ('Medical',        'expense', 5),
+  ('Family',         'expense', 6),
+  ('Travel',         'expense', 7),
+  ('Education',      'expense', 8),
+  ('Other Expenses', 'expense', 9)
+''',
+
+      // Every money movement is ONE row here.
+      //   income   : money comes INTO account_id
+      //   expense  : money goes OUT OF account_id
+      //   transfer : money goes OUT OF account_id and INTO to_account_id
+      // A transfer has no category, so it can never be counted as
+      // income or expense in reports.
+      '''
+CREATE TABLE transactions (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  type          TEXT    NOT NULL CHECK (type IN ('income', 'expense', 'transfer')),
+  amount_minor  INTEGER NOT NULL CHECK (amount_minor > 0),
+  account_id    INTEGER NOT NULL REFERENCES accounts (id) ON DELETE RESTRICT,
+  to_account_id INTEGER REFERENCES accounts (id) ON DELETE RESTRICT,
+  category_id   INTEGER REFERENCES categories (id) ON DELETE RESTRICT,
+  occurred_on   TEXT    NOT NULL,
+  note          TEXT,
+  created_at    TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  updated_at    TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  CHECK (
+    (type = 'transfer'
+       AND to_account_id IS NOT NULL
+       AND to_account_id <> account_id
+       AND category_id IS NULL)
+    OR
+    (type IN ('income', 'expense')
+       AND to_account_id IS NULL
+       AND category_id IS NOT NULL)
+  )
+)
+''',
+      'CREATE INDEX idx_transactions_date ON transactions (occurred_on)',
+      'CREATE INDEX idx_transactions_account ON transactions (account_id)',
+      'CREATE INDEX idx_transactions_to_account ON transactions (to_account_id)',
+      'CREATE INDEX idx_transactions_category ON transactions (category_id)',
+      'CREATE INDEX idx_transactions_type_date ON transactions (type, occurred_on)',
+    ],
+  );
+
+  // ---------------------------------------------------------------------
+  // Version 2: accounts can have new types, and names ignore upper/lower case
+  //
+  // WHY: version 1 only allowed the types cash, bank and wallet inside the
+  // database itself, and SQLite cannot remove that rule from an existing
+  // table. So the accounts table is rebuilt once with the same columns,
+  // minus the fixed type list. The allowed types now live in the app code
+  // (account_type.dart), so a new type never needs a database change.
+  // Also, UNIQUE COLLATE NOCASE makes "Cash" and "cash" count as the same name.
+  //
+  // SAFETY: the existing accounts are copied aside, the table is recreated,
+  // and the accounts are copied back with the SAME ids, so every transaction
+  // keeps pointing to the right account. defer_foreign_keys lets the table be
+  // dropped for a moment; SQLite then re-checks every link when the migration
+  // finishes. If anything fails, the whole migration is rolled back and your
+  // data stays as it was.
+  // ---------------------------------------------------------------------
+  static const Migration _v2 = Migration(
+    version: 2,
+    description: 'Accounts: allow new account types, case-insensitive names',
+    statements: [
+      '''
+PRAGMA defer_foreign_keys = ON
+''',
+      '''
+CREATE TABLE accounts_v1_backup AS SELECT * FROM accounts
+''',
+      '''
+DROP TABLE accounts
+''',
+      '''
+CREATE TABLE accounts (
+  id                    INTEGER PRIMARY KEY AUTOINCREMENT,
+  name                  TEXT    NOT NULL UNIQUE COLLATE NOCASE,
+  type                  TEXT    NOT NULL,
+  currency_code         TEXT    NOT NULL DEFAULT 'QAR',
+  opening_balance_minor INTEGER NOT NULL DEFAULT 0,
+  is_archived           INTEGER NOT NULL DEFAULT 0 CHECK (is_archived IN (0, 1)),
+  created_at            TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  updated_at            TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+)
+''',
+      '''
+INSERT INTO accounts
+  (id, name, type, currency_code, opening_balance_minor, is_archived, created_at, updated_at)
+SELECT
+  id, name, type, currency_code, opening_balance_minor, is_archived, created_at, updated_at
+FROM accounts_v1_backup
+''',
+      '''
+DROP TABLE accounts_v1_backup
+''',
+    ],
+  );
+
+  // ---------------------------------------------------------------------
+  // Version 3: monthly budgets
+  //
+  // One row = "a spending limit for ONE expense category in ONE month".
+  //   month  : 'YYYY-MM'. Only real months 01..12 are accepted (the CHECK
+  //            below rejects 2026-00, 2026-13, 2026-1, ...).
+  //   UNIQUE : a category has at most one budget per month.
+  //
+  // The amount SPENT is never stored. It is calculated from transactions,
+  // so it can never disagree with your real expenses.
+  //
+  // category_id uses ON DELETE RESTRICT and categories are only ever
+  // archived (never deleted), so a budget and its history stay safe even
+  // after its category is archived.
+  //
+  // SAFETY: this migration only CREATES a new table and an index. Accounts,
+  // transactions and categories are not touched.
+  // ---------------------------------------------------------------------
+  static const Migration _v3 = Migration(
+    version: 3,
+    description: 'Budgets: monthly spending limit per expense category',
+    statements: [
+      '''
+CREATE TABLE budgets (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  category_id  INTEGER NOT NULL REFERENCES categories (id) ON DELETE RESTRICT,
+  month        TEXT    NOT NULL CHECK (
+    (month GLOB '[0-9][0-9][0-9][0-9]-0[1-9]' OR month GLOB '[0-9][0-9][0-9][0-9]-1[0-2]')
+    AND CAST(substr(month, 1, 4) AS INTEGER) BETWEEN 2000 AND 2100
+  ),
+  amount_minor INTEGER NOT NULL CHECK (amount_minor > 0),
+  created_at   TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  updated_at   TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  UNIQUE (category_id, month)
+)
+''',
+      'CREATE INDEX idx_budgets_month ON budgets (month)',
+    ],
+  );
+}

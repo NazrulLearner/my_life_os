@@ -1,0 +1,242 @@
+import 'package:sqflite/sqflite.dart';
+
+import '../../../core/database/app_database.dart';
+import '../../../core/utils/app_dates.dart';
+import '../domain/finance_transaction.dart';
+import '../domain/transaction_type.dart';
+
+class InvalidTransactionException implements Exception {
+  const InvalidTransactionException(this.message);
+  final String message;
+  @override
+  String toString() => message;
+}
+
+/// The only place that reads and writes transactions in SQLite.
+class TransactionRepository {
+  TransactionRepository(this._appDatabase);
+  final AppDatabase _appDatabase;
+
+  static const String _listSql = '''
+SELECT t.id, t.type, t.amount_minor, t.occurred_on, t.note,
+       t.account_id, t.to_account_id, t.category_id,
+       a.name AS account_name, ta.name AS to_account_name,
+       c.name AS category_name
+FROM transactions t
+JOIN accounts a ON a.id = t.account_id
+LEFT JOIN accounts ta ON ta.id = t.to_account_id
+LEFT JOIN categories c ON c.id = t.category_id
+ORDER BY t.occurred_on DESC, t.id DESC
+''';
+
+  Future<List<FinanceTransaction>> getTransactions() async {
+    final db = await _appDatabase.database;
+    final rows = await db.rawQuery(_listSql);
+    return rows
+        .map(
+          (row) => FinanceTransaction(
+            id: row['id'] as int,
+            type: TransactionType.fromCode(row['type'] as String),
+            amountMinor: row['amount_minor'] as int,
+            occurredOn: AppDates.fromDb(row['occurred_on'] as String),
+            accountId: row['account_id'] as int,
+            accountName: row['account_name'] as String,
+            toAccountId: row['to_account_id'] as int?,
+            toAccountName: row['to_account_name'] as String?,
+            categoryId: row['category_id'] as int?,
+            categoryName: row['category_name'] as String?,
+            note: row['note'] as String?,
+          ),
+        )
+        .toList();
+  }
+
+  Future<void> add({
+    required TransactionType type,
+    required int amountMinor,
+    required int accountId,
+    int? toAccountId,
+    int? categoryId,
+    required DateTime date,
+    String? note,
+  }) async {
+    _validate(type, amountMinor, accountId, toAccountId, categoryId);
+    final db = await _appDatabase.database;
+    await db.transaction((txn) async {
+      await _validateCategory(txn, type, categoryId);
+      await _validateAccounts(txn, accountId, toAccountId);
+      await txn.insert('transactions', {
+        'type': type.code,
+        'amount_minor': amountMinor,
+        'account_id': accountId,
+        'to_account_id': toAccountId,
+        'category_id': categoryId,
+        'occurred_on': AppDates.toDb(date),
+        'note': _cleanNote(note),
+      });
+    });
+  }
+
+  Future<void> update({
+    required int id,
+    required TransactionType type,
+    required int amountMinor,
+    required int accountId,
+    int? toAccountId,
+    int? categoryId,
+    required DateTime date,
+    String? note,
+  }) async {
+    _validate(type, amountMinor, accountId, toAccountId, categoryId);
+    final db = await _appDatabase.database;
+    await db.transaction((txn) async {
+      await _validateCategory(txn, type, categoryId);
+      final current = await txn.query(
+        'transactions',
+        columns: ['account_id', 'to_account_id'],
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+      if (current.isEmpty) {
+        throw const InvalidTransactionException(
+          'This transaction no longer exists. Refresh the list and try again.',
+        );
+      }
+      // An old transaction may keep an account that was archived later,
+      // but it cannot be moved TO an archived account.
+      await _validateAccounts(
+        txn,
+        accountId,
+        toAccountId,
+        keepAccountIds: {
+          current.first['account_id'] as int,
+          if (current.first['to_account_id'] != null)
+            current.first['to_account_id'] as int,
+        },
+      );
+      final count = await txn.update(
+        'transactions',
+        {
+          'type': type.code,
+          'amount_minor': amountMinor,
+          'account_id': accountId,
+          'to_account_id': toAccountId,
+          'category_id': categoryId,
+          'occurred_on': AppDates.toDb(date),
+          'note': _cleanNote(note),
+          'updated_at': DateTime.now().toUtc().toIso8601String(),
+        },
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+      if (count == 0) {
+        throw const InvalidTransactionException(
+          'This transaction no longer exists. Refresh the list and try again.',
+        );
+      }
+    });
+  }
+
+  Future<void> delete(int id) async {
+    final db = await _appDatabase.database;
+    final count = await db.delete(
+      'transactions',
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+    if (count == 0) {
+      throw const InvalidTransactionException(
+        'This transaction no longer exists. Refresh the list and try again.',
+      );
+    }
+  }
+
+  void _validate(
+    TransactionType type,
+    int amountMinor,
+    int accountId,
+    int? toAccountId,
+    int? categoryId,
+  ) {
+    if (amountMinor <= 0) {
+      throw const InvalidTransactionException(
+        'The amount must be greater than zero.',
+      );
+    }
+    if (accountId <= 0) {
+      throw const InvalidTransactionException('Please choose an account.');
+    }
+    if (type == TransactionType.transfer) {
+      if (toAccountId == null || toAccountId == accountId) {
+        throw const InvalidTransactionException(
+          'A transfer needs two different accounts.',
+        );
+      }
+      if (categoryId != null) {
+        throw const InvalidTransactionException(
+          'A transfer cannot have a category.',
+        );
+      }
+    } else {
+      if (categoryId == null) {
+        throw const InvalidTransactionException('Please choose a category.');
+      }
+      if (toAccountId != null) {
+        throw const InvalidTransactionException(
+          'Only a transfer has a destination account.',
+        );
+      }
+    }
+  }
+
+  Future<void> _validateCategory(
+    Transaction txn,
+    TransactionType type,
+    int? categoryId,
+  ) async {
+    if (categoryId == null) return;
+    final rows = await txn.query(
+      'categories',
+      columns: ['kind'],
+      where: 'id = ?',
+      whereArgs: [categoryId],
+    );
+    if (rows.isEmpty || rows.first['kind'] != type.code) {
+      throw InvalidTransactionException(
+        'This category cannot be used for ${type.label.toLowerCase()}.',
+      );
+    }
+  }
+
+  /// Every account used must exist and (for new choices) not be archived.
+  Future<void> _validateAccounts(
+    Transaction txn,
+    int accountId,
+    int? toAccountId, {
+    Set<int> keepAccountIds = const {},
+  }) async {
+    for (final id in [accountId, if (toAccountId != null) toAccountId]) {
+      final rows = await txn.query(
+        'accounts',
+        columns: ['is_archived'],
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+      if (rows.isEmpty) {
+        throw const InvalidTransactionException(
+          'The chosen account no longer exists. Please choose another one.',
+        );
+      }
+      if (rows.first['is_archived'] == 1 && !keepAccountIds.contains(id)) {
+        throw const InvalidTransactionException(
+          'The chosen account is archived. Please choose an active account.',
+        );
+      }
+    }
+  }
+
+  String? _cleanNote(String? note) {
+    final clean = note?.trim();
+    return (clean == null || clean.isEmpty) ? null : clean;
+  }
+}
