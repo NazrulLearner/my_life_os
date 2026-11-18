@@ -25,10 +25,24 @@ class Account {
 
 /// An account together with its freshly calculated balance.
 class AccountWithBalance {
-  const AccountWithBalance({required this.account, required this.balanceMinor});
+  const AccountWithBalance({
+    required this.account,
+    required this.balanceMinor,
+    this.setAsideMinor = 0,
+  });
 
   final Account account;
 
   /// Opening balance + all income, expenses and transfers, in minor units.
   final int balanceMinor;
+
+  /// Part of the balance reserved for savings goals. It is still INSIDE the
+  /// balance (nothing is moved), it is only earmarked.
+  final int setAsideMinor;
+
+  /// Balance minus the money set aside. Negative means more is set aside
+  /// than the account currently holds (for example after a big expense).
+  int get availableMinor => balanceMinor - setAsideMinor;
+
+  bool get isOverAllocated => availableMinor < 0 && setAsideMinor > 0;
 }

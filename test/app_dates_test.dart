@@ -49,5 +49,37 @@ void main() {
       expect(AppDates.endOfMonth(DateTime(2028, 2, 10)), DateTime(2028, 2, 29));
       expect(AppDates.endOfMonth(DateTime(2026, 2, 10)), DateTime(2026, 2, 28));
     });
+
+    test('isValidDbDate accepts only real calendar dates', () {
+      expect(AppDates.isValidDbDate('2026-11-15'), isTrue);
+      expect(AppDates.isValidDbDate('2028-02-29'), isTrue);
+      expect(AppDates.isValidDbDate('2026-02-29'), isFalse);
+      expect(AppDates.isValidDbDate('2026-02-30'), isFalse);
+      expect(AppDates.isValidDbDate('2026-13-01'), isFalse);
+      expect(AppDates.isValidDbDate('2026-00-10'), isFalse);
+      expect(AppDates.isValidDbDate('2026-11-31'), isFalse);
+      expect(AppDates.isValidDbDate('2026-1-5'), isFalse);
+      expect(AppDates.isValidDbDate('2026-11-15 '), isFalse);
+      expect(AppDates.isValidDbDate(''), isFalse);
+    });
+
+    test('daysBetween counts whole days, negative when earlier', () {
+      expect(AppDates.daysBetween('2026-11-15', '2026-11-15'), 0);
+      expect(AppDates.daysBetween('2026-11-15', '2026-11-16'), 1);
+      expect(AppDates.daysBetween('2026-11-15', '2026-11-14'), -1);
+      expect(AppDates.daysBetween('2026-11-15', '2027-01-01'), 47);
+      expect(AppDates.daysBetween('2028-02-28', '2028-03-01'), 2);
+      expect(AppDates.daysBetween('2026-02-28', '2026-03-01'), 1);
+    });
+  });
+
+  group('AppDates.addDays', () {
+    test('crosses month and year ends', () {
+      expect(AppDates.addDays('2026-11-30', 1), '2026-12-01');
+      expect(AppDates.addDays('2026-12-31', 1), '2027-01-01');
+      expect(AppDates.addDays('2026-03-01', -1), '2026-02-28');
+      expect(AppDates.addDays('2028-02-28', 1), '2028-02-29');
+      expect(AppDates.addDays('2026-11-17', 0), '2026-11-17');
+    });
   });
 }

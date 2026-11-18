@@ -3,14 +3,45 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/constants/app_constants.dart';
 import 'core/theme/app_theme.dart';
+import 'features/finance/presentation/providers/savings_reminder_provider.dart';
 import 'routing/app_router.dart';
 
 /// The root widget of My Life OS: sets the theme and the navigation.
-class MyLifeOsApp extends ConsumerWidget {
+/// It also refreshes the daily savings reminders when the app opens or comes
+/// back to the front, so their amounts stay up to date.
+class MyLifeOsApp extends ConsumerStatefulWidget {
   const MyLifeOsApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MyLifeOsApp> createState() => _MyLifeOsAppState();
+}
+
+class _MyLifeOsAppState extends ConsumerState<MyLifeOsApp>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _syncReminders();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _syncReminders();
+  }
+
+  void _syncReminders() {
+    syncSavingsReminders(ref.read(savingsReminderServiceProvider));
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final router = ref.watch(routerProvider);
 
     return MaterialApp.router(

@@ -58,4 +58,39 @@ class AppDates {
   /// Last day of the month that contains [date].
   static DateTime endOfMonth(DateTime date) =>
       DateTime(date.year, date.month + 1, 0);
+
+  /// True only for a REAL calendar date written as 'YYYY-MM-DD'.
+  /// '2026-02-30' and '2026-13-01' are not real dates.
+  static bool isValidDbDate(String text) {
+    final match = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$').firstMatch(text);
+    if (match == null) return false;
+    final year = int.parse(match.group(1)!);
+    final month = int.parse(match.group(2)!);
+    final day = int.parse(match.group(3)!);
+    final date = DateTime(year, month, day);
+    return date.year == year && date.month == month && date.day == day;
+  }
+
+  /// Whole days from [fromDb] to [toDb] (both 'YYYY-MM-DD'). Negative when
+  /// [toDb] is earlier. Calculated in UTC so daylight saving cannot matter.
+  static int daysBetween(String fromDb, String toDb) {
+    DateTime utc(String value) {
+      final parts = value.split('-');
+      return DateTime.utc(
+        int.parse(parts[0]),
+        int.parse(parts[1]),
+        int.parse(parts[2]),
+      );
+    }
+
+    return utc(toDb).difference(utc(fromDb)).inDays;
+  }
+
+  /// '2026-11-30' + 1 -> '2026-12-01'. [days] may be negative.
+  /// Built from year/month/day (not Duration) so daylight saving can never
+  /// shift the result.
+  static String addDays(String dbDate, int days) {
+    final date = fromDb(dbDate);
+    return toDb(DateTime(date.year, date.month, date.day + days));
+  }
 }

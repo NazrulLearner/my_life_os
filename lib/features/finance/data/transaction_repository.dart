@@ -215,7 +215,7 @@ ORDER BY t.occurred_on DESC, t.id DESC
     int? toAccountId, {
     Set<int> keepAccountIds = const {},
   }) async {
-    for (final id in [accountId, if (toAccountId != null) toAccountId]) {
+    for (final id in [accountId, ?toAccountId]) {
       final rows = await txn.query(
         'accounts',
         columns: ['is_archived'],

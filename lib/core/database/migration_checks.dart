@@ -32,6 +32,7 @@ class MigrationChecks {
   static final Map<int, Future<void> Function(Database db)> _checks = {
     2: _checkAccountsV2,
     3: _checkBudgetsV3,
+    4: _checkSavingsV4,
   };
 
   /// Runs the check for [version] (if there is one).
@@ -79,6 +80,52 @@ class MigrationChecks {
     ).hasMatch(sql);
 
     return onlyRealMonths && positiveAmount && onePerMonth;
+  }
+
+  /// Migration v4 promise (takes the two CREATE TABLE texts so it can be
+  /// tested without a database):
+  ///  - goal names ignore upper/lower case and cannot be empty,
+  ///  - a goal target is above zero and its date must be a real date,
+  ///  - an allocation is never zero and its date must be a real date.
+  /// ("real date" needs the IS NOT NULL part: SQLite's date() gives NULL for
+  /// 2026-13-01, and a CHECK that gives NULL would wrongly pass.)
+  static bool isSavingsV4Shape(String goalsSql, String allocationsSql) {
+    String clean(String sql) =>
+        sql.toUpperCase().replaceAll(RegExp(r'\s+'), ' ');
+    final goals = clean(goalsSql);
+    final allocations = clean(allocationsSql);
+
+    final goalsOk =
+        RegExp(r'\bNAME\s+TEXT\b[^,]*\bCOLLATE\s+NOCASE').hasMatch(goals) &&
+            RegExp(r'TARGET_MINOR\s*>\s*0').hasMatch(goals) &&
+            RegExp(r'DATE\s*\(\s*TARGET_DATE\s*\)\s+IS\s+NOT\s+NULL')
+                .hasMatch(goals) &&
+            RegExp(r'DATE\s*\(\s*TARGET_DATE\s*\)\s*=\s*TARGET_DATE')
+                .hasMatch(goals);
+    final allocationsOk =
+        RegExp(r'AMOUNT_MINOR\s*<>\s*0').hasMatch(allocations) &&
+            RegExp(r'DATE\s*\(\s*OCCURRED_ON\s*\)\s+IS\s+NOT\s+NULL')
+                .hasMatch(allocations) &&
+            RegExp(r'DATE\s*\(\s*OCCURRED_ON\s*\)\s*=\s*OCCURRED_ON')
+                .hasMatch(allocations);
+    return goalsOk && allocationsOk;
+  }
+
+  static Future<void> _checkSavingsV4(Database db) async {
+    final goals = await _tableSql(db, 'savings_goals');
+    final allocations = await _tableSql(db, 'savings_allocations');
+    if (goals == null || allocations == null) {
+      throw const MigrationCheckException(
+        4,
+        'a savings table is missing',
+      );
+    }
+    if (!isSavingsV4Shape(goals, allocations)) {
+      throw const MigrationCheckException(
+        4,
+        'the savings tables do not have the expected structure',
+      );
+    }
   }
 
   static Future<void> _checkBudgetsV3(Database db) async {

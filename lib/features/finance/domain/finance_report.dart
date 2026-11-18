@@ -6,12 +6,17 @@ class FinanceReport {
     required this.transactionCount,
     required this.expenseByCategory,
     required this.monthlyCashFlow,
+    this.incomeByCategory = const [],
   });
 
   final int incomeMinor;
   final int expenseMinor;
   final int transactionCount;
   final List<CategoryExpense> expenseByCategory;
+
+  /// Income grouped by category (the "source" of the income).
+  /// Uses the same shape as the expense list: a name and a total.
+  final List<CategoryExpense> incomeByCategory;
   final List<MonthlyCashFlow> monthlyCashFlow;
 
   int get netCashFlowMinor => incomeMinor - expenseMinor;

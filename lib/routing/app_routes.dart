@@ -18,4 +18,17 @@ class AppRoutes {
   /// Monthly budgets and the add / edit budget form.
   static const String budgets = '/finance/budgets';
   static const String budgetForm = '/finance/budget-form';
+
+  /// Savings goals, a goal's detail, and the goal / allocation forms.
+  static const String savingsGoals = '/finance/savings-goals';
+  static const String savingsGoalDetail = '/finance/savings-goal';
+  static const String savingsGoalForm = '/finance/savings-goal-form';
+  static const String savingsAllocationForm = '/finance/savings-allocation-form';
+
+  /// Settings, and Settings > Notifications > Savings reminders.
+  static const String settings = '/settings';
+  static const String savingsReminderSettings = '/settings/savings-reminders';
+
+  /// Rename / add the categories of one type (Income or Expense).
+  static const String categoryManage = '/finance/categories';
 }

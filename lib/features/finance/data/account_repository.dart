@@ -2,6 +2,7 @@ import 'package:sqflite/sqflite.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/database/app_database.dart';
+import '../../../core/utils/money.dart';
 import '../../../core/utils/app_dates.dart';
 import '../domain/account.dart';
 import '../domain/account_type.dart';
@@ -15,6 +16,20 @@ class DuplicateAccountNameException implements Exception {
 
   @override
   String toString() => 'An account called "$name" already exists.';
+}
+
+/// Thrown when an account cannot be archived because savings goals still
+/// hold money in it.
+class AccountHasSetAsideMoneyException implements Exception {
+  const AccountHasSetAsideMoneyException(this.setAsideMinor);
+
+  final int setAsideMinor;
+
+  @override
+  String toString() =>
+      'This account still has ${Money.format(setAsideMinor)} set aside for '
+      'savings goals. Take the money out of the goals first, then archive '
+      'the account.';
 }
 
 /// The only place that reads and writes accounts in SQLite.
@@ -43,7 +58,10 @@ SELECT a.id,
          WHEN t.type = 'expense'  AND t.account_id    = a.id THEN -t.amount_minor
          WHEN t.type = 'transfer' AND t.account_id    = a.id THEN -t.amount_minor
          WHEN t.type = 'transfer' AND t.to_account_id = a.id THEN  t.amount_minor
-         ELSE 0 END), 0) AS balance_minor
+         ELSE 0 END), 0) AS balance_minor,
+       COALESCE((SELECT SUM(s.amount_minor)
+                 FROM savings_allocations s
+                 WHERE s.account_id = a.id), 0) AS set_aside_minor
 FROM accounts a
 LEFT JOIN transactions t
   ON (t.account_id = a.id OR t.to_account_id = a.id)
@@ -70,8 +88,45 @@ ORDER BY a.name
           openingBalanceMinor: row['opening_balance_minor'] as int,
         ),
         balanceMinor: row['balance_minor'] as int,
+        setAsideMinor: (row['set_aside_minor'] as num).toInt(),
       );
     }).toList();
+  }
+
+  /// Same balance rule as the list above, for ONE account. Used by the
+  /// savings code inside its own database transaction, so it checks the
+  /// balance and writes the allocation without anything changing in between.
+  static const String _oneAccountSql = '''
+SELECT a.is_archived,
+       a.opening_balance_minor + COALESCE((
+         SELECT SUM(CASE
+           WHEN t.type = 'income'   AND t.account_id    = a.id THEN  t.amount_minor
+           WHEN t.type = 'expense'  AND t.account_id    = a.id THEN -t.amount_minor
+           WHEN t.type = 'transfer' AND t.account_id    = a.id THEN -t.amount_minor
+           WHEN t.type = 'transfer' AND t.to_account_id = a.id THEN  t.amount_minor
+           ELSE 0 END)
+         FROM transactions t
+         WHERE (t.account_id = a.id OR t.to_account_id = a.id)
+           AND t.occurred_on <= ?), 0) AS balance_minor,
+       COALESCE((SELECT SUM(s.amount_minor)
+                 FROM savings_allocations s
+                 WHERE s.account_id = a.id), 0) AS set_aside_minor
+FROM accounts a
+WHERE a.id = ?
+''';
+
+  /// Balance and set-aside money of one account, or null when it does not
+  /// exist. [today] is 'YYYY-MM-DD'.
+  static Future<({int balanceMinor, int setAsideMinor, bool isArchived})?>
+      readBalance(DatabaseExecutor db, int accountId, String today) async {
+    final rows = await db.rawQuery(_oneAccountSql, [today, accountId]);
+    if (rows.isEmpty) return null;
+    final row = rows.first;
+    return (
+      balanceMinor: (row['balance_minor'] as num).toInt(),
+      setAsideMinor: (row['set_aside_minor'] as num).toInt(),
+      isArchived: row['is_archived'] == 1,
+    );
   }
 
   Future<void> add({
@@ -113,17 +168,30 @@ ORDER BY a.name
   }
 
   /// Hides the account but keeps it and all its transactions in the database.
+  ///
+  /// Refused while savings goals still hold money in the account, so that
+  /// money can never be stuck in a hidden account.
   Future<void> archive(int id) async {
     final db = await _appDatabase.database;
-    await db.update(
-      'accounts',
-      {
-        'is_archived': 1,
-        'updated_at': DateTime.now().toUtc().toIso8601String(),
-      },
-      where: 'id = ?',
-      whereArgs: [id],
-    );
+    await db.transaction((txn) async {
+      final rows = await txn.rawQuery(
+        'SELECT COALESCE(SUM(amount_minor), 0) AS set_aside_minor '
+        'FROM savings_allocations WHERE account_id = ?',
+        [id],
+      );
+      final setAside = (rows.first['set_aside_minor'] as num).toInt();
+      if (setAside > 0) throw AccountHasSetAsideMoneyException(setAside);
+
+      await txn.update(
+        'accounts',
+        {
+          'is_archived': 1,
+          'updated_at': DateTime.now().toUtc().toIso8601String(),
+        },
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+    });
   }
 
   /// Turns the database's "name already used" error into a clear one.

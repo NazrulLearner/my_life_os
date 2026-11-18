@@ -8,6 +8,7 @@ import '../../../../core/theme/finance_colors.dart';
 import '../../../../core/utils/app_dates.dart';
 import '../../../../core/utils/error_text.dart';
 import '../../../../core/utils/money.dart';
+import '../../../../routing/app_routes.dart';
 import '../../data/transaction_repository.dart';
 import '../../domain/account.dart';
 import '../../domain/category.dart';
@@ -17,6 +18,7 @@ import '../providers/account_provider.dart';
 import '../providers/finance_report_provider.dart';
 import '../providers/category_provider.dart';
 import '../providers/transaction_provider.dart';
+import 'category_manage_screen.dart';
 
 /// The form for recording income, an expense or a transfer.
 class TransactionFormScreen extends ConsumerStatefulWidget {
@@ -98,6 +100,14 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
       _categoryId = null;
       if (type != TransactionType.transfer) _toAccountId = null;
     });
+  }
+
+  /// Makes a new category of the current type and selects it.
+  Future<void> _addCategory() async {
+    final created = await addCategory(context, ref, _type);
+    if (created != null && mounted) {
+      setState(() => _categoryId = created.id);
+    }
   }
 
   void _selectAccount(int id) {
@@ -349,6 +359,25 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
                   ? null
                   : (id) => setState(() => _categoryId = id),
               errorText: _categoryError,
+            ),
+            Row(
+              children: [
+                TextButton.icon(
+                  onPressed: locked ? null : _addCategory,
+                  icon: const Icon(Icons.add),
+                  label: const Text('New category'),
+                ),
+                TextButton.icon(
+                  onPressed: locked
+                      ? null
+                      : () => context.push(
+                            AppRoutes.categoryManage,
+                            extra: _type,
+                          ),
+                  icon: const Icon(Icons.edit_outlined),
+                  label: const Text('Manage'),
+                ),
+              ],
             ),
           ],
           const SizedBox(height: 24),

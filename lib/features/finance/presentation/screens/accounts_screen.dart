@@ -24,6 +24,11 @@ class AccountsScreen extends ConsumerWidget {
         title: const Text('Accounts'),
         actions: [
           IconButton(
+            icon: const Icon(Icons.flag_outlined),
+            tooltip: 'Savings goals',
+            onPressed: () => context.push(AppRoutes.savingsGoals),
+          ),
+          IconButton(
             icon: const Icon(Icons.savings_outlined),
             tooltip: 'Budgets',
             onPressed: () => context.push(AppRoutes.budgets),

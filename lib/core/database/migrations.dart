@@ -23,7 +23,7 @@ class Migration {
 class Migrations {
   Migrations._();
 
-  static const List<Migration> all = [_v1, _v2, _v3];
+  static const List<Migration> all = [_v1, _v2, _v3, _v4];
 
   static int get latestVersion => all.last.version;
 
@@ -231,6 +231,66 @@ CREATE TABLE budgets (
 )
 ''',
       'CREATE INDEX idx_budgets_month ON budgets (month)',
+    ],
+  );
+
+  // ---------------------------------------------------------------------
+  // Version 4: savings goals
+  //
+  // savings_goals       : WHAT you save for (name, target, optional date).
+  // savings_allocations : money SET ASIDE for a goal inside a real account.
+  //   amount_minor > 0 = money set aside, amount_minor < 0 = money taken back.
+  //
+  // An allocation does NOT move money and is NOT a transaction: the account
+  // balance stays the same. It only reserves part of that balance.
+  // "Saved" of a goal and "set aside" of an account are always CALCULATED
+  // from this table, never stored, so they cannot disagree with it.
+  //
+  // Goals and accounts are archived, never deleted, and both links use
+  // ON DELETE RESTRICT, so the history can never be orphaned.
+  // Dates must be REAL calendar dates: date(x) = x rejects 2026-02-30.
+  //
+  // SAFETY: this migration only CREATES new tables and indexes. Accounts,
+  // transactions, categories and budgets are not touched.
+  // ---------------------------------------------------------------------
+  static const Migration _v4 = Migration(
+    version: 4,
+    description: 'Savings goals and savings allocations',
+    statements: [
+      '''
+CREATE TABLE savings_goals (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  name         TEXT    NOT NULL UNIQUE COLLATE NOCASE CHECK (length(trim(name)) > 0),
+  target_minor INTEGER NOT NULL CHECK (target_minor > 0),
+  target_date  TEXT    CHECK (
+    target_date IS NULL
+    OR (target_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+        AND date(target_date) IS NOT NULL
+        AND date(target_date) = target_date)
+  ),
+  note         TEXT,
+  is_archived  INTEGER NOT NULL DEFAULT 0 CHECK (is_archived IN (0, 1)),
+  created_at   TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  updated_at   TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+)
+''',
+      '''
+CREATE TABLE savings_allocations (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  goal_id      INTEGER NOT NULL REFERENCES savings_goals (id) ON DELETE RESTRICT,
+  account_id   INTEGER NOT NULL REFERENCES accounts (id) ON DELETE RESTRICT,
+  amount_minor INTEGER NOT NULL CHECK (amount_minor <> 0),
+  occurred_on  TEXT    NOT NULL CHECK (
+    occurred_on GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+    AND date(occurred_on) IS NOT NULL
+    AND date(occurred_on) = occurred_on
+  ),
+  note         TEXT,
+  created_at   TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+)
+''',
+      'CREATE INDEX idx_savings_allocations_goal ON savings_allocations (goal_id)',
+      'CREATE INDEX idx_savings_allocations_account ON savings_allocations (account_id)',
     ],
   );
 }

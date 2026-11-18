@@ -206,9 +206,12 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
   void _showSaveError(Object error, {required String action}) {
     if (!mounted) return;
     setState(() => _isSaving = false);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(ErrorText.friendly(error, action: action))),
-    );
+    // Our own rule messages are already clear; show them as they are.
+    final message = error is AccountHasSetAsideMoneyException
+        ? error.toString()
+        : ErrorText.friendly(error, action: action);
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override

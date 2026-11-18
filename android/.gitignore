@@ -1,3 +1,6 @@
+// android/.gitignore
+// Flutter/Dart/Pub related
+
 gradle-wrapper.jar
 /.gradle
 /captures/

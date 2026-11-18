@@ -4,13 +4,23 @@ import 'package:go_router/go_router.dart';
 import '../features/dashboard/presentation/screens/dashboard_screen.dart';
 import '../features/finance/domain/account.dart';
 import '../features/finance/domain/finance_transaction.dart';
+import '../features/finance/domain/transaction_type.dart';
+import '../features/finance/presentation/screens/category_manage_screen.dart';
 import '../features/finance/presentation/screens/account_form_screen.dart';
 import '../features/finance/presentation/screens/budget_form_screen.dart';
 import '../features/finance/presentation/screens/budgets_screen.dart';
+import '../features/finance/presentation/screens/savings_allocation_form_screen.dart';
+import '../features/finance/presentation/screens/savings_goal_detail_screen.dart';
+import '../features/finance/presentation/screens/savings_goal_form_screen.dart';
+import '../features/finance/presentation/screens/savings_goals_screen.dart';
+import '../features/finance/domain/savings_goal.dart';
 import '../features/finance/presentation/screens/accounts_screen.dart';
 import '../features/finance/presentation/screens/transaction_form_screen.dart';
 import '../features/finance/presentation/screens/finance_reports_screen.dart';
 import '../features/finance/presentation/screens/transactions_screen.dart';
+import '../features/settings/presentation/screens/more_screen.dart';
+import '../features/settings/presentation/screens/savings_reminder_settings_screen.dart';
+import '../features/settings/presentation/screens/settings_screen.dart';
 import '../shared/widgets/app_shell.dart';
 import '../shared/widgets/coming_soon_screen.dart';
 import 'app_routes.dart';
@@ -56,11 +66,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: AppRoutes.more,
-                builder: (context, state) => const ComingSoonScreen(
-                  title: 'More',
-                  note:
-                      'Goals, projects, notes, settings and backup come later.',
-                ),
+                builder: (context, state) => const MoreScreen(),
               ),
             ],
           ),
@@ -68,6 +74,19 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       // The screens below sit outside the tabs, so they cover the whole screen.
       // `extra` carries the account being edited (nothing = add a new one).
+      GoRoute(
+        path: AppRoutes.categoryManage,
+        builder: (context, state) =>
+            CategoryManageScreen(kind: state.extra as TransactionType),
+      ),
+      GoRoute(
+        path: AppRoutes.settings,
+        builder: (context, state) => const SettingsScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.savingsReminderSettings,
+        builder: (context, state) => const SavingsReminderSettingsScreen(),
+      ),
       GoRoute(
         path: AppRoutes.accountForm,
         builder: (context, state) =>
@@ -80,6 +99,26 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.budgets,
         builder: (context, state) => const BudgetsScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.savingsGoals,
+        builder: (context, state) => const SavingsGoalsScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.savingsGoalDetail,
+        builder: (context, state) =>
+            SavingsGoalDetailScreen(goalId: state.extra as int),
+      ),
+      GoRoute(
+        path: AppRoutes.savingsGoalForm,
+        builder: (context, state) =>
+            SavingsGoalFormScreen(goal: state.extra as SavingsGoal?),
+      ),
+      GoRoute(
+        path: AppRoutes.savingsAllocationForm,
+        builder: (context, state) => SavingsAllocationFormScreen(
+          args: state.extra as AllocationFormArgs,
+        ),
       ),
       GoRoute(
         path: AppRoutes.budgetForm,

@@ -26,7 +26,117 @@ CREATE TABLE accounts (
   updated_at            TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 )''';
 
+// The budgets table exactly as written by migration v3.
+const String _budgetsAfterV3 = '''
+CREATE TABLE budgets (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  category_id  INTEGER NOT NULL REFERENCES categories (id) ON DELETE RESTRICT,
+  month        TEXT    NOT NULL CHECK (
+    (month GLOB '[0-9][0-9][0-9][0-9]-0[1-9]' OR month GLOB '[0-9][0-9][0-9][0-9]-1[0-2]')
+    AND CAST(substr(month, 1, 4) AS INTEGER) BETWEEN 2000 AND 2100
+  ),
+  amount_minor INTEGER NOT NULL CHECK (amount_minor > 0),
+  created_at   TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  updated_at   TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  UNIQUE (category_id, month)
+)''';
+
+// The two savings tables exactly as written by migration v4.
+const String _goalsAfterV4 = '''
+CREATE TABLE savings_goals (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  name         TEXT    NOT NULL UNIQUE COLLATE NOCASE CHECK (length(trim(name)) > 0),
+  target_minor INTEGER NOT NULL CHECK (target_minor > 0),
+  target_date  TEXT    CHECK (
+    target_date IS NULL
+    OR (target_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+        AND date(target_date) IS NOT NULL
+        AND date(target_date) = target_date)
+  ),
+  note         TEXT,
+  is_archived  INTEGER NOT NULL DEFAULT 0 CHECK (is_archived IN (0, 1))
+)''';
+
+const String _allocationsAfterV4 = '''
+CREATE TABLE savings_allocations (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  goal_id      INTEGER NOT NULL REFERENCES savings_goals (id) ON DELETE RESTRICT,
+  account_id   INTEGER NOT NULL REFERENCES accounts (id) ON DELETE RESTRICT,
+  amount_minor INTEGER NOT NULL CHECK (amount_minor <> 0),
+  occurred_on  TEXT    NOT NULL CHECK (
+    occurred_on GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+    AND date(occurred_on) IS NOT NULL
+    AND date(occurred_on) = occurred_on
+  ),
+  note         TEXT
+)''';
+
 void main() {
+  group('MigrationChecks.isSavingsV4Shape', () {
+    test('accepts the tables created by migration v4', () {
+      expect(
+        MigrationChecks.isSavingsV4Shape(_goalsAfterV4, _allocationsAfterV4),
+        isTrue,
+      );
+    });
+
+    test('rejects goal names that are case-sensitive', () {
+      final goals = _goalsAfterV4.replaceAll('COLLATE NOCASE ', '');
+      expect(MigrationChecks.isSavingsV4Shape(goals, _allocationsAfterV4), isFalse);
+    });
+
+    test('rejects a goal target that may be zero', () {
+      final goals = _goalsAfterV4.replaceAll('target_minor > 0', 'target_minor >= 0');
+      expect(MigrationChecks.isSavingsV4Shape(goals, _allocationsAfterV4), isFalse);
+    });
+
+    test('rejects dates that are not checked as real dates', () {
+      final goals = _goalsAfterV4.replaceAll('AND date(target_date) = target_date', '');
+      final allocations =
+          _allocationsAfterV4.replaceAll('AND date(occurred_on) = occurred_on', '');
+      expect(MigrationChecks.isSavingsV4Shape(goals, _allocationsAfterV4), isFalse);
+      expect(MigrationChecks.isSavingsV4Shape(_goalsAfterV4, allocations), isFalse);
+    });
+
+    test('rejects a date check without the NULL guard (2026-13-01 would pass)', () {
+      final goals = _goalsAfterV4
+          .replaceAll('AND date(target_date) IS NOT NULL', '');
+      final allocations = _allocationsAfterV4
+          .replaceAll('AND date(occurred_on) IS NOT NULL', '');
+      expect(MigrationChecks.isSavingsV4Shape(goals, _allocationsAfterV4), isFalse);
+      expect(MigrationChecks.isSavingsV4Shape(_goalsAfterV4, allocations), isFalse);
+    });
+
+    test('rejects an allocation that may be zero', () {
+      final allocations =
+          _allocationsAfterV4.replaceAll('amount_minor <> 0', 'amount_minor >= 0');
+      expect(MigrationChecks.isSavingsV4Shape(_goalsAfterV4, allocations), isFalse);
+    });
+  });
+
+  group('MigrationChecks.isBudgetsV3Shape', () {
+    test('accepts the budgets table created by migration v3', () {
+      expect(MigrationChecks.isBudgetsV3Shape(_budgetsAfterV3), isTrue);
+    });
+
+    test('rejects a generic two-digit month rule', () {
+      final sql = _budgetsAfterV3
+          .replaceAll("0[1-9]", "[0-9]")
+          .replaceAll("1[0-2]", "[0-9]");
+      expect(MigrationChecks.isBudgetsV3Shape(sql), isFalse);
+    });
+
+    test('rejects a table without the one-budget-per-month rule', () {
+      final sql = _budgetsAfterV3.replaceAll('UNIQUE (category_id, month)', 'CHECK (1)');
+      expect(MigrationChecks.isBudgetsV3Shape(sql), isFalse);
+    });
+
+    test('rejects a table that allows zero amounts', () {
+      final sql = _budgetsAfterV3.replaceAll('amount_minor > 0', 'amount_minor >= 0');
+      expect(MigrationChecks.isBudgetsV3Shape(sql), isFalse);
+    });
+  });
+
   group('MigrationChecks.isAccountsV2Shape', () {
     test('accepts the accounts table created by migration v2', () {
       expect(MigrationChecks.isAccountsV2Shape(_accountsAfterV2), isTrue);

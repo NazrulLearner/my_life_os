@@ -51,6 +51,20 @@ GROUP BY t.category_id, c.name
 ORDER BY amount_minor DESC, category_name COLLATE NOCASE
 ''', [start, effectiveEnd, today]);
 
+    // Same grouping for income, so you can see each source of income
+    // (for example Salary vs Dorji tailoring) separately.
+    final incomeRows = await db.rawQuery('''
+SELECT COALESCE(c.name, 'Uncategorised') AS category_name,
+       SUM(t.amount_minor) AS amount_minor
+FROM transactions t
+LEFT JOIN categories c ON c.id = t.category_id
+WHERE t.type = 'income'
+  AND t.occurred_on BETWEEN ? AND ?
+  AND t.occurred_on <= ?
+GROUP BY t.category_id, c.name
+ORDER BY amount_minor DESC, category_name COLLATE NOCASE
+''', [start, effectiveEnd, today]);
+
     // Show up to six months ending with the selected range's end month.
     final endMonth = DateTime(endDate.year, endDate.month);
     final chartStartMonth = DateTime(endMonth.year, endMonth.month - 5);
@@ -96,6 +110,10 @@ ORDER BY month_key
         amountMinor: (row['amount_minor'] as num).toInt(),
       )).toList(),
       monthlyCashFlow: months,
+      incomeByCategory: incomeRows.map((row) => CategoryExpense(
+        categoryName: row['category_name'] as String,
+        amountMinor: (row['amount_minor'] as num).toInt(),
+      )).toList(),
     );
   }
 }

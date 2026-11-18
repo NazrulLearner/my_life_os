@@ -38,6 +38,22 @@ class AccountCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                     ),
                     Text(account.type.label, style: theme.textTheme.bodySmall),
+                    if (item.setAsideMinor > 0)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text(
+                          item.isOverAllocated
+                              ? 'Set aside ${Money.format(item.setAsideMinor)} '
+                                  '· Over by ${Money.format(-item.availableMinor)}'
+                              : 'Set aside ${Money.format(item.setAsideMinor)} '
+                                  '· Available ${Money.format(item.availableMinor)}',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: item.isOverAllocated
+                                ? FinanceColors.of(context).expense
+                                : theme.colorScheme.primary,
+                          ),
+                        ),
+                      ),
                   ],
                 ),
               ),

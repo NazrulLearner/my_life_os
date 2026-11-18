@@ -122,9 +122,23 @@ class _FinanceReportsScreenState extends ConsumerState<FinanceReportsScreen> {
                   const SizedBox(height: 12),
                   _MonthlyCashFlowChart(months: data.monthlyCashFlow),
                   const SizedBox(height: 24),
+                  _SectionTitle(title: 'Income by source', subtitle: 'Where your income came from in this period'),
+                  const SizedBox(height: 12),
+                  _CategoryBreakdown(
+                    items: data.incomeByCategory,
+                    total: data.incomeMinor,
+                    emptyMessage: 'No income recorded in this period.',
+                    barColor: FinanceColors.of(context).income,
+                  ),
+                  const SizedBox(height: 24),
                   _SectionTitle(title: 'Expense breakdown', subtitle: '${data.transactionCount} income/expense transactions in this period'),
                   const SizedBox(height: 12),
-                  _ExpenseBreakdown(items: data.expenseByCategory, total: data.expenseMinor),
+                  _CategoryBreakdown(
+                    items: data.expenseByCategory,
+                    total: data.expenseMinor,
+                    emptyMessage: 'No expenses recorded in this period.',
+                    barColor: FinanceColors.of(context).expense,
+                  ),
                 ],
               ),
             ),
@@ -328,14 +342,21 @@ class _Bar extends StatelessWidget {
   );
 }
 
-class _ExpenseBreakdown extends StatelessWidget {
-  const _ExpenseBreakdown({required this.items, required this.total});
+class _CategoryBreakdown extends StatelessWidget {
+  const _CategoryBreakdown({
+    required this.items,
+    required this.total,
+    required this.emptyMessage,
+    required this.barColor,
+  });
   final List<CategoryExpense> items;
   final int total;
+  final String emptyMessage;
+  final Color barColor;
 
   @override
   Widget build(BuildContext context) {
-    if (items.isEmpty || total == 0) return const _EmptyPanel(message: 'No expenses recorded in this period.');
+    if (items.isEmpty || total == 0) return _EmptyPanel(message: emptyMessage);
     final theme = Theme.of(context);
     return Card(child: Padding(
       padding: const EdgeInsets.all(16),
@@ -352,6 +373,7 @@ class _ExpenseBreakdown extends StatelessWidget {
           const SizedBox(height: 7),
           ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(
             value: fraction, minHeight: 8,
+            color: barColor,
             backgroundColor: theme.colorScheme.surfaceContainerHighest,
           )),
         ]));
