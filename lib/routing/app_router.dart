@@ -15,6 +15,7 @@ import '../features/finance/presentation/screens/savings_goal_form_screen.dart';
 import '../features/finance/presentation/screens/savings_goals_screen.dart';
 import '../features/finance/domain/savings_goal.dart';
 import '../features/finance/presentation/screens/accounts_screen.dart';
+import '../features/finance/presentation/screens/finance_dashboard_screen.dart';
 import '../features/finance/presentation/screens/transaction_form_screen.dart';
 import '../features/finance/presentation/screens/finance_reports_screen.dart';
 import '../features/finance/presentation/screens/transactions_screen.dart';
@@ -47,7 +48,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: AppRoutes.finance,
-                builder: (context, state) => const AccountsScreen(),
+                builder: (context, state) => const FinanceDashboardScreen(),
               ),
             ],
           ),
@@ -86,6 +87,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.savingsReminderSettings,
         builder: (context, state) => const SavingsReminderSettingsScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.accounts,
+        builder: (context, state) => const AccountsScreen(),
       ),
       GoRoute(
         path: AppRoutes.accountForm,
@@ -131,9 +136,15 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: AppRoutes.transactionForm,
-        builder: (context, state) => TransactionFormScreen(
-          transaction: state.extra as FinanceTransaction?,
-        ),
+        // `extra` is a transaction to edit, or the type to start a new one
+        // with (Income / Expense / Transfer), or nothing.
+        builder: (context, state) {
+          final extra = state.extra;
+          return TransactionFormScreen(
+            transaction: extra is FinanceTransaction ? extra : null,
+            initialType: extra is TransactionType ? extra : null,
+          );
+        },
       ),
     ],
   );

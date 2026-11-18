@@ -22,9 +22,12 @@ import 'category_manage_screen.dart';
 
 /// The form for recording income, an expense or a transfer.
 class TransactionFormScreen extends ConsumerStatefulWidget {
-  const TransactionFormScreen({super.key, this.transaction});
+  const TransactionFormScreen({super.key, this.transaction, this.initialType});
 
   final FinanceTransaction? transaction;
+
+  /// For a NEW transaction: which tab to start on (ignored when editing).
+  final TransactionType? initialType;
 
   @override
   ConsumerState<TransactionFormScreen> createState() =>
@@ -57,6 +60,9 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
     final existing = widget.transaction;
     final now = DateTime.now();
     _date = existing?.occurredOn ?? DateTime(now.year, now.month, now.day);
+    if (existing == null && widget.initialType != null) {
+      _type = widget.initialType!;
+    }
     if (existing != null) {
       _type = existing.type;
       _accountId = existing.accountId;
@@ -371,9 +377,9 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
                   onPressed: locked
                       ? null
                       : () => context.push(
-                            AppRoutes.categoryManage,
-                            extra: _type,
-                          ),
+                          AppRoutes.categoryManage,
+                          extra: _type,
+                        ),
                   icon: const Icon(Icons.edit_outlined),
                   label: const Text('Manage'),
                 ),

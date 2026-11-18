@@ -4,6 +4,9 @@ class AppRoutes {
 
   static const String dashboard = '/';
   static const String finance = '/finance';
+
+  /// The accounts list. It opens on top of the Finance Dashboard.
+  static const String accounts = '/finance/accounts';
   static const String planner = '/planner';
   static const String more = '/more';
 
@@ -23,7 +26,8 @@ class AppRoutes {
   static const String savingsGoals = '/finance/savings-goals';
   static const String savingsGoalDetail = '/finance/savings-goal';
   static const String savingsGoalForm = '/finance/savings-goal-form';
-  static const String savingsAllocationForm = '/finance/savings-allocation-form';
+  static const String savingsAllocationForm =
+      '/finance/savings-allocation-form';
 
   /// Settings, and Settings > Notifications > Savings reminders.
   static const String settings = '/settings';
