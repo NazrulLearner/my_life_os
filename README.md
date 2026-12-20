@@ -20,14 +20,16 @@ Built and working:
   QAR sent + fee, exchange rate, BDT received, method, status. Each
   remittance records one linked expense (sent + fee) so balances and
   reports stay correct with no double entry
+- **Planner** — tasks grouped Overdue / Today / Upcoming / No date /
+  Done, quick-add for today, due date + time, priority, and reminder
+  notifications (at the time / 15 min / 1 hour / 1 day before). The
+  home dashboard shows today's tasks
 - **Backup** — export all data to one JSON file and restore it back
   (Settings > Backup)
 - **Settings** — savings reminder options
 
 Not built yet:
 
-- **Planner** — the tab exists but shows "Coming Soon" (tasks and daily
-  planning are a later stage)
 - App lock, cloud sync/backup
 
 ## Tech
@@ -72,8 +74,8 @@ a copy somewhere safe.
 1. **Foundation + backup** — backup/export/restore, docs *(this stage)*
 2. **Finance polish** — use it with real data, fix what hurts, recurring
    transactions (remittance module built 2026-12-20)
-3. **Planner** — tasks, daily plan, reminders, dashboard combining
-   finance + today
+3. **Planner** — tasks, daily plan, reminders, dashboard Today card
+   (built 2026-12-20)
 4. **Later** — app lock, cloud backup/sync, health/habits, store release
 
 Details and decisions: [docs/MASTER_PLAN.md](docs/MASTER_PLAN.md).

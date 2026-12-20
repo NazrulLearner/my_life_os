@@ -7,6 +7,9 @@ class ReminderRequest {
     required this.minute,
     required this.title,
     required this.body,
+    this.channelId,
+    this.channelName,
+    this.channelDescription,
   });
 
   /// Notification id. The same id always REPLACES an earlier notification,
@@ -19,6 +22,13 @@ class ReminderRequest {
   final int minute;
   final String title;
   final String body;
+
+  /// Android notification channel. Null uses the scheduler's default
+  /// channel (savings reminders); task reminders pass their own so the
+  /// phone's notification settings can tell them apart.
+  final String? channelId;
+  final String? channelName;
+  final String? channelDescription;
 }
 
 enum ReminderPermission { granted, denied }

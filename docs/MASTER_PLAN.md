@@ -14,8 +14,8 @@ Offline-first: the phone is the source of truth, no account needed.
 - Finance built: accounts, transactions (income/expense/transfer),
   categories, monthly budgets, savings goals + allocations, reports,
   finance dashboard, savings reminders (local notifications)
-- Dashboard tab is a status screen; Planner tab is "Coming Soon"
-  ("Tasks and daily planning arrive in Phase 3")
+- Dashboard tab is a status screen; Planner tab was "Coming Soon"
+  until the Planner batch below (2026-12-20, schema v6)
 - 15 test files; money stored as integer minor units (dirhams)
 
 ## Stages
@@ -87,10 +87,29 @@ silently miss it.
 
 ### Stage 3 — Planner
 
-1. Tasks: add, done, due date, reminder.
-2. Daily plan: today's tasks and duty on one screen.
-3. Projects/goals with steps.
-4. Dashboard shows finance summary + today together.
+Built 2026-12-20 (schema v6, `tasks` table):
+
+- [x] Tasks: add / edit / delete (confirmation first, like Finance),
+      done checkbox, due date + time (both optional; no date =
+      "someday"), priority (low / normal / high), note.
+- [x] Planner tab groups tasks Overdue / Today / Upcoming / No date /
+      Done; overdue is by date, so a task due today stays in Today
+      all day. Quick-add at the top adds a task for today in one tap.
+- [x] Reminders: at the time / 15 min / 1 hour / 1 day before, only
+      with a due date AND time (the table refuses a reminder without
+      both). Notification ids 920000-920099 (savings use 910000-910029);
+      every sync cancels the whole range and schedules the nearest
+      100 future reminders, so edits, done-toggles, deletes and backup
+      restores never leave a stale reminder. Permission is asked when
+      saving a task with a reminder, never on app open. Own Android
+      channel "Task reminders".
+- [x] Home dashboard "Today" card: overdue + due-today count and the
+      next few tasks; tapping opens the Planner tab.
+- [x] `tasks` is in the backup allowlist; older backups without the
+      table restore with it empty.
+- [ ] Owner tests Planner on the phone (merged checklist below).
+- [ ] Projects/goals with steps, if real use wants them.
+- [ ] Dashboard finance summary next to Today.
 
 ### Stage 4 — Later, only if needed
 
@@ -167,3 +186,33 @@ Report as "1 ok, 2 ok, ...":
    returns to before.
 7. Export a backup, add a test remittance, restore: remittance gone;
    export again after adding one, delete it, restore: it is back.
+
+## Merged phone test checklist (backup + delete + remittance + planner)
+
+One `git pull`, one sitting. Report as "1 ok, 2 ok, ...":
+
+1. App opens, existing finance data still there (database upgrades
+   quietly to v6; Planner tab no longer says Coming Soon).
+2. Settings > Backup > Export succeeds; file visible in file manager.
+3. Archive a test account: find it under "Archived accounts",
+   unarchive; delete it and check the dialog counts.
+4. Finance > Remittance: add test remittance (sent QAR 100, fee 15,
+   rate 30.25): received auto-fills BDT 3,025.00, balance drops
+   QAR 115, Transactions shows one "Remittance" expense.
+5. Mark it received; edit amount sent; expense + balance follow.
+   Editing/deleting that expense in Transactions is refused.
+6. Delete the remittance: dialog says the expense goes too; balance
+   returns to before.
+7. Planner: quick-add a task for today; it appears under Today and on
+   the home dashboard "Today" card. Tick it done; it moves to Done.
+   Untick it; it comes back.
+8. Add a task for tomorrow 5:00 AM, priority High, reminder 1 hour
+   before: it appears under Upcoming with a red flag; allow
+   notifications if asked. (Reminder should appear at 4:00 AM.)
+9. Add a task with yesterday's date: it appears under Overdue in red,
+   and the dashboard card counts it as overdue.
+10. Delete a test task (menu or edit screen): confirmation first,
+    Cancel changes nothing, Delete removes it.
+11. Export a backup, delete a test task and a test remittance,
+    restore: both are back. Restore again and Cancel: nothing
+    changes.

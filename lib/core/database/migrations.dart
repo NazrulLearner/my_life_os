@@ -23,7 +23,7 @@ class Migration {
 class Migrations {
   Migrations._();
 
-  static const List<Migration> all = [_v1, _v2, _v3, _v4, _v5];
+  static const List<Migration> all = [_v1, _v2, _v3, _v4, _v5, _v6];
 
   static int get latestVersion => all.last.version;
 
@@ -360,6 +360,67 @@ CREATE TABLE remittances (
       'CREATE INDEX idx_remittances_sent_on ON remittances (sent_on)',
       'CREATE INDEX idx_remittances_account ON remittances (account_id)',
       'CREATE INDEX idx_remittances_receiver ON remittances (receiver_name)',
+    ],
+  );
+
+  // ---------------------------------------------------------------------
+  // Version 6: planner tasks
+  //
+  // One row = one thing to do. The due date ('YYYY-MM-DD') and due time
+  // ('HH:MM', 24-hour) are both optional: a task with no date is a
+  // "someday" task. A reminder (minutes before the due moment, one of
+  // 0 / 15 / 60 / 1440) only makes sense with BOTH a date and a time,
+  // so the table refuses a reminder without them.
+  //
+  // is_done and completed_at must agree: a done task always has the
+  // moment it was finished, an open task never does.
+  //
+  // SAFETY: this migration only CREATES a new table and indexes.
+  // Existing tables and data are not touched.
+  // ---------------------------------------------------------------------
+  static const Migration _v6 = Migration(
+    version: 6,
+    description: 'Planner: tasks with due date, priority and reminders',
+    statements: [
+      '''
+CREATE TABLE tasks (
+  id                      INTEGER PRIMARY KEY AUTOINCREMENT,
+  title                   TEXT    NOT NULL CHECK (length(trim(title)) > 0),
+  note                    TEXT,
+  due_date                TEXT    CHECK (
+    due_date IS NULL
+    OR (due_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+        AND date(due_date) IS NOT NULL
+        AND date(due_date) = due_date)
+  ),
+  due_time                TEXT    CHECK (
+    due_time IS NULL
+    OR due_time GLOB '[0-1][0-9]:[0-5][0-9]'
+    OR due_time GLOB '2[0-3]:[0-5][0-9]'
+  ),
+  priority                TEXT    NOT NULL DEFAULT 'normal' CHECK (
+    priority IN ('low', 'normal', 'high')
+  ),
+  is_done                 INTEGER NOT NULL DEFAULT 0 CHECK (is_done IN (0, 1)),
+  completed_at            TEXT,
+  reminder_minutes_before INTEGER CHECK (
+    reminder_minutes_before IS NULL
+    OR reminder_minutes_before IN (0, 15, 60, 1440)
+  ),
+  created_at              TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  updated_at              TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  CHECK (
+    (is_done = 0 AND completed_at IS NULL)
+    OR (is_done = 1 AND completed_at IS NOT NULL)
+  ),
+  CHECK (
+    reminder_minutes_before IS NULL
+    OR (due_date IS NOT NULL AND due_time IS NOT NULL)
+  )
+)
+''',
+      'CREATE INDEX idx_tasks_due_date ON tasks (due_date)',
+      'CREATE INDEX idx_tasks_is_done ON tasks (is_done)',
     ],
   );
 }

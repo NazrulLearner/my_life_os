@@ -23,11 +23,13 @@ import '../features/finance/presentation/screens/finance_reports_screen.dart';
 import '../features/finance/presentation/screens/remittance_form_screen.dart';
 import '../features/finance/presentation/screens/remittances_screen.dart';
 import '../features/finance/presentation/screens/transactions_screen.dart';
+import '../features/planner/domain/task.dart';
+import '../features/planner/presentation/screens/planner_screen.dart';
+import '../features/planner/presentation/screens/task_form_screen.dart';
 import '../features/settings/presentation/screens/more_screen.dart';
 import '../features/settings/presentation/screens/savings_reminder_settings_screen.dart';
 import '../features/settings/presentation/screens/settings_screen.dart';
 import '../shared/widgets/app_shell.dart';
-import '../shared/widgets/coming_soon_screen.dart';
 import 'app_routes.dart';
 
 /// The app's navigation map. Each "branch" is one bottom-bar tab and
@@ -60,10 +62,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: AppRoutes.planner,
-                builder: (context, state) => const ComingSoonScreen(
-                  title: 'Planner',
-                  note: 'Tasks and daily planning arrive in Phase 3.',
-                ),
+                builder: (context, state) => const PlannerScreen(),
               ),
             ],
           ),
@@ -151,6 +150,12 @@ final routerProvider = Provider<GoRouter>((ref) {
         // `extra` is the remittance being edited (nothing = add a new one).
         builder: (context, state) =>
             RemittanceFormScreen(remittance: state.extra as Remittance?),
+      ),
+      GoRoute(
+        path: AppRoutes.taskForm,
+        // `extra` is the task being edited (nothing = add a new one).
+        builder: (context, state) =>
+            TaskFormScreen(task: state.extra as PlannerTask?),
       ),
       GoRoute(
         path: AppRoutes.transactionForm,

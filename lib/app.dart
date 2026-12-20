@@ -4,11 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/constants/app_constants.dart';
 import 'core/theme/app_theme.dart';
 import 'features/finance/presentation/providers/savings_reminder_provider.dart';
+import 'features/planner/presentation/providers/task_provider.dart';
 import 'routing/app_router.dart';
 
 /// The root widget of My Life OS: sets the theme and the navigation.
-/// It also refreshes the daily savings reminders when the app opens or comes
-/// back to the front, so their amounts stay up to date.
+/// It also refreshes the daily savings reminders and the task reminders
+/// when the app opens or comes back to the front, so they stay up to date.
 class MyLifeOsApp extends ConsumerStatefulWidget {
   const MyLifeOsApp({super.key});
 
@@ -38,6 +39,7 @@ class _MyLifeOsAppState extends ConsumerState<MyLifeOsApp>
 
   void _syncReminders() {
     syncSavingsReminders(ref.read(savingsReminderServiceProvider));
+    syncTaskReminders(ref.read(taskReminderServiceProvider));
   }
 
   @override

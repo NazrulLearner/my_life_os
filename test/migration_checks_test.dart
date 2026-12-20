@@ -107,6 +107,45 @@ CREATE TABLE remittances (
 )
 ''';
 
+// The tasks table exactly as written by migration v6.
+const String _tasksAfterV6 = '''
+CREATE TABLE tasks (
+  id                      INTEGER PRIMARY KEY AUTOINCREMENT,
+  title                   TEXT    NOT NULL CHECK (length(trim(title)) > 0),
+  note                    TEXT,
+  due_date                TEXT    CHECK (
+    due_date IS NULL
+    OR (due_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+        AND date(due_date) IS NOT NULL
+        AND date(due_date) = due_date)
+  ),
+  due_time                TEXT    CHECK (
+    due_time IS NULL
+    OR due_time GLOB '[0-1][0-9]:[0-5][0-9]'
+    OR due_time GLOB '2[0-3]:[0-5][0-9]'
+  ),
+  priority                TEXT    NOT NULL DEFAULT 'normal' CHECK (
+    priority IN ('low', 'normal', 'high')
+  ),
+  is_done                 INTEGER NOT NULL DEFAULT 0 CHECK (is_done IN (0, 1)),
+  completed_at            TEXT,
+  reminder_minutes_before INTEGER CHECK (
+    reminder_minutes_before IS NULL
+    OR reminder_minutes_before IN (0, 15, 60, 1440)
+  ),
+  created_at              TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  updated_at              TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  CHECK (
+    (is_done = 0 AND completed_at IS NULL)
+    OR (is_done = 1 AND completed_at IS NOT NULL)
+  ),
+  CHECK (
+    reminder_minutes_before IS NULL
+    OR (due_date IS NOT NULL AND due_time IS NOT NULL)
+  )
+)
+''';
+
 void main() {
   group('MigrationChecks.isSavingsV4Shape', () {
     test('accepts the tables created by migration v4', () {
@@ -278,6 +317,43 @@ void main() {
         '',
       );
       expect(MigrationChecks.isRemittancesV5Shape(sql), isFalse);
+    });
+  });
+
+  group('MigrationChecks.isTasksV6Shape', () {
+    test('accepts the tasks table created by migration v6', () {
+      expect(MigrationChecks.isTasksV6Shape(_tasksAfterV6), isTrue);
+    });
+
+    test('rejects a table that allows an empty title', () {
+      final sql = _tasksAfterV6.replaceAll(
+        'CHECK (length(trim(title)) > 0)',
+        '',
+      );
+      expect(MigrationChecks.isTasksV6Shape(sql), isFalse);
+    });
+
+    test('rejects a generic two-digit hour rule (24:00 would pass)', () {
+      final sql = _tasksAfterV6
+          .replaceAll("'[0-1][0-9]:[0-5][0-9]'", "'[0-9][0-9]:[0-5][0-9]'")
+          .replaceAll("OR due_time GLOB '2[0-3]:[0-5][0-9]'", '');
+      expect(MigrationChecks.isTasksV6Shape(sql), isFalse);
+    });
+
+    test('rejects a reminder without a due date and time', () {
+      final sql = _tasksAfterV6.replaceAll(
+        'OR (due_date IS NOT NULL AND due_time IS NOT NULL)',
+        'OR due_date IS NOT NULL',
+      );
+      expect(MigrationChecks.isTasksV6Shape(sql), isFalse);
+    });
+
+    test('rejects done tasks without a completed moment', () {
+      final sql = _tasksAfterV6.replaceAll(
+        'OR (is_done = 1 AND completed_at IS NOT NULL)',
+        'OR is_done = 1',
+      );
+      expect(MigrationChecks.isTasksV6Shape(sql), isFalse);
     });
   });
 

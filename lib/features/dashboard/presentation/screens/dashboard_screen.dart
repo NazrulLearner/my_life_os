@@ -4,9 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../providers/database_status_provider.dart';
 import '../widgets/status_card.dart';
+import '../widgets/today_tasks_card.dart';
 
-/// Home screen. For now it only proves that the database works.
-/// In later phases it will show your real finance, tasks and goals.
+/// Home screen: today's tasks first, then a small database status card.
+/// Finance summary joins here in a later stage.
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key});
 
@@ -19,6 +20,8 @@ class DashboardScreen extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          const TodayTasksCard(),
+          const SizedBox(height: 12),
           status.when(
             loading: () => const Padding(
               padding: EdgeInsets.all(32),

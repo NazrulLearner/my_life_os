@@ -118,9 +118,10 @@ class LocalNotificationScheduler implements ReminderScheduler {
         scheduledDate: when,
         notificationDetails: NotificationDetails(
           android: AndroidNotificationDetails(
-            _channelId,
-            _channelName,
-            channelDescription: _channelDescription,
+            request.channelId ?? _channelId,
+            request.channelName ?? _channelName,
+            channelDescription:
+                request.channelDescription ?? _channelDescription,
             importance: Importance.defaultImportance,
             priority: Priority.defaultPriority,
             styleInformation: BigTextStyleInformation(request.body),

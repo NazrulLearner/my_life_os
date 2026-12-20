@@ -42,4 +42,7 @@ class AppRoutes {
 
   /// Rename / add the categories of one type (Income or Expense).
   static const String categoryManage = '/finance/categories';
+
+  /// Add / edit a planner task. It opens on top of the bottom tabs.
+  static const String taskForm = '/planner/task-form';
 }

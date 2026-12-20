@@ -34,6 +34,7 @@ class MigrationChecks {
     3: _checkBudgetsV3,
     4: _checkSavingsV4,
     5: _checkRemittancesV5,
+    6: _checkTasksV6,
   };
 
   /// Runs the check for [version] (if there is one).
@@ -130,6 +131,45 @@ class MigrationChecks {
         RegExp(r'DATE\s*\(\s*SENT_ON\s*\)\s*=\s*SENT_ON').hasMatch(sql) &&
         RegExp(r'RECEIVED_ON\s*>=\s*SENT_ON').hasMatch(sql) &&
         RegExp(r'TRANSACTION_ID\s+INTEGER\s+UNIQUE').hasMatch(sql);
+  }
+
+  /// Migration v6 promise (takes the CREATE TABLE text so it can be
+  /// tested without a database):
+  ///  - title cannot be empty, priority only allows its fixed codes,
+  ///  - due date must be a real date, due time a real 'HH:MM' time,
+  ///  - a reminder needs both a due date and a due time, and its offset
+  ///    is one of the fixed choices,
+  ///  - is_done and completed_at must agree.
+  static bool isTasksV6Shape(String createTableSql) {
+    final sql = createTableSql.toUpperCase().replaceAll(RegExp(r'\s+'), ' ');
+    return RegExp(r'LENGTH\s*\(\s*TRIM\s*\(\s*TITLE\s*\)\s*\)\s*>\s*0')
+            .hasMatch(sql) &&
+        RegExp(r"PRIORITY\s+IN\s*\(\s*'LOW'\s*,\s*'NORMAL'\s*,\s*'HIGH'\s*\)")
+            .hasMatch(sql) &&
+        RegExp(r'DATE\s*\(\s*DUE_DATE\s*\)\s+IS\s+NOT\s+NULL').hasMatch(sql) &&
+        RegExp(r'DATE\s*\(\s*DUE_DATE\s*\)\s*=\s*DUE_DATE').hasMatch(sql) &&
+        sql.contains("'[0-1][0-9]:[0-5][0-9]'") &&
+        sql.contains("'2[0-3]:[0-5][0-9]'") &&
+        RegExp(
+          r'REMINDER_MINUTES_BEFORE\s+IN\s*\(\s*0\s*,\s*15\s*,\s*60\s*,\s*1440\s*\)',
+        ).hasMatch(sql) &&
+        RegExp(r'DUE_DATE\s+IS\s+NOT\s+NULL\s+AND\s+DUE_TIME\s+IS\s+NOT\s+NULL')
+            .hasMatch(sql) &&
+        RegExp(r'IS_DONE\s*=\s*1\s+AND\s+COMPLETED_AT\s+IS\s+NOT\s+NULL')
+            .hasMatch(sql);
+  }
+
+  static Future<void> _checkTasksV6(Database db) async {
+    final sql = await _tableSql(db, 'tasks');
+    if (sql == null) {
+      throw const MigrationCheckException(6, 'the tasks table is missing');
+    }
+    if (!isTasksV6Shape(sql)) {
+      throw const MigrationCheckException(
+        6,
+        'the tasks table does not have the expected structure',
+      );
+    }
   }
 
   static Future<void> _checkRemittancesV5(Database db) async {

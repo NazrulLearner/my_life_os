@@ -46,6 +46,21 @@ Map<String, List<Map<String, Object?>>> sampleTables() => {
   'savings_goals': [],
   'savings_allocations': [],
   'remittances': [],
+  'tasks': [
+    {
+      'id': 1,
+      'title': 'Duty at 5 AM',
+      'note': null,
+      'due_date': '2026-12-21',
+      'due_time': '05:00',
+      'priority': 'high',
+      'is_done': 0,
+      'completed_at': null,
+      'reminder_minutes_before': 60,
+      'created_at': '2026-12-20',
+      'updated_at': '2026-12-20',
+    },
+  ],
 };
 
 String sampleBackup({
@@ -67,17 +82,18 @@ void main() {
     test('round-trips all tables and metadata', () {
       final text = BackupFile.encode(
         exportedAt: DateTime.utc(2026, 12, 20, 3, 30),
-        databaseSchemaVersion: 5,
+        databaseSchemaVersion: 6,
         tables: sampleTables(),
       );
-      final backup = BackupFile.decode(text, appSchemaVersion: 5);
+      final backup = BackupFile.decode(text, appSchemaVersion: 6);
 
-      expect(backup.databaseSchemaVersion, 5);
+      expect(backup.databaseSchemaVersion, 6);
       expect(backup.exportedAt, DateTime.utc(2026, 12, 20, 3, 30));
       expect(backup.tables.keys, containsAll(BackupFile.tablesInRestoreOrder));
       expect(backup.tables['accounts']!.single['name'], 'Cash');
       expect(backup.tables['transactions']!.single['to_account_id'], isNull);
-      expect(backup.totalRows, 4);
+      expect(backup.tables['tasks']!.single['title'], 'Duty at 5 AM');
+      expect(backup.totalRows, 5);
     });
 
     test('accepts a backup from an older database version', () {
@@ -85,15 +101,18 @@ void main() {
         ..remove('budgets')
         ..remove('savings_goals')
         ..remove('savings_allocations')
-        ..remove('remittances');
+        ..remove('remittances')
+        ..remove('tasks');
       final backup = BackupFile.decode(
         sampleBackup(schemaVersion: 1, tables: tables),
-        appSchemaVersion: 5,
+        appSchemaVersion: 6,
       );
       expect(backup.tables.containsKey('savings_goals'), isFalse);
-      // A backup from before remittances existed restores with that
-      // table empty (the restore empties tables missing from the file).
+      // A backup from before remittances/tasks existed restores with
+      // those tables empty (the restore empties tables missing from
+      // the file).
       expect(backup.tables.containsKey('remittances'), isFalse);
+      expect(backup.tables.containsKey('tasks'), isFalse);
     });
 
     test('refuses a backup from a newer database version', () {

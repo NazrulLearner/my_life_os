@@ -10,6 +10,7 @@ import '../../../finance/presentation/providers/category_provider.dart';
 import '../../../finance/presentation/providers/finance_report_provider.dart';
 import '../../../finance/presentation/providers/savings_provider.dart';
 import '../../../finance/presentation/providers/transaction_provider.dart';
+import '../../../planner/presentation/providers/task_provider.dart';
 import '../../../settings/presentation/providers/settings_provider.dart';
 import '../../data/backup_repository.dart';
 import '../providers/backup_provider.dart';
@@ -93,6 +94,9 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
       ref.invalidate(databaseStatusProvider);
       ref.invalidate(savingsReminderSettingsProvider);
       ref.invalidate(backupFilesProvider);
+      // Tasks were replaced too: reload them and re-plan their
+      // reminders so no stale notification survives the restore.
+      refreshTasks(ref);
       _showMessage(
         'Restore finished. ${backup.totalRows} records are now in the app.',
       );

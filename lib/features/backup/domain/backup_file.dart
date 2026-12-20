@@ -19,7 +19,7 @@ class BackupException implements Exception {
 ///   "app": "My Life OS",
 ///   "backup_format_version": 1,
 ///   "exported_at": "2026-12-20T06:30:00.000Z",
-///   "database_schema_version": 5,
+///   "database_schema_version": 6,
 ///   "tables": {
 ///     "accounts": [ {"id": 1, "name": "Cash", ...} ],
 ///     ...
@@ -83,6 +83,9 @@ class BackupFile {
     // A backup made before schema v5 has no remittances table and
     // restores with this table empty.
     'remittances',
+    // Planner tasks link to nothing else. A backup made before schema
+    // v6 has no tasks table and restores with this table empty.
+    'tasks',
   ];
 
   /// Tables every real backup must contain. They have existed since
@@ -165,6 +168,19 @@ class BackupFile {
       'note',
       'account_id',
       'transaction_id',
+      'created_at',
+      'updated_at',
+    ],
+    'tasks': [
+      'id',
+      'title',
+      'note',
+      'due_date',
+      'due_time',
+      'priority',
+      'is_done',
+      'completed_at',
+      'reminder_minutes_before',
       'created_at',
       'updated_at',
     ],
