@@ -22,8 +22,12 @@ Built and working:
   reports stay correct with no double entry
 - **Planner** — tasks grouped Overdue / Today / Upcoming / No date /
   Done, quick-add for today, due date + time, priority, and reminder
-  notifications (at the time / 15 min / 1 hour / 1 day before). The
-  home dashboard shows today's tasks
+  notifications (at the time / 15 min / 1 hour / 1 day before)
+- **Home dashboard** — greeting and date, total balance with account
+  breakdown, quick actions, today's tasks, this month's income vs
+  expenses with a 6-month chart, spending by category, budget and
+  savings progress, remittances sent home this month, and recent
+  transactions — all visualized from real data
 - **Backup** — export all data to one JSON file and restore it back
   (Settings > Backup)
 - **Settings** — savings reminder options
@@ -74,8 +78,8 @@ a copy somewhere safe.
 1. **Foundation + backup** — backup/export/restore, docs *(this stage)*
 2. **Finance polish** — use it with real data, fix what hurts, recurring
    transactions (remittance module built 2026-12-20)
-3. **Planner** — tasks, daily plan, reminders, dashboard Today card
-   (built 2026-12-20)
+3. **Planner + home dashboard** — tasks, daily plan, reminders, and a
+   visualized home dashboard (built 2026-12-20)
 4. **Later** — app lock, cloud backup/sync, health/habits, store release
 
 Details and decisions: [docs/MASTER_PLAN.md](docs/MASTER_PLAN.md).

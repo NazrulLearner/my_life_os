@@ -109,7 +109,21 @@ Built 2026-12-20 (schema v6, `tasks` table):
       table restore with it empty.
 - [ ] Owner tests Planner on the phone (merged checklist below).
 - [ ] Projects/goals with steps, if real use wants them.
-- [ ] Dashboard finance summary next to Today.
+- [x] Home dashboard redesign (2026-12-20, owner asked for the main
+      data visualized): greeting + date, total balance hero per
+      currency with account breakdown (currencies never mixed,
+      archived accounts excluded), quick actions (Expense / Income /
+      Task / Remittance / Backup), Today tasks card, this month
+      income vs expense proportional bars + net saved + 6-month
+      paired bar chart, spending by category bars, budget progress
+      bars and savings goal rings (only when they exist),
+      remittance-this-month card, recent transactions. All numbers
+      are real data from the existing providers via pure aggregation
+      in `lib/features/dashboard/domain/dashboard_stats.dart`
+      (transfers and future dates excluded, a remittance counts once
+      through its linked expense). No new dependencies; bars/rings
+      are hand-rolled widgets/CustomPaint, light + dark theme.
+      The old database status card is gone from Home.
 
 ### Stage 4 — Later, only if needed
 
@@ -187,7 +201,7 @@ Report as "1 ok, 2 ok, ...":
 7. Export a backup, add a test remittance, restore: remittance gone;
    export again after adding one, delete it, restore: it is back.
 
-## Merged phone test checklist (backup + delete + remittance + planner)
+## Merged phone test checklist (backup + delete + remittance + planner + dashboard)
 
 One `git pull`, one sitting. Report as "1 ok, 2 ok, ...":
 
@@ -216,3 +230,16 @@ One `git pull`, one sitting. Report as "1 ok, 2 ok, ...":
 11. Export a backup, delete a test task and a test remittance,
     restore: both are back. Restore again and Cancel: nothing
     changes.
+12. Home dashboard: greeting + today's date on top; total balance
+    matches Finance; account rows under it add up to the total.
+13. This month card: income/expense bars and net match Finance >
+    Reports for this month; the 6-month chart shows green/red bars
+    with this month highlighted. Spending by category bars add up
+    to this month's expenses.
+14. Quick actions open the right forms (Expense, Income, Task,
+    Remittance, Backup); after saving, Home numbers update when you
+    come back. Pull down to refresh also works.
+15. If you have budgets/savings goals, their bars/rings show on
+    Home (over-budget in red); remittance card shows this month's
+    sent QAR / received BDT; recent transactions match the
+    Transactions list. Check dark mode too if you use it.
