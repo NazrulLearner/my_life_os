@@ -289,12 +289,13 @@ class _BudgetTile extends StatelessWidget {
     final barColor = budget.isOver
         ? colors.expense
         : percent >= 80
-            ? colors.upcoming
-            : theme.colorScheme.primary;
+        ? colors.upcoming
+        : theme.colorScheme.primary;
 
     return Card(
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(20),
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.all(16),
@@ -392,11 +393,16 @@ class _EmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.savings_outlined,
-                size: 56, color: theme.colorScheme.primary),
+            Icon(
+              Icons.savings_outlined,
+              size: 56,
+              color: theme.colorScheme.primary,
+            ),
             const SizedBox(height: 16),
-            Text('No budgets for ${month.label}',
-                style: theme.textTheme.titleMedium),
+            Text(
+              'No budgets for ${month.label}',
+              style: theme.textTheme.titleMedium,
+            ),
             const SizedBox(height: 8),
             Text(
               'Set a monthly limit for a category, for example Food, '
@@ -443,8 +449,11 @@ class _ErrorState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.error_outline,
-                size: 48, color: Theme.of(context).colorScheme.error),
+            Icon(
+              Icons.error_outline,
+              size: 48,
+              color: Theme.of(context).colorScheme.error,
+            ),
             const SizedBox(height: 16),
             Text(message, textAlign: TextAlign.center),
             const SizedBox(height: 24),

@@ -65,7 +65,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
 
   String? _validateName(String? value) {
     final name = (value ?? '').trim();
-    if (name.isEmpty) return 'Please enter an account name';
+    if (name.isEmpty) return 'Enter an account name';
     if (name.length > _maxNameLength) {
       return 'Use $_maxNameLength characters or fewer';
     }
@@ -236,6 +236,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
       body: SafeArea(
         child: Form(
           key: _formKey,
+          autovalidateMode: AutovalidateMode.onUserInteraction,
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [

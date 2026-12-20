@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/utils/app_dates.dart';
 import '../../../../core/utils/error_text.dart';
+import '../../../finance/presentation/providers/savings_reminder_provider.dart';
+import '../../../settings/domain/savings_reminder_settings.dart';
 import '../../../dashboard/presentation/providers/database_status_provider.dart';
 import '../../../finance/presentation/providers/account_provider.dart';
 import '../../../finance/presentation/providers/remittance_provider.dart';
@@ -13,6 +16,7 @@ import '../../../finance/presentation/providers/transaction_provider.dart';
 import '../../../planner/presentation/providers/task_provider.dart';
 import '../../../settings/presentation/providers/settings_provider.dart';
 import '../../data/backup_repository.dart';
+import '../../domain/backup_file.dart';
 import '../providers/backup_provider.dart';
 
 /// Settings > Backup.
@@ -51,15 +55,30 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
   }
 
   Future<void> _restore(BackupFileInfo info) async {
+    // Check the file and show what is inside BEFORE asking, so an old
+    // or wrong file cannot hide behind a familiar name.
+    final BackupData preview;
+    try {
+      preview = await ref
+          .read(backupRepositoryProvider)
+          .previewBackup(info.file);
+    } catch (error) {
+      if (!mounted) return;
+      _showMessage(ErrorText.friendly(error, action: 'read this backup'));
+      return;
+    }
+    if (!mounted) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Restore this backup?'),
         content: Text(
           'This will DELETE all data now in the app and replace it with '
-          'the data from:\n\n${info.name}\n\n'
-          'This cannot be undone. If you are not sure, cancel and export '
-          'a backup of the current data first.',
+          'the data from:\n\n${info.name}\n'
+          'Exported: ${_dateLabel(preview.exportedAt.toLocal())}\n'
+          'Records inside: ${preview.totalRows}\n\n'
+          'A safety backup of your current data is saved first, so you '
+          'can undo this by restoring that file.',
         ),
         actions: [
           TextButton(
@@ -67,6 +86,10 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
             child: const Text('Cancel'),
           ),
           FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(dialogContext).colorScheme.error,
+              foregroundColor: Theme.of(dialogContext).colorScheme.onError,
+            ),
             onPressed: () => Navigator.of(dialogContext).pop(true),
             child: const Text('Replace my data'),
           ),
@@ -97,6 +120,8 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
       // Tasks were replaced too: reload them and re-plan their
       // reminders so no stale notification survives the restore.
       refreshTasks(ref);
+      // Savings reminders follow restored goals/settings too.
+      syncSavingsReminders(ref.read(savingsReminderServiceProvider));
       _showMessage(
         'Restore finished. ${backup.totalRows} records are now in the app.',
       );
@@ -128,7 +153,10 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
           Text(
             'Your data lives only on this phone. Export a backup file '
             'regularly and keep a copy somewhere safe (computer, cloud '
-            'drive, or another phone).',
+            'drive, or another phone).\n\n'
+            'Keep the backup file private: it is not locked with a '
+            'password, so anyone who gets the file can read your '
+            'accounts, expenses and remittances.',
             style: theme.textTheme.bodyMedium,
           ),
           const SizedBox(height: 16),
@@ -149,12 +177,18 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
             ),
           ],
           const SizedBox(height: 24),
-          Text('Backup folder', style: theme.textTheme.titleSmall),
+          Text(
+            'Backup folder',
+            style: theme.textTheme.titleSmall?.copyWith(
+              color: theme.colorScheme.primary,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
           const SizedBox(height: 4),
           folderPath.when(
             data: (path) =>
                 SelectableText(path, style: theme.textTheme.bodySmall),
-            loading: () => const Text('...'),
+            loading: () => const LinearProgressIndicator(),
             error: (_, _) => const Text('Could not find the backup folder.'),
           ),
           const SizedBox(height: 8),
@@ -169,7 +203,10 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
               Expanded(
                 child: Text(
                   'Backup files found',
-                  style: theme.textTheme.titleSmall,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    color: theme.colorScheme.primary,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
               IconButton(
@@ -195,7 +232,11 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                     ListTile(
                       contentPadding: EdgeInsets.zero,
                       leading: const Icon(Icons.description_outlined),
-                      title: Text(info.name),
+                      title: Text(
+                        info.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                       subtitle: Text(
                         '${_dateLabel(info.modifiedAt)} · '
                         '${_sizeLabel(info.sizeBytes)}',
@@ -224,11 +265,9 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     );
   }
 
-  String _dateLabel(DateTime moment) {
-    String two(int value) => value.toString().padLeft(2, '0');
-    return '${moment.year}-${two(moment.month)}-${two(moment.day)} '
-        '${two(moment.hour)}:${two(moment.minute)}';
-  }
+  String _dateLabel(DateTime moment) =>
+      '${AppDates.display(moment)} · '
+      '${SavingsReminderSettings.displayTime(moment.hour, moment.minute)}';
 
   String _sizeLabel(int bytes) {
     if (bytes < 1024) return '$bytes B';

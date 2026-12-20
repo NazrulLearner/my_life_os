@@ -22,8 +22,9 @@ class TodayTasksCard extends ConsumerWidget {
     final today = AppDates.today();
 
     return Card(
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(20),
         onTap: () => context.go(AppRoutes.planner),
         child: Padding(
           padding: const EdgeInsets.all(16),
@@ -34,10 +35,16 @@ class TodayTasksCard extends ConsumerWidget {
                 children: [
                   Icon(
                     Icons.checklist_outlined,
+                    size: 20,
                     color: theme.colorScheme.primary,
                   ),
                   const SizedBox(width: 8),
-                  Text('Today', style: theme.textTheme.titleMedium),
+                  Text(
+                    'Today',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                   const Spacer(),
                   Icon(Icons.chevron_right, color: theme.colorScheme.outline),
                 ],
@@ -131,7 +138,7 @@ class TodayTasksCard extends ConsumerWidget {
           Text(
             '+ ${attention.length - 3} more in Planner',
             style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.outline,
+              color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
       ],

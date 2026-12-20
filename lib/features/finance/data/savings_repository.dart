@@ -317,14 +317,45 @@ ORDER BY a.name
   /// recalculated from the remaining records.
   Future<void> deleteAllocation(int allocationId) async {
     final db = await _appDatabase.database;
-    final count = await db.delete(
-      'savings_allocations',
-      where: 'id = ?',
-      whereArgs: [allocationId],
-    );
-    if (count == 0) {
-      throw const InvalidSavingsException('This record no longer exists.');
-    }
+    await db.transaction((txn) async {
+      final rows = await txn.query(
+        'savings_allocations',
+        where: 'id = ?',
+        whereArgs: [allocationId],
+      );
+      if (rows.isEmpty) {
+        throw const InvalidSavingsException('This record no longer exists.');
+      }
+      final row = rows.first;
+      final amount = (row['amount_minor'] as num).toInt();
+      // Deleting a "set aside" record after money was released would
+      // drive the goal and the account below zero and inflate the
+      // money shown as available. Refuse and explain instead.
+      if (amount > 0) {
+        Future<int> totalAfter(String column, Object? key) async {
+          final sums = await txn.rawQuery(
+            'SELECT COALESCE(SUM(amount_minor), 0) AS total '
+            'FROM savings_allocations WHERE $column = ?',
+            [key],
+          );
+          return (sums.first['total'] as num).toInt() - amount;
+        }
+
+        if (await totalAfter('goal_id', row['goal_id']) < 0 ||
+            await totalAfter('account_id', row['account_id']) < 0) {
+          throw const InvalidSavingsException(
+            'This record cannot be deleted because some of this money '
+            'was already released. Delete the release record first, '
+            'then delete this one.',
+          );
+        }
+      }
+      await txn.delete(
+        'savings_allocations',
+        where: 'id = ?',
+        whereArgs: [allocationId],
+      );
+    });
   }
 
   // -------------------------------------------------------------------

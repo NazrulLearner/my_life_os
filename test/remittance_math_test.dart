@@ -101,7 +101,12 @@ void main() {
   });
 
   group('RemittanceSummary', () {
-    Remittance item(String sentOn, int sentMinor, int receivedMinor) {
+    Remittance item(
+      String sentOn,
+      int sentMinor,
+      int receivedMinor, {
+      RemittanceStatus status = RemittanceStatus.received,
+    }) {
       return Remittance(
         id: 1,
         receiverName: 'Family',
@@ -110,7 +115,7 @@ void main() {
         exchangeRateMicro: 30000000,
         amountReceivedMinor: receivedMinor,
         method: RemittanceMethod.exchangeHouse,
-        status: RemittanceStatus.sent,
+        status: status,
         sentOn: sentOn,
         accountId: 1,
         accountName: 'Cash',
@@ -127,6 +132,20 @@ void main() {
       expect(summary.thisMonthSentMinor, 150000);
       expect(summary.thisYearSentMinor, 220000);
       expect(summary.totalReceivedMinor, 9300000);
+    });
+
+    test('future sends and not-yet-received amounts are not counted', () {
+      final summary = RemittanceSummary.from([
+        item('2026-12-25', 100000, 3000000), // future: not sent yet
+        item(
+          '2026-12-10',
+          50000,
+          1500000,
+          status: RemittanceStatus.sent, // sent, not received yet
+        ),
+      ], '2026-12-20');
+      expect(summary.thisMonthSentMinor, 50000);
+      expect(summary.totalReceivedMinor, 0);
     });
 
     test('empty list gives zero totals', () {

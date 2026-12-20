@@ -243,3 +243,27 @@ One `git pull`, one sitting. Report as "1 ok, 2 ok, ...":
     Home (over-budget in red); remittance card shows this month's
     sent QAR / received BDT; recent transactions match the
     Transactions list. Check dark mode too if you use it.
+
+## Audit 2026-12-20 (evening check additions)
+
+Full audit + security + polish pass: see `docs/AUDIT_2026-12-20.md`.
+Headline fix: scheduled reminders could never show (missing Android
+notification receivers) — fixed, needs the phone test below. Backup
+restore now refuses damaged/poisoned files, shows a preview, and
+saves a safety backup first. Decisions waiting for the owner: backup
+encryption, Android Auto Backup, app lock, release signing/app id,
+personal examples in the public repo, deleting stray file `5.0.0`
+and dead code (`coming_soon_screen.dart`, `status_card.dart`).
+
+Add to the evening checklist above:
+
+16. Reminder delivery: add a task due in 3 minutes with reminder
+    "at the time", close the app fully, wait: the notification
+    appears. If you can, restart the phone and check a later
+    reminder still appears.
+17. Backup screen shows the "keep the backup file private" warning;
+    tapping Restore first shows the export date and record count,
+    and after a restore a new safety backup file exists in the list.
+18. Cards look the same on Home, Planner, Remittance and Reports;
+    delete confirmation buttons are red; check dark mode and the
+    largest font size once (long names should not break rows).

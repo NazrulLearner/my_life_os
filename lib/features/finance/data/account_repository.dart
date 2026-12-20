@@ -194,7 +194,7 @@ WHERE a.id = ?
         [id],
       );
       final setAside = (rows.first['set_aside_minor'] as num).toInt();
-      if (setAside > 0) throw AccountHasSetAsideMoneyException(setAside);
+      if (setAside != 0) throw AccountHasSetAsideMoneyException(setAside);
 
       await txn.update(
         'accounts',
@@ -257,7 +257,15 @@ WHERE a.id = ?
   Future<void> delete(int id) async {
     final db = await _appDatabase.database;
     await db.transaction((txn) async {
-      await txn.delete('remittances', where: 'account_id = ?', whereArgs: [id]);
+      // Also remittances whose expense sits on this account (they
+      // should always match account_id, but never let one block the
+      // delete with a raw foreign-key error).
+      await txn.rawDelete(
+        'DELETE FROM remittances WHERE account_id = ? OR transaction_id IN '
+        '(SELECT id FROM transactions WHERE account_id = ? '
+        'OR to_account_id = ?)',
+        [id, id, id],
+      );
       await txn.delete(
         'savings_allocations',
         where: 'account_id = ?',

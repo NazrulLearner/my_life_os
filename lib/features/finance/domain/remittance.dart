@@ -137,9 +137,14 @@ class RemittanceSummary {
     var yearSent = 0;
     var received = 0;
     for (final item in remittances) {
+      // A future-dated send has not moved money yet; its expense is
+      // also excluded from balances until that date, so totals agree.
+      if (item.sentOn.compareTo(today) > 0) continue;
       if (item.sentOn.startsWith(month)) monthSent += item.amountSentMinor;
       if (item.sentOn.startsWith(year)) yearSent += item.amountSentMinor;
-      received += item.amountReceivedMinor;
+      if (item.status == RemittanceStatus.received) {
+        received += item.amountReceivedMinor;
+      }
     }
     return RemittanceSummary(
       thisMonthSentMinor: monthSent,

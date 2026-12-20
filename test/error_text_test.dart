@@ -18,10 +18,14 @@ void main() {
       expect(text, isNot(contains('Exception:')));
     });
 
-    test('shortens very long details', () {
-      final text = ErrorText.friendly('x' * 500, action: 'save');
-      expect(text.length, lessThan(250));
-      expect(text, endsWith('...)'));
+    test('hides raw errors that were not written for the person', () {
+      // Database/system errors can contain SQL and personal values.
+      final text = ErrorText.friendly(
+        'DatabaseException: INSERT INTO transactions VALUES (secret)',
+        action: 'save',
+      );
+      expect(text, 'Could not save. Please try again.');
+      expect(text, isNot(contains('secret')));
     });
 
     test('has no details part when the error text is empty', () {

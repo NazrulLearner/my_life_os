@@ -61,7 +61,9 @@ Future<bool> showDeleteConfirmation(
 
 void _snack(BuildContext context, String message) {
   if (!context.mounted) return;
-  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(message)));
 }
 
 String _message(Object error, String action) {
@@ -224,5 +226,35 @@ Future<bool> confirmAndDeleteAllocation(
     if (!context.mounted) return false;
     _snack(context, _message(error, 'delete the record'));
     return false;
+  }
+}
+
+/// Shown when an archived-items list fails to load, so archived data
+/// never silently vanishes (the sections exist to prevent exactly
+/// that). Tap Try again to reload.
+class ArchivedErrorRow extends StatelessWidget {
+  const ArchivedErrorRow({
+    super.key,
+    required this.label,
+    required this.onRetry,
+  });
+
+  final String label;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 24, 4, 8),
+      child: Row(
+        children: [
+          Icon(Icons.error_outline, color: theme.colorScheme.error),
+          const SizedBox(width: 8),
+          Expanded(child: Text('Could not load $label.')),
+          TextButton(onPressed: onRetry, child: const Text('Try again')),
+        ],
+      ),
+    );
   }
 }

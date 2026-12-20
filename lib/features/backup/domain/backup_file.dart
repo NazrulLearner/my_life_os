@@ -225,7 +225,19 @@ class BackupFile {
   /// this build would not know what its extra data means.
   ///
   /// Throws [BackupException] with a plain-words message on any problem.
+  /// A real backup of years of personal data is still only a few MB.
+  /// Anything far bigger is damaged or hostile; refuse before parsing.
+  static const int maxBackupTextLength = 50 * 1024 * 1024;
+  static const int maxTotalRows = 200000;
+  static const int maxTextLength = 10000;
+
   static BackupData decode(String text, {required int appSchemaVersion}) {
+    if (text.length > maxBackupTextLength) {
+      throw const BackupException(
+        'This backup file is too large to be a My Life OS backup. '
+        'Nothing was restored.',
+      );
+    }
     final Object? root;
     try {
       root = jsonDecode(text);
@@ -295,6 +307,28 @@ class BackupFile {
       }
     }
 
+    // A backup claiming a newer database version must actually contain
+    // the tables that version added. Otherwise restoring it would
+    // silently wipe those tables (missing table = emptied on restore).
+    const tablesBySchemaVersion = <int, List<String>>{
+      3: ['budgets'],
+      4: ['savings_goals', 'savings_allocations'],
+      5: ['remittances'],
+      6: ['tasks'],
+    };
+    for (final entry in tablesBySchemaVersion.entries) {
+      if (schemaVersion < entry.key) continue;
+      for (final table in entry.value) {
+        if (!rawTables.containsKey(table)) {
+          throw BackupException(
+            'This backup file is damaged (it says database version '
+            '$schemaVersion but the "$table" data is missing). '
+            'Nothing was restored.',
+          );
+        }
+      }
+    }
+
     final tables = <String, List<Map<String, Object?>>>{};
     for (final entry in rawTables.entries) {
       final table = entry.key;
@@ -305,6 +339,13 @@ class BackupFile {
         );
       }
       tables[table] = _decodeRows(table, entry.value);
+    }
+    final totalRows = tables.values.fold(0, (sum, rows) => sum + rows.length);
+    if (totalRows > maxTotalRows) {
+      throw const BackupException(
+        'This backup file has too many records to be a My Life OS '
+        'backup. Nothing was restored.',
+      );
     }
 
     return BackupData(
@@ -338,22 +379,292 @@ class BackupFile {
           );
         }
         final value = cell.value;
-        // SQLite values are only ever whole numbers, decimals, text, or
-        // null. Anything else (true/false, a list, a nested object) means
-        // the file was not written by this app.
-        if (value != null &&
-            value is! int &&
-            value is! String &&
-            !(value is double && value.isFinite)) {
+        // No column in this app stores decimals, booleans, lists or
+        // objects: money is whole minor units, flags are 0/1. Anything
+        // else means the file was not written by this app, and letting
+        // it into SQLite could crash every screen that reads it back.
+        if (value != null && value is! int && value is! String) {
           throw BackupException(
             'This backup file is damaged (a "$table.$column" value is '
-            'not readable).',
+            'not readable). Nothing was restored.',
+          );
+        }
+        if (value is String && value.length > maxTextLength) {
+          throw BackupException(
+            'This backup file is damaged (a "$table.$column" value is '
+            'too long). Nothing was restored.',
           );
         }
         row[column] = value;
       }
+      _validateRow(table, row);
       rows.add(row);
     }
     return rows;
+  }
+
+  // -------------------------------------------------------------------
+  // Per-column type and range checks.
+  //
+  // The table/column allowlist alone is not enough: SQLite would happily
+  // store text in a money column, and the app would then crash reading
+  // it back. Every value is checked here, before anything is restored,
+  // so a damaged or hand-edited file can never poison the database.
+  // -------------------------------------------------------------------
+
+  static Never _damaged(String table, String column) {
+    throw BackupException(
+      'This backup file is damaged (a "$table.$column" value is not '
+      'valid). Nothing was restored.',
+    );
+  }
+
+  static void _validateRow(String table, Map<String, Object?> row) {
+    // Identity: every table except app_settings is keyed by a positive
+    // whole-number id, and links between rows depend on it.
+    if (table == 'app_settings') {
+      const knownKeys = {
+        'currency',
+        'savings_reminders_enabled',
+        'savings_reminder_time',
+      };
+      final key = row['key'];
+      if (key is! String || !knownKeys.contains(key)) {
+        _damaged(table, 'key');
+      }
+      if (row['value'] is! String) _damaged(table, 'value');
+      _optionalTimestamp(table, row, 'updated_at');
+      return;
+    }
+    final id = row['id'];
+    if (id is! int || id <= 0) _damaged(table, 'id');
+
+    switch (table) {
+      case 'accounts':
+        _text(table, row, 'name', nonEmpty: true);
+        _text(table, row, 'type', nonEmpty: true);
+        final currency = _text(table, row, 'currency_code');
+        if (!RegExp(r'^[A-Za-z]{3}$').hasMatch(currency)) {
+          _damaged(table, 'currency_code');
+        }
+        _int(table, row, 'opening_balance_minor');
+        _flag(table, row, 'is_archived');
+        _timestamps(table, row);
+      case 'categories':
+        _text(table, row, 'name', nonEmpty: true);
+        _oneOf(table, row, 'kind', const {'income', 'expense'});
+        _int(table, row, 'sort_order');
+        _flag(table, row, 'is_archived');
+      case 'transactions':
+        final type = _oneOf(table, row, 'type', const {
+          'income',
+          'expense',
+          'transfer',
+        });
+        _int(table, row, 'amount_minor', min: 1);
+        _int(table, row, 'account_id', min: 1);
+        _optionalInt(table, row, 'to_account_id', min: 1);
+        _optionalInt(table, row, 'category_id', min: 1);
+        // Same shape rule as the database CHECK, checked early so the
+        // message is plain words instead of a raw database error.
+        if (type == 'transfer') {
+          if (row['to_account_id'] == null ||
+              row['to_account_id'] == row['account_id'] ||
+              row['category_id'] != null) {
+            _damaged(table, 'type');
+          }
+        } else if (row['to_account_id'] != null || row['category_id'] == null) {
+          _damaged(table, 'type');
+        }
+        _date(table, row, 'occurred_on');
+        _optionalText(table, row, 'note');
+        _timestamps(table, row);
+      case 'budgets':
+        _int(table, row, 'category_id', min: 1);
+        final month = _text(table, row, 'month');
+        if (!RegExp(r'^\d{4}-(0[1-9]|1[0-2])$').hasMatch(month)) {
+          _damaged(table, 'month');
+        }
+        _int(table, row, 'amount_minor', min: 1);
+        _timestamps(table, row);
+      case 'savings_goals':
+        _text(table, row, 'name', nonEmpty: true);
+        _int(table, row, 'target_minor', min: 1);
+        _optionalDate(table, row, 'target_date');
+        _optionalText(table, row, 'note');
+        _flag(table, row, 'is_archived');
+        _timestamps(table, row);
+      case 'savings_allocations':
+        _int(table, row, 'goal_id', min: 1);
+        _int(table, row, 'account_id', min: 1);
+        final amount = _int(table, row, 'amount_minor');
+        if (amount == 0) _damaged(table, 'amount_minor');
+        _date(table, row, 'occurred_on');
+        _optionalText(table, row, 'note');
+        _optionalTimestamp(table, row, 'created_at');
+      case 'remittances':
+        _text(table, row, 'receiver_name', nonEmpty: true);
+        _int(table, row, 'amount_sent_minor', min: 1);
+        _int(table, row, 'fee_minor', min: 0);
+        _int(table, row, 'exchange_rate_micro', min: 1);
+        _int(table, row, 'amount_received_minor', min: 0);
+        _oneOf(table, row, 'method', const {
+          'bank',
+          'mobile_banking',
+          'exchange_house',
+          'cash',
+          'other',
+        });
+        final status = _oneOf(table, row, 'status', const {'sent', 'received'});
+        _date(table, row, 'sent_on');
+        _optionalDate(table, row, 'received_on');
+        if (status == 'received' && row['received_on'] == null) {
+          _damaged(table, 'received_on');
+        }
+        _optionalText(table, row, 'reference');
+        _optionalText(table, row, 'note');
+        _int(table, row, 'account_id', min: 1);
+        _int(table, row, 'transaction_id', min: 1);
+        _timestamps(table, row);
+      case 'tasks':
+        _text(table, row, 'title', nonEmpty: true);
+        _optionalText(table, row, 'note');
+        _optionalDate(table, row, 'due_date');
+        final dueTime = row['due_time'];
+        if (dueTime != null &&
+            (dueTime is! String ||
+                !RegExp(r'^([01]\d|2[0-3]):[0-5]\d$').hasMatch(dueTime))) {
+          _damaged(table, 'due_time');
+        }
+        _oneOf(table, row, 'priority', const {'low', 'normal', 'high'});
+        _flag(table, row, 'is_done');
+        _optionalTimestamp(table, row, 'completed_at');
+        if ((row['is_done'] == 1) != (row['completed_at'] != null)) {
+          _damaged(table, 'completed_at');
+        }
+        final reminder = row['reminder_minutes_before'];
+        if (reminder != null &&
+            (reminder is! int ||
+                !const {0, 15, 60, 1440}.contains(reminder) ||
+                row['due_date'] == null ||
+                row['due_time'] == null)) {
+          _damaged(table, 'reminder_minutes_before');
+        }
+        _timestamps(table, row);
+    }
+  }
+
+  /// Money and ids stay far below 64-bit overflow even after summing
+  /// every row in the file.
+  static const int _maxIntMagnitude = 9000000000000000;
+
+  static int _int(
+    String table,
+    Map<String, Object?> row,
+    String column, {
+    int? min,
+  }) {
+    final value = row[column];
+    if (value is! int ||
+        value.abs() > _maxIntMagnitude ||
+        (min != null && value < min)) {
+      _damaged(table, column);
+    }
+    return value;
+  }
+
+  static void _optionalInt(
+    String table,
+    Map<String, Object?> row,
+    String column, {
+    int? min,
+  }) {
+    if (row[column] == null) return;
+    _int(table, row, column, min: min);
+  }
+
+  static void _flag(String table, Map<String, Object?> row, String column) {
+    final value = row[column];
+    if (value is! int || (value != 0 && value != 1)) {
+      _damaged(table, column);
+    }
+  }
+
+  static String _text(
+    String table,
+    Map<String, Object?> row,
+    String column, {
+    bool nonEmpty = false,
+  }) {
+    final value = row[column];
+    if (value is! String || (nonEmpty && value.trim().isEmpty)) {
+      _damaged(table, column);
+    }
+    return value;
+  }
+
+  static void _optionalText(
+    String table,
+    Map<String, Object?> row,
+    String column,
+  ) {
+    final value = row[column];
+    if (value != null && value is! String) _damaged(table, column);
+  }
+
+  static String _oneOf(
+    String table,
+    Map<String, Object?> row,
+    String column,
+    Set<String> allowed,
+  ) {
+    final value = _text(table, row, column);
+    if (!allowed.contains(value)) _damaged(table, column);
+    return value;
+  }
+
+  static bool _isRealDate(String value) {
+    final match = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$').firstMatch(value);
+    if (match == null) return false;
+    final year = int.parse(match.group(1)!);
+    final month = int.parse(match.group(2)!);
+    final day = int.parse(match.group(3)!);
+    final date = DateTime.utc(year, month, day);
+    return date.year == year && date.month == month && date.day == day;
+  }
+
+  static void _date(String table, Map<String, Object?> row, String column) {
+    final value = row[column];
+    if (value is! String || !_isRealDate(value)) _damaged(table, column);
+  }
+
+  static void _optionalDate(
+    String table,
+    Map<String, Object?> row,
+    String column,
+  ) {
+    if (row[column] == null) return;
+    _date(table, row, column);
+  }
+
+  static void _timestamps(String table, Map<String, Object?> row) {
+    _optionalTimestamp(table, row, 'created_at', required: true);
+    _optionalTimestamp(table, row, 'updated_at', required: true);
+  }
+
+  static void _optionalTimestamp(
+    String table,
+    Map<String, Object?> row,
+    String column, {
+    bool required = false,
+  }) {
+    final value = row[column];
+    if (value == null) {
+      if (required) _damaged(table, column);
+      return;
+    }
+    if (value is! String || DateTime.tryParse(value) == null) {
+      _damaged(table, column);
+    }
   }
 }

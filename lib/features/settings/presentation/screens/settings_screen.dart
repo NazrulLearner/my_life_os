@@ -35,7 +35,7 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
           ListTile(
-            leading: const Icon(Icons.savings_outlined),
+            leading: const Icon(Icons.notifications_outlined),
             title: const Text('Savings reminders'),
             subtitle: Text(status),
             trailing: const Icon(Icons.chevron_right),

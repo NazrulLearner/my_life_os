@@ -123,6 +123,8 @@ class LocalNotificationScheduler implements ReminderScheduler {
             channelDescription:
                 request.channelDescription ?? _channelDescription,
             importance: Importance.defaultImportance,
+            // Amounts and task titles stay off the lock screen.
+            visibility: NotificationVisibility.private,
             priority: Priority.defaultPriority,
             styleInformation: BigTextStyleInformation(request.body),
           ),

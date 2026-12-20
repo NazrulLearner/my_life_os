@@ -205,7 +205,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
       onRetry: () => ref.invalidate(remittancesProvider),
       builder: (list) => HomeRemittanceCard(
         monthLabel: monthLabel,
-        month: DashboardStats.remittanceMonth(list, monthKey),
+        month: DashboardStats.remittanceMonth(list, monthKey, today),
         onOpen: () => _open(AppRoutes.remittances),
         onAdd: () => _open(AppRoutes.remittanceForm),
       ),

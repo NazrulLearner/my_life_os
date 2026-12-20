@@ -143,6 +143,12 @@ class _ArchivedAccountsSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final archived = ref.watch(archivedAccountsProvider);
+    if (archived.hasError) {
+      return ArchivedErrorRow(
+        label: 'archived accounts',
+        onRetry: () => ref.invalidate(archivedAccountsProvider),
+      );
+    }
     final list = archived.value ?? const <AccountWithBalance>[];
     if (list.isEmpty) return const SizedBox.shrink();
     final theme = Theme.of(context);
@@ -169,7 +175,11 @@ class _ArchivedAccountsSection extends ConsumerWidget {
           Card(
             child: ListTile(
               leading: const Icon(Icons.archive_outlined),
-              title: Text(item.account.name),
+              title: Text(
+                item.account.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
               subtitle: Text('Balance ${Money.format(item.balanceMinor)}'),
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,

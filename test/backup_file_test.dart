@@ -209,6 +209,64 @@ void main() {
     });
   });
 
+  // Audit 2026-12-20: a damaged/hand-edited backup must never poison
+  // the database (text or decimals in money columns crash reads).
+  test('refuses poisoned values that would crash the app later', () {
+    final cases =
+        <String, void Function(Map<String, List<Map<String, Object?>>>)>{
+          'decimal money': (t) =>
+              t['transactions']!.single['amount_minor'] = 100.5,
+          'text money': (t) =>
+              t['accounts']!.single['opening_balance_minor'] = 'lots',
+          'negative amount': (t) =>
+              t['transactions']!.single['amount_minor'] = -5,
+          'fake date': (t) =>
+              t['transactions']!.single['occurred_on'] = '2026-02-30',
+          'bad type code': (t) => t['transactions']!.single['type'] = 'gift',
+          'missing id': (t) => t['accounts']!.single.remove('id'),
+          'flag not 0/1': (t) => t['accounts']!.single['is_archived'] = 7,
+          'unknown setting key': (t) =>
+              t['app_settings']!.single['key'] = 'evil_key',
+          'transfer without destination': (t) {
+            t['transactions']!.single['type'] = 'transfer';
+            t['transactions']!.single['category_id'] = null;
+          },
+        };
+    for (final entry in cases.entries) {
+      final tables = sampleTables();
+      entry.value(tables);
+      expect(
+        () => BackupFile.decode(
+          sampleBackup(schemaVersion: 6, tables: tables),
+          appSchemaVersion: 6,
+        ),
+        throwsA(isA<BackupException>()),
+        reason: entry.key,
+      );
+    }
+  });
+
+  test('refuses a v6 backup that is missing the tasks table', () {
+    final tables = sampleTables()..remove('tasks');
+    expect(
+      () => BackupFile.decode(
+        sampleBackup(schemaVersion: 6, tables: tables),
+        appSchemaVersion: 6,
+      ),
+      throwsA(isA<BackupException>()),
+    );
+  });
+
+  test('refuses an absurdly large backup text', () {
+    expect(
+      () => BackupFile.decode(
+        'x' * (BackupFile.maxBackupTextLength + 1),
+        appSchemaVersion: 6,
+      ),
+      throwsA(isA<BackupException>()),
+    );
+  });
+
   group('BackupFile.fileNameFor', () {
     test('builds a sortable timestamped name', () {
       expect(

@@ -130,12 +130,11 @@ class _SavingsAllocationFormScreenState
     final accounts = ref.watch(accountsProvider);
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(_isRelease ? 'Take money out' : 'Add money'),
-      ),
+      appBar: AppBar(title: Text(_isRelease ? 'Take money out' : 'Add money')),
       body: SafeArea(
         child: Form(
           key: _formKey,
+          autovalidateMode: AutovalidateMode.onUserInteraction,
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
@@ -144,9 +143,9 @@ class _SavingsAllocationFormScreenState
               Text(
                 _isRelease
                     ? 'The money goes back to the free money of the account '
-                        'you choose.'
+                          'you choose.'
                     : 'This does not move any money. It reserves part of an '
-                        "account's balance for this goal.",
+                          "account's balance for this goal.",
                 style: theme.textTheme.bodySmall,
               ),
               const SizedBox(height: 16),
@@ -160,17 +159,17 @@ class _SavingsAllocationFormScreenState
               else
                 accounts.when(
                   loading: () => const LinearProgressIndicator(),
-                  error: (error, _) => Text(
-                    ErrorText.friendly(error, action: 'load accounts'),
-                  ),
+                  error: (error, _) =>
+                      Text(ErrorText.friendly(error, action: 'load accounts')),
                   data: (list) => _buildAccountChoices(theme, list),
                 ),
               const SizedBox(height: 16),
               TextFormField(
                 controller: _amountController,
                 enabled: !_isSaving,
-                keyboardType:
-                    const TextInputType.numberWithOptions(decimal: true),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
                 inputFormatters: [
                   FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
                 ],
@@ -304,7 +303,9 @@ class _SavingsAllocationFormScreenState
       padding: const EdgeInsets.only(top: 8),
       child: Text(
         'Choose an account',
-        style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.error),
+        style: theme.textTheme.bodySmall?.copyWith(
+          color: theme.colorScheme.error,
+        ),
       ),
     );
   }

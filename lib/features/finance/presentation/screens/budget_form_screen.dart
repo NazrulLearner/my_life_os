@@ -106,6 +106,10 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
             child: const Text('Cancel'),
           ),
           FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(dialogContext).colorScheme.error,
+              foregroundColor: Theme.of(dialogContext).colorScheme.onError,
+            ),
             onPressed: () => Navigator.pop(dialogContext, true),
             child: const Text('Delete'),
           ),
@@ -160,6 +164,7 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
       body: SafeArea(
         child: Form(
           key: _formKey,
+          autovalidateMode: AutovalidateMode.onUserInteraction,
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
@@ -217,7 +222,8 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
                                 onSelected: _isSaving
                                     ? null
                                     : (_) => setState(
-                                        () => _categoryId = category.id),
+                                        () => _categoryId = category.id,
+                                      ),
                               ),
                           ],
                         ),
@@ -226,8 +232,9 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
                             padding: const EdgeInsets.only(top: 8),
                             child: Text(
                               'Choose a category',
-                              style: theme.textTheme.bodySmall
-                                  ?.copyWith(color: theme.colorScheme.error),
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: theme.colorScheme.error,
+                              ),
                             ),
                           ),
                       ],
@@ -238,8 +245,9 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
               TextFormField(
                 controller: _amountController,
                 enabled: !_isSaving,
-                keyboardType:
-                    const TextInputType.numberWithOptions(decimal: true),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
                 inputFormatters: [
                   FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
                 ],

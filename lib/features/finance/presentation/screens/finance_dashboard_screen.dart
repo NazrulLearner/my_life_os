@@ -118,7 +118,7 @@ class _FinanceDashboardScreenState extends ConsumerState<FinanceDashboardScreen>
     final shortcuts = ShortcutRow(
       items: [
         DashboardShortcut(
-          Icons.account_balance_outlined,
+          Icons.account_balance_wallet_outlined,
           'Accounts',
           () => _open(AppRoutes.accounts),
         ),

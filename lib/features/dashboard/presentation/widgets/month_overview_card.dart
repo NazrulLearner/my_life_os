@@ -195,46 +195,53 @@ class _SixMonthChart extends StatelessWidget {
       return (_chartHeight * amount / maxMinor).clamp(3.0, _chartHeight);
     }
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
-      children: [
-        for (final month in series)
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                SizedBox(
-                  height: _chartHeight,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      _Bar(
-                        height: barHeight(month.incomeMinor),
-                        color: colors.income,
+    return Semantics(
+      label: 'Bar chart of income and expenses for the last 6 months',
+      child: ExcludeSemantics(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            for (final month in series)
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    SizedBox(
+                      height: _chartHeight,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          _Bar(
+                            height: barHeight(month.incomeMinor),
+                            color: colors.income,
+                          ),
+                          const SizedBox(width: 3),
+                          _Bar(
+                            height: barHeight(month.expenseMinor),
+                            color: colors.expense,
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 3),
-                      _Bar(
-                        height: barHeight(month.expenseMinor),
-                        color: colors.expense,
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      month.label,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: month.isCurrentMonth
+                            ? theme.colorScheme.primary
+                            : theme.colorScheme.onSurfaceVariant,
+                        fontWeight: month.isCurrentMonth
+                            ? FontWeight.w800
+                            : null,
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 6),
-                Text(
-                  month.label,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: month.isCurrentMonth
-                        ? theme.colorScheme.primary
-                        : theme.colorScheme.onSurfaceVariant,
-                    fontWeight: month.isCurrentMonth ? FontWeight.w800 : null,
-                  ),
-                ),
-              ],
-            ),
-          ),
-      ],
+              ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -323,7 +330,7 @@ class SpendingByCategoryCard extends StatelessWidget {
                             ),
                             const SizedBox(width: 8),
                             SizedBox(
-                              width: 40,
+                              width: 48,
                               child: Text(
                                 '${shares[i].percent}%',
                                 textAlign: TextAlign.end,

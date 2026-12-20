@@ -84,6 +84,10 @@ class RemittancesScreen extends ConsumerWidget {
             child: const Text('Cancel'),
           ),
           FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(dialogContext).colorScheme.error,
+              foregroundColor: Theme.of(dialogContext).colorScheme.onError,
+            ),
             onPressed: () => Navigator.pop(dialogContext, true),
             child: const Text('Delete'),
           ),
@@ -164,11 +168,25 @@ class _SummaryCard extends StatelessWidget {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(label, style: theme.textTheme.bodyMedium),
-            Text(
-              value,
-              style: theme.textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.bold,
+            Expanded(
+              child: Text(
+                label,
+                style: theme.textTheme.bodyMedium,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerRight,
+                child: Text(
+                  value,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
               ),
             ),
           ],
@@ -185,7 +203,7 @@ class _SummaryCard extends StatelessWidget {
             Text(
               'Sent home',
               style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.bold,
+                fontWeight: FontWeight.w700,
               ),
             ),
             const SizedBox(height: 6),
@@ -238,9 +256,16 @@ class _RemittanceTile extends StatelessWidget {
           foregroundColor: item.isReceived
               ? theme.colorScheme.onPrimaryContainer
               : theme.colorScheme.onSecondaryContainer,
-          child: Icon(item.isReceived ? Icons.check : Icons.schedule, size: 20),
+          child: Icon(
+            item.isReceived ? Icons.check : Icons.schedule_outlined,
+            size: 20,
+          ),
         ),
-        title: Text(item.receiverName),
+        title: Text(
+          item.receiverName,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
         subtitle: Text(
           '${AppDates.display(AppDates.fromDb(item.sentOn))} · '
           '${item.method.label} · from ${item.accountName}\n'
@@ -248,6 +273,8 @@ class _RemittanceTile extends StatelessWidget {
           'rate ${RemittanceMath.rateToPlainText(item.exchangeRateMicro)}\n'
           '${item.isReceived ? 'Received' : 'Not received yet'}'
           '${item.receivedOn == null ? '' : ' on ${AppDates.display(AppDates.fromDb(item.receivedOn!))}'}',
+          maxLines: 3,
+          overflow: TextOverflow.ellipsis,
         ),
         isThreeLine: true,
         trailing: Row(

@@ -373,28 +373,36 @@ void main() {
 
   group('remittanceMonth', () {
     test('only this month\'s sends, fees separate, pending counted', () {
-      final month = DashboardStats.remittanceMonth([
-        remittance(sentOn: '2026-12-05', id: 1),
-        remittance(
-          sentOn: '2026-12-15',
-          sent: 20000,
-          fee: 2000,
-          received: 605000,
-          status: RemittanceStatus.received,
-          id: 2,
-        ),
-        remittance(sentOn: '2026-11-20', id: 3),
-      ], '2026-12');
+      final month = DashboardStats.remittanceMonth(
+        [
+          remittance(sentOn: '2026-12-05', id: 1),
+          remittance(
+            sentOn: '2026-12-15',
+            sent: 20000,
+            fee: 2000,
+            received: 605000,
+            status: RemittanceStatus.received,
+            id: 2,
+          ),
+          remittance(sentOn: '2026-11-20', id: 3),
+        ],
+        '2026-12',
+        '2026-12-20',
+      );
       expect(month.count, 2);
       expect(month.sentMinor, 30000);
       expect(month.feeMinor, 3500);
-      expect(month.receivedMinor, 907500);
+      expect(month.receivedMinor, 605000); // pending one not counted yet
       expect(month.pendingCount, 1);
       expect(month.isEmpty, isFalse);
     });
 
     test('no remittances is an honest empty month', () {
-      final month = DashboardStats.remittanceMonth(const [], '2026-12');
+      final month = DashboardStats.remittanceMonth(
+        const [],
+        '2026-12',
+        '2026-12-20',
+      );
       expect(month.count, 0);
       expect(month.isEmpty, isTrue);
     });

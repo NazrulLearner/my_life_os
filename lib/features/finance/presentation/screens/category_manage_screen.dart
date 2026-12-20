@@ -65,7 +65,11 @@ class CategoryManageScreen extends ConsumerWidget {
               ),
               for (final category in list)
                 ListTile(
-                  title: Text(category.name),
+                  title: Text(
+                    category.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                   trailing: PopupMenuButton<String>(
                     tooltip: 'Category actions',
                     onSelected: (action) => switch (action) {
@@ -157,6 +161,12 @@ class _ArchivedCategoriesSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final archived = ref.watch(archivedCategoriesProvider);
+    if (archived.hasError) {
+      return ArchivedErrorRow(
+        label: 'archived categories',
+        onRetry: () => ref.invalidate(archivedCategoriesProvider),
+      );
+    }
     final list = (archived.value ?? const <Category>[])
         .where((c) => c.kind == kind)
         .toList();

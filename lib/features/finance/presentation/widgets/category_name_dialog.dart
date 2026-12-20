@@ -99,6 +99,7 @@ class _CategoryNameDialogState extends State<CategoryNameDialog> {
           hintText: 'For example: Dorji tailoring',
           errorText: _error,
           errorMaxLines: 3,
+          counterText: '',
           border: const OutlineInputBorder(),
         ),
         onSubmitted: (_) => _save(),

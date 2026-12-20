@@ -100,6 +100,12 @@ class _ArchivedGoalsSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final archived = ref.watch(archivedSavingsGoalsProvider);
+    if (archived.hasError) {
+      return ArchivedErrorRow(
+        label: 'archived goals',
+        onRetry: () => ref.invalidate(archivedSavingsGoalsProvider),
+      );
+    }
     final list = archived.value ?? const <SavingsGoal>[];
     if (list.isEmpty) return const SizedBox.shrink();
     final theme = Theme.of(context);
@@ -126,7 +132,11 @@ class _ArchivedGoalsSection extends ConsumerWidget {
           Card(
             child: ListTile(
               leading: const Icon(Icons.archive_outlined),
-              title: Text(goal.name),
+              title: Text(
+                goal.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
               subtitle: Text(
                 'Target ${Money.format(goal.targetMinor)} · '
                 'saved ${Money.format(goal.savedMinor)}',

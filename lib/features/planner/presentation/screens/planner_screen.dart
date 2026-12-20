@@ -60,13 +60,15 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> {
       await ref.read(taskRepositoryProvider).setDone(task.id, done);
       refreshTasks(ref);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            done ? 'Done: ${task.title}' : 'Reopened: ${task.title}',
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              done ? 'Done: ${task.title}' : 'Reopened: ${task.title}',
+            ),
           ),
-        ),
-      );
+        );
     } catch (error) {
       if (mounted) _showError(error, 'update the task');
     }
@@ -87,6 +89,10 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> {
             child: const Text('Cancel'),
           ),
           FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(dialogContext).colorScheme.error,
+              foregroundColor: Theme.of(dialogContext).colorScheme.onError,
+            ),
             onPressed: () => Navigator.pop(dialogContext, true),
             child: const Text('Delete'),
           ),
@@ -99,7 +105,8 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> {
       refreshTasks(ref);
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Task deleted')));
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('Task deleted')));
     } catch (error) {
       if (mounted) _showError(error, 'delete the task');
     }
@@ -211,7 +218,7 @@ class _GroupHeader extends StatelessWidget {
           Text(
             '$count',
             style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.outline,
+              color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
         ],
@@ -259,10 +266,12 @@ class _TaskTile extends StatelessWidget {
         ),
         title: Text(
           task.title,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
           style: task.isDone
               ? TextStyle(
                   decoration: TextDecoration.lineThrough,
-                  color: theme.colorScheme.outline,
+                  color: theme.colorScheme.onSurfaceVariant,
                 )
               : null,
         ),
@@ -270,6 +279,8 @@ class _TaskTile extends StatelessWidget {
             ? null
             : Text(
                 subtitleParts.join(' · '),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
                 style: group == TaskGroup.overdue
                     ? TextStyle(color: theme.colorScheme.error)
                     : null,
@@ -278,12 +289,22 @@ class _TaskTile extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (task.priority == TaskPriority.high && task.isOpen)
-              Icon(Icons.flag, size: 18, color: theme.colorScheme.error),
+              Semantics(
+                label: 'High priority',
+                child: Icon(
+                  Icons.flag,
+                  size: 18,
+                  color: theme.colorScheme.error,
+                ),
+              ),
             if (task.priority == TaskPriority.low && task.isOpen)
-              Icon(
-                Icons.flag_outlined,
-                size: 18,
-                color: theme.colorScheme.outline,
+              Semantics(
+                label: 'Low priority',
+                child: Icon(
+                  Icons.flag_outlined,
+                  size: 18,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
               ),
             PopupMenuButton<String>(
               tooltip: 'Task options',
@@ -320,7 +341,7 @@ class _EmptyState extends StatelessWidget {
             Icon(
               Icons.checklist_outlined,
               size: 56,
-              color: theme.colorScheme.outline,
+              color: theme.colorScheme.onSurfaceVariant,
             ),
             const SizedBox(height: 16),
             Text('No tasks yet', style: theme.textTheme.titleMedium),

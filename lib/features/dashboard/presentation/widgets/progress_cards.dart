@@ -202,27 +202,33 @@ class _ProgressRing extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return SizedBox(
-      width: 56,
-      height: 56,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          CustomPaint(
-            size: const Size(56, 56),
-            painter: _RingPainter(
-              progress: progress.clamp(0.0, 1.0),
-              color: color,
-              trackColor: color.withValues(alpha: 0.16),
+    return Semantics(
+      label: 'Savings goal $percent percent saved',
+      child: SizedBox(
+        width: 64,
+        height: 64,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            CustomPaint(
+              size: const Size(64, 64),
+              painter: _RingPainter(
+                progress: progress.clamp(0.0, 1.0),
+                color: color,
+                trackColor: color.withValues(alpha: 0.16),
+              ),
             ),
-          ),
-          Text(
-            '$percent%',
-            style: theme.textTheme.labelMedium?.copyWith(
-              fontWeight: FontWeight.w800,
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                '$percent%',
+                style: theme.textTheme.labelMedium?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

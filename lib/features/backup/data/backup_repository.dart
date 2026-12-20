@@ -71,13 +71,17 @@ class BackupRepository {
 
     final tables = <String, List<Map<String, Object?>>>{};
     var totalRows = 0;
-    for (final table in BackupFile.tablesInRestoreOrder) {
-      // A stable order keeps two exports of the same data identical.
-      final orderBy = table == 'app_settings' ? 'key' : 'id';
-      final rows = await db.query(table, orderBy: orderBy);
-      tables[table] = rows;
-      totalRows += rows.length;
-    }
+    // Read every table inside one transaction, so the backup is a
+    // single consistent snapshot even if something writes mid-export.
+    await db.transaction((txn) async {
+      for (final table in BackupFile.tablesInRestoreOrder) {
+        // A stable order keeps two exports of the same data identical.
+        final orderBy = table == 'app_settings' ? 'key' : 'id';
+        final rows = await txn.query(table, orderBy: orderBy);
+        tables[table] = rows;
+        totalRows += rows.length;
+      }
+    });
 
     final text = BackupFile.encode(
       exportedAt: moment,
@@ -86,7 +90,16 @@ class BackupRepository {
     );
 
     final folder = await backupFolder();
-    final file = File(p.join(folder.path, BackupFile.fileNameFor(moment)));
+    var file = File(p.join(folder.path, BackupFile.fileNameFor(moment)));
+    // Two exports in the same second must not silently overwrite:
+    // keep adding a suffix until the name is free.
+    var suffix = 2;
+    while (await file.exists()) {
+      final name = BackupFile.fileNameFor(moment)
+          .replaceFirst('.json', '_$suffix.json');
+      file = File(p.join(folder.path, name));
+      suffix++;
+    }
     // Write to a temporary name first, then rename, so a half-written
     // file is never mistaken for a finished backup.
     final tempFile = File('${file.path}.tmp');
@@ -102,6 +115,17 @@ class BackupRepository {
     final infos = <BackupFileInfo>[];
     await for (final entity in folder.list()) {
       if (entity is! File) continue;
+      // A leftover .tmp is a half-written export from a crash. It is
+      // plaintext personal data that will never be listed or used,
+      // so remove it instead of leaving it lying around.
+      if (entity.path.endsWith('.json.tmp')) {
+        try {
+          await entity.delete();
+        } on FileSystemException {
+          // Locked or already gone; listing must still work.
+        }
+        continue;
+      }
       if (!BackupFile.isBackupFileName(p.basename(entity.path))) continue;
       final stat = await entity.stat();
       infos.add(
@@ -124,12 +148,28 @@ class BackupRepository {
   /// the transaction starts.
   ///
   /// Returns the checked backup, so the screen can say what was restored.
-  Future<BackupData> restoreBackup(File file) async {
+  /// Reads and fully checks a backup file WITHOUT restoring it, so the
+  /// screen can show what is inside (export date, record count) before
+  /// the person confirms replacing their data.
+  Future<BackupData> previewBackup(File file) async {
+    final size = await file.length();
+    if (size > BackupFile.maxBackupTextLength) {
+      throw const BackupException(
+        'This backup file is too large to be a My Life OS backup. '
+        'Nothing was restored.',
+      );
+    }
     final text = await file.readAsString();
-    final backup = BackupFile.decode(
-      text,
-      appSchemaVersion: Migrations.latestVersion,
-    );
+    return BackupFile.decode(text, appSchemaVersion: Migrations.latestVersion);
+  }
+
+  Future<BackupData> restoreBackup(File file) async {
+    final backup = await previewBackup(file);
+
+    // Safety snapshot: export the current data first, so even a wrong
+    // restore can be undone by restoring this snapshot. If the
+    // snapshot cannot be written, do not touch the data at all.
+    await exportBackup();
 
     final db = await _appDatabase.database;
     await db.transaction((txn) async {
@@ -164,6 +204,25 @@ class BackupRepository {
         throw const BackupException(
           'This backup is damaged (some records point at data that is '
           'not in the backup). Nothing was restored.',
+        );
+      }
+
+      // Foreign keys only prove the linked expense EXISTS. It must
+      // also be the right expense: same account, type expense, and
+      // amount = sent + fee, or balances and remittance totals would
+      // disagree and later deletes would fail.
+      final mismatched = await txn.rawQuery('''
+        SELECT COUNT(*) AS c
+        FROM remittances r
+        JOIN transactions t ON t.id = r.transaction_id
+        WHERE t.account_id <> r.account_id
+           OR t.type <> 'expense'
+           OR t.amount_minor <> r.amount_sent_minor + r.fee_minor
+      ''');
+      if ((Sqflite.firstIntValue(mismatched) ?? 0) > 0) {
+        throw const BackupException(
+          'This backup is damaged (a remittance does not match its '
+          'expense record). Nothing was restored.',
         );
       }
     });

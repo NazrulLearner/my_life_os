@@ -68,10 +68,14 @@ a copy somewhere safe.
   Settings > Backup, tap Restore next to the file, and confirm.
   Restoring **replaces all current data** with the backup's data. It is
   all-or-nothing: if the file is damaged or from a newer app version,
-  nothing is changed.
+  nothing is changed. The app shows what is inside the file first and
+  automatically saves a safety backup of the current data before
+  restoring, so a wrong restore can be undone.
 - A backup contains all user data (accounts, transactions, categories,
-  budgets, savings, remittances, settings) as readable JSON. Treat it like your
-  financial records: keep it private, never commit it to git.
+  budgets, savings, remittances, tasks, settings) as readable JSON. It
+  is **not** password-protected: anyone who gets the file can read it.
+  Treat it like your financial records: keep it private, never commit
+  it to git (backup filenames are git-ignored).
 
 ## Roadmap
 

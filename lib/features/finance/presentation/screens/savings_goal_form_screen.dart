@@ -61,7 +61,9 @@ class _SavingsGoalFormScreenState extends ConsumerState<SavingsGoalFormScreen> {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final current = _targetDate;
-    final initial = (current == null || current.isBefore(today)) ? today : current;
+    final initial = (current == null || current.isBefore(today))
+        ? today
+        : current;
     final picked = await showDatePicker(
       context: context,
       initialDate: initial,
@@ -133,6 +135,7 @@ class _SavingsGoalFormScreenState extends ConsumerState<SavingsGoalFormScreen> {
       body: SafeArea(
         child: Form(
           key: _formKey,
+          autovalidateMode: AutovalidateMode.onUserInteraction,
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
@@ -146,16 +149,16 @@ class _SavingsGoalFormScreenState extends ConsumerState<SavingsGoalFormScreen> {
                   hintText: 'For example: Emergency fund',
                   border: OutlineInputBorder(),
                 ),
-                validator: (value) => (value ?? '').trim().isEmpty
-                    ? 'Enter a goal name'
-                    : null,
+                validator: (value) =>
+                    (value ?? '').trim().isEmpty ? 'Enter a goal name' : null,
               ),
               const SizedBox(height: 8),
               TextFormField(
                 controller: _targetController,
                 enabled: !_isSaving,
-                keyboardType:
-                    const TextInputType.numberWithOptions(decimal: true),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
                 inputFormatters: [
                   FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
                 ],
@@ -183,8 +186,9 @@ class _SavingsGoalFormScreenState extends ConsumerState<SavingsGoalFormScreen> {
                   padding: const EdgeInsets.only(top: 6, left: 12),
                   child: Text(
                     _dateError!,
-                    style: theme.textTheme.bodySmall
-                        ?.copyWith(color: theme.colorScheme.error),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.error,
+                    ),
                   ),
                 ),
               const SizedBox(height: 16),

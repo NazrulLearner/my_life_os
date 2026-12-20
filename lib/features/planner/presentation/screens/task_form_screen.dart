@@ -192,6 +192,10 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
             child: const Text('Cancel'),
           ),
           FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(dialogContext).colorScheme.error,
+              foregroundColor: Theme.of(dialogContext).colorScheme.onError,
+            ),
             onPressed: () => Navigator.pop(dialogContext, true),
             child: const Text('Delete'),
           ),
@@ -237,6 +241,7 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
       body: SafeArea(
         child: Form(
           key: _formKey,
+          autovalidateMode: AutovalidateMode.onUserInteraction,
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
@@ -346,7 +351,7 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
                     'Choose a due date and a due time first, then a '
                     'reminder can be set.',
                     style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.outline,
+                      color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
                 ),

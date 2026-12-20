@@ -57,7 +57,7 @@ class BalanceHeroCard extends StatelessWidget {
                   onPressed: onOpenAccounts,
                   style: TextButton.styleFrom(
                     foregroundColor: on,
-                    visualDensity: VisualDensity.compact,
+                    minimumSize: const Size(48, 48),
                   ),
                   child: const Row(
                     mainAxisSize: MainAxisSize.min,

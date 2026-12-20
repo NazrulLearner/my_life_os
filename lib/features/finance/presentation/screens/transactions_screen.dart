@@ -67,7 +67,11 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
     return source.where((item) {
       if (_typeFilter != null && item.type != _typeFilter) return false;
       if (range != null) {
-        final date = DateTime(item.occurredOn.year, item.occurredOn.month, item.occurredOn.day);
+        final date = DateTime(
+          item.occurredOn.year,
+          item.occurredOn.month,
+          item.occurredOn.day,
+        );
         if (date.isBefore(range.start) || date.isAfter(range.end)) return false;
       }
       if (query.isNotEmpty) {
@@ -90,10 +94,12 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
       context: context,
       firstDate: DateTime(2000),
       lastDate: DateTime(2100),
-      initialDateRange: _customRange ?? DateTimeRange(
-        start: DateTime(now.year, now.month, 1),
-        end: DateTime(now.year, now.month, now.day),
-      ),
+      initialDateRange:
+          _customRange ??
+          DateTimeRange(
+            start: DateTime(now.year, now.month, 1),
+            end: DateTime(now.year, now.month, now.day),
+          ),
     );
     if (picked != null) {
       setState(() {
@@ -141,6 +147,10 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
             child: const Text('Cancel'),
           ),
           FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(dialogContext).colorScheme.error,
+              foregroundColor: Theme.of(dialogContext).colorScheme.onError,
+            ),
             onPressed: () => Navigator.pop(dialogContext, true),
             child: const Text('Delete'),
           ),
@@ -154,9 +164,8 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
       ref.invalidate(accountsProvider);
       ref.invalidate(financeReportProvider);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Transaction deleted')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Transaction deleted')));
     } on InvalidTransactionException catch (error) {
       _showError(error.message);
     } catch (error) {
@@ -166,7 +175,8 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
 
   void _showError(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   void _clearFilters() {
@@ -182,7 +192,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
   Widget build(BuildContext context) {
     final transactions = ref.watch(transactionsProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Transaction History')),
+      appBar: AppBar(title: const Text('Transaction history')),
       body: transactions.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, _) => _ErrorState(
@@ -196,20 +206,22 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
               _buildFilters(context),
               Expanded(
                 child: all.isEmpty
-                    ? _EmptyState(onAdd: () => context.push(AppRoutes.transactionForm))
+                    ? _EmptyState(
+                        onAdd: () => context.push(AppRoutes.transactionForm),
+                      )
                     : filtered.isEmpty
-                        ? _NoResults(onClear: _clearFilters)
-                        : ListView.builder(
-                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-                            itemCount: filtered.length,
-                            itemBuilder: (context, index) {
-                              final item = filtered[index];
-                              return TransactionTile(
-                                transaction: item,
-                                onTap: () => _openDetails(item),
-                              );
-                            },
-                          ),
+                    ? _NoResults(onClear: _clearFilters)
+                    : ListView.builder(
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+                        itemCount: filtered.length,
+                        itemBuilder: (context, index) {
+                          final item = filtered[index];
+                          return TransactionTile(
+                            transaction: item,
+                            onTap: () => _openDetails(item),
+                          );
+                        },
+                      ),
               ),
             ],
           );
@@ -231,9 +243,10 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
       _DatePreset.today => 'Today',
       _DatePreset.week => 'This week',
       _DatePreset.month => 'This month',
-      _DatePreset.custom => range == null
-          ? 'Choose dates'
-          : '${AppDates.display(range.start)} – ${AppDates.display(range.end)}',
+      _DatePreset.custom =>
+        range == null
+            ? 'Choose dates'
+            : '${AppDates.display(range.start)} – ${AppDates.display(range.end)}',
     };
     return Material(
       color: theme.colorScheme.surface,
@@ -266,9 +279,17 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
-                  _filterChip('All', _typeFilter == null, () => setState(() => _typeFilter = null)),
+                  _filterChip(
+                    'All',
+                    _typeFilter == null,
+                    () => setState(() => _typeFilter = null),
+                  ),
                   for (final type in TransactionType.values)
-                    _filterChip(type.label, _typeFilter == type, () => setState(() => _typeFilter = type)),
+                    _filterChip(
+                      type.label,
+                      _typeFilter == type,
+                      () => setState(() => _typeFilter = type),
+                    ),
                 ],
               ),
             ),
@@ -283,11 +304,26 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                       value: _datePreset,
                       isExpanded: true,
                       items: const [
-                        DropdownMenuItem(value: _DatePreset.all, child: Text('All dates')),
-                        DropdownMenuItem(value: _DatePreset.today, child: Text('Today')),
-                        DropdownMenuItem(value: _DatePreset.week, child: Text('This week')),
-                        DropdownMenuItem(value: _DatePreset.month, child: Text('This month')),
-                        DropdownMenuItem(value: _DatePreset.custom, child: Text('Custom range')),
+                        DropdownMenuItem(
+                          value: _DatePreset.all,
+                          child: Text('All dates'),
+                        ),
+                        DropdownMenuItem(
+                          value: _DatePreset.today,
+                          child: Text('Today'),
+                        ),
+                        DropdownMenuItem(
+                          value: _DatePreset.week,
+                          child: Text('This week'),
+                        ),
+                        DropdownMenuItem(
+                          value: _DatePreset.month,
+                          child: Text('This month'),
+                        ),
+                        DropdownMenuItem(
+                          value: _DatePreset.custom,
+                          child: Text('Custom range'),
+                        ),
                       ],
                       onChanged: (value) {
                         if (value == _DatePreset.custom) {
@@ -350,9 +386,13 @@ class _TransactionDetails extends StatelessWidget {
     final color = isIncome
         ? colors.income
         : isExpense
-            ? colors.expense
-            : colors.transfer;
-    final sign = isIncome ? '+' : isExpense ? '−' : '';
+        ? colors.expense
+        : colors.transfer;
+    final sign = isIncome
+        ? '+'
+        : isExpense
+        ? '-'
+        : '';
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
@@ -373,16 +413,23 @@ class _TransactionDetails extends StatelessWidget {
             ),
             const SizedBox(height: 20),
             _detailRow('Type', item.type.label),
-            if (item.categoryName != null) _detailRow('Category', item.categoryName!),
+            if (item.categoryName != null)
+              _detailRow('Category', item.categoryName!),
             _detailRow('Date', AppDates.display(item.occurredOn)),
             _detailRow('From / Account', item.accountName),
-            if (item.toAccountName != null) _detailRow('To account', item.toAccountName!),
-            if (item.note != null && item.note!.isNotEmpty) _detailRow('Note', item.note!),
+            if (item.toAccountName != null)
+              _detailRow('To account', item.toAccountName!),
+            if (item.note != null && item.note!.isNotEmpty)
+              _detailRow('Note', item.note!),
             if (item.isFuture)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
-                child: Text('Upcoming — not yet counted in account balances.',
-                  style: theme.textTheme.bodySmall?.copyWith(color: colors.upcoming)),
+                child: Text(
+                  'Upcoming — not yet counted in account balances.',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colors.upcoming,
+                  ),
+                ),
               ),
             const SizedBox(height: 20),
             Row(
@@ -415,7 +462,13 @@ class _TransactionDetails extends StatelessWidget {
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SizedBox(width: 112, child: Text(label, style: const TextStyle(fontWeight: FontWeight.w600))),
+        SizedBox(
+          width: 112,
+          child: Text(
+            label,
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
+        ),
         Expanded(child: Text(value)),
       ],
     ),
@@ -435,7 +488,11 @@ class _EmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.receipt_long_outlined, size: 56, color: theme.colorScheme.primary),
+            Icon(
+              Icons.receipt_long_outlined,
+              size: 56,
+              color: theme.colorScheme.primary,
+            ),
             const SizedBox(height: 16),
             Text('No transactions yet', style: theme.textTheme.titleLarge),
             const SizedBox(height: 8),
@@ -444,7 +501,11 @@ class _EmptyState extends StatelessWidget {
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 24),
-            FilledButton.icon(onPressed: onAdd, icon: const Icon(Icons.add), label: const Text('Add transaction')),
+            FilledButton.icon(
+              onPressed: onAdd,
+              icon: const Icon(Icons.add),
+              label: const Text('Add transaction'),
+            ),
           ],
         ),
       ),
@@ -466,7 +527,10 @@ class _NoResults extends StatelessWidget {
           const SizedBox(height: 12),
           const Text('No matching transactions'),
           const SizedBox(height: 12),
-          OutlinedButton(onPressed: onClear, child: const Text('Clear filters')),
+          OutlinedButton(
+            onPressed: onClear,
+            child: const Text('Clear filters'),
+          ),
         ],
       ),
     ),
@@ -484,7 +548,11 @@ class _ErrorState extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.error_outline, size: 48, color: Theme.of(context).colorScheme.error),
+          Icon(
+            Icons.error_outline,
+            size: 48,
+            color: Theme.of(context).colorScheme.error,
+          ),
           const SizedBox(height: 12),
           Text(message, textAlign: TextAlign.center),
           const SizedBox(height: 20),

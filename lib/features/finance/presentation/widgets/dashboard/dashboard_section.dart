@@ -49,8 +49,9 @@ class DashboardCard extends StatelessWidget {
                 Expanded(
                   child: Text(
                     title,
-                    style: theme.textTheme.titleMedium
-                        ?.copyWith(fontWeight: FontWeight.w700),
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -59,7 +60,7 @@ class DashboardCard extends StatelessWidget {
                   TextButton(
                     onPressed: onAction,
                     style: TextButton.styleFrom(
-                      visualDensity: VisualDensity.compact,
+                      minimumSize: const Size(48, 48),
                       padding: const EdgeInsets.symmetric(horizontal: 8),
                     ),
                     child: Text(actionLabel!),
@@ -97,29 +98,36 @@ class AsyncBody<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     return value.when(
       skipLoadingOnReload: true,
-      loading: () => const SizedBox(
-        height: 72,
-        child: Center(
-          child: SizedBox(
-            width: 22,
-            height: 22,
-            child: CircularProgressIndicator(strokeWidth: 2.5),
+      // Loading and error sit in a card too, so the layout does not
+      // jump and an error never looks like broken bare text.
+      loading: () => const Card(
+        child: SizedBox(
+          height: 72,
+          child: Center(
+            child: SizedBox(
+              width: 22,
+              height: 22,
+              child: CircularProgressIndicator(strokeWidth: 2.5),
+            ),
           ),
         ),
       ),
-      error: (error, _) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            ErrorText.friendly(error, action: action),
-            style: Theme.of(context)
-                .textTheme
-                .bodySmall
-                ?.copyWith(color: Theme.of(context).colorScheme.error),
+      error: (error, _) => Card(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                ErrorText.friendly(error, action: action),
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: Theme.of(context).colorScheme.error),
+              ),
+              if (onRetry != null)
+                TextButton(onPressed: onRetry, child: const Text('Try again')),
+            ],
           ),
-          if (onRetry != null)
-            TextButton(onPressed: onRetry, child: const Text('Try again')),
-        ],
+        ),
       ),
       data: builder,
     );
@@ -133,21 +141,26 @@ class DashboardBar extends StatelessWidget {
     required this.value,
     required this.color,
     this.height = 8,
+    this.semanticLabel,
   });
 
   final double value;
   final Color color;
   final double height;
+  final String? semanticLabel;
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(height),
-      child: LinearProgressIndicator(
-        value: value.clamp(0.0, 1.0),
-        minHeight: height,
-        color: color,
-        backgroundColor: color.withValues(alpha: 0.16),
+    return Semantics(
+      label: semanticLabel,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(height),
+        child: LinearProgressIndicator(
+          value: value.clamp(0.0, 1.0),
+          minHeight: height,
+          color: color,
+          backgroundColor: color.withValues(alpha: 0.16),
+        ),
       ),
     );
   }
@@ -174,8 +187,9 @@ class DashboardEmpty extends StatelessWidget {
       children: [
         Text(
           message,
-          style: theme.textTheme.bodyMedium
-              ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
         ),
         if (buttonLabel != null) ...[
           const SizedBox(height: 8),

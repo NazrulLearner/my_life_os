@@ -63,7 +63,7 @@ class BalanceCard extends StatelessWidget {
                   onPressed: onOpenAccounts,
                   style: TextButton.styleFrom(
                     foregroundColor: on,
-                    visualDensity: VisualDensity.compact,
+                    minimumSize: const Size(48, 48),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -213,7 +213,7 @@ class _QuickButton extends StatelessWidget {
       style: FilledButton.styleFrom(
         backgroundColor: on.withValues(alpha: 0.18),
         foregroundColor: on,
-        minimumSize: const Size(0, 44),
+        minimumSize: const Size(0, 48),
         padding: const EdgeInsets.symmetric(horizontal: 8),
       ),
       icon: Icon(icon, size: 18),
