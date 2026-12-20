@@ -12,3 +12,11 @@ final categoryRepositoryProvider = Provider<CategoryRepository>((ref) {
 final categoriesProvider = FutureProvider<List<Category>>((ref) {
   return ref.watch(categoryRepositoryProvider).getActiveCategories();
 });
+
+/// Archived categories, shown in the Archived section of the category
+/// manage screen so they can be unarchived or deleted.
+final archivedCategoriesProvider = FutureProvider.autoDispose<List<Category>>((
+  ref,
+) {
+  return ref.watch(categoryRepositoryProvider).getArchivedCategories();
+});

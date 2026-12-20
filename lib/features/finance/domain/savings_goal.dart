@@ -10,6 +10,7 @@ class SavingsGoal {
     required this.savedMinor,
     this.targetDate,
     this.note,
+    this.isArchived = false,
   });
 
   final int id;
@@ -23,7 +24,12 @@ class SavingsGoal {
   final String? targetDate;
   final String? note;
 
-  int get remainingMinor => savedMinor >= targetMinor ? 0 : targetMinor - savedMinor;
+  /// Archived goals are hidden from the Savings list but stay findable
+  /// in the Archived section, where they can be unarchived or deleted.
+  final bool isArchived;
+
+  int get remainingMinor =>
+      savedMinor >= targetMinor ? 0 : targetMinor - savedMinor;
   bool get isCompleted => savedMinor >= targetMinor;
 
   /// 0.0 to 1.0 for a progress bar (never more than full).

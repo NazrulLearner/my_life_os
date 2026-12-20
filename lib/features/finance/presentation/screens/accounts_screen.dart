@@ -8,6 +8,8 @@ import '../../../../core/utils/money.dart';
 import '../../../../routing/app_routes.dart';
 import '../../domain/account.dart';
 import '../providers/account_provider.dart';
+import '../providers/finance_refresh.dart';
+import '../widgets/finance_delete_actions.dart';
 import '../widgets/account_card.dart';
 
 /// The Finance tab: all your accounts and their total balance.
@@ -51,9 +53,9 @@ class AccountsScreen extends ConsumerWidget {
           message: ErrorText.friendly(error, action: 'load accounts'),
           onRetry: () => ref.invalidate(accountsProvider),
         ),
-        data: (list) => list.isEmpty
-            ? _EmptyState(onAdd: () => context.push(AppRoutes.accountForm))
-            : _AccountList(accounts: list),
+        // Archived accounts stay visible below, even with no active
+        // account, so archiving never makes an account disappear.
+        data: (list) => _AccountList(accounts: list),
       ),
       // With no accounts, the empty screen already has an "Add account" button.
       floatingActionButton: hasAccounts
@@ -81,50 +83,138 @@ class _AccountList extends StatelessWidget {
       // Extra bottom space so the button never covers the last card.
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
       children: [
-        Card(
-          color: theme.colorScheme.primaryContainer,
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Total balance',
-                  style: theme.textTheme.labelLarge?.copyWith(
-                    color: theme.colorScheme.onPrimaryContainer,
+        if (accounts.isEmpty)
+          _EmptyState(onAdd: () => context.push(AppRoutes.accountForm))
+        else ...[
+          Card(
+            color: theme.colorScheme.primaryContainer,
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Total balance',
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: theme.colorScheme.onPrimaryContainer,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  Money.format(total),
-                  style: theme.textTheme.headlineMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: theme.colorScheme.onPrimaryContainer,
+                  const SizedBox(height: 4),
+                  Text(
+                    Money.format(total),
+                    style: theme.textTheme.headlineMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: theme.colorScheme.onPrimaryContainer,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Across ${accounts.length} '
-                  '${accounts.length == 1 ? 'account' : 'accounts'} '
-                  '(${AppConstants.defaultCurrency}). '
-                  'Counts transactions dated up to today.',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onPrimaryContainer,
+                  const SizedBox(height: 4),
+                  Text(
+                    'Across ${accounts.length} '
+                    '${accounts.length == 1 ? 'account' : 'accounts'} '
+                    '(${AppConstants.defaultCurrency}). '
+                    'Counts transactions dated up to today.',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onPrimaryContainer,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
+          const SizedBox(height: 8),
+          for (final item in accounts)
+            AccountCard(
+              item: item,
+              onTap: () =>
+                  context.push(AppRoutes.accountForm, extra: item.account),
+            ),
+        ],
+        const _ArchivedAccountsSection(),
+      ],
+    );
+  }
+}
+
+/// Archived accounts, with Unarchive and Delete. Archiving hides an
+/// account from the total, but it is always findable here.
+class _ArchivedAccountsSection extends ConsumerWidget {
+  const _ArchivedAccountsSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final archived = ref.watch(archivedAccountsProvider);
+    final list = archived.value ?? const <AccountWithBalance>[];
+    if (list.isEmpty) return const SizedBox.shrink();
+    final theme = Theme.of(context);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 24, 4, 4),
+          child: Text(
+            'Archived accounts (${list.length})',
+            style: theme.textTheme.titleSmall,
+          ),
         ),
-        const SizedBox(height: 8),
-        for (final item in accounts)
-          AccountCard(
-            item: item,
-            onTap: () =>
-                context.push(AppRoutes.accountForm, extra: item.account),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+          child: Text(
+            'Hidden from the total above. Unarchive to use one again, '
+            'or delete it permanently.',
+            style: theme.textTheme.bodySmall,
+          ),
+        ),
+        for (final item in list)
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.archive_outlined),
+              title: Text(item.account.name),
+              subtitle: Text('Balance ${Money.format(item.balanceMinor)}'),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.unarchive_outlined),
+                    tooltip: 'Unarchive',
+                    onPressed: () => _unarchive(context, ref, item.account),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.delete_outline),
+                    tooltip: 'Delete permanently',
+                    onPressed: () =>
+                        confirmAndDeleteAccount(context, ref, item.account),
+                  ),
+                ],
+              ),
+            ),
           ),
       ],
     );
+  }
+
+  Future<void> _unarchive(
+    BuildContext context,
+    WidgetRef ref,
+    Account account,
+  ) async {
+    try {
+      await ref.read(accountRepositoryProvider).unarchive(account.id);
+      refreshAllFinanceData(ref);
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Account "${account.name}" unarchived')),
+      );
+    } catch (error) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            ErrorText.friendly(error, action: 'unarchive the account'),
+          ),
+        ),
+      );
+    }
   }
 }
 

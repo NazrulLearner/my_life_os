@@ -3,6 +3,7 @@ import 'package:sqflite/sqflite.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/utils/app_dates.dart';
 import '../../../core/utils/money.dart';
+import '../domain/delete_impact.dart';
 import '../domain/savings_goal.dart';
 import 'account_repository.dart';
 
@@ -25,19 +26,22 @@ class InvalidSavingsException implements Exception {
 ///    (balance up to today minus what is already set aside).
 ///  - Taking money out cannot exceed what that goal holds in that account.
 ///  - Allocation dates are today or earlier.
-///  - Goals are archived, never deleted. Archiving releases their money.
+///  - Archiving a goal releases its money and hides it, but archived
+///    goals stay findable. Owner decision (2026-12-20): a goal (and a
+///    single allocation record) may also be deleted, including real
+///    data, after a confirmation that shows the linked-record count.
 class SavingsRepository {
   SavingsRepository(this._appDatabase);
 
   final AppDatabase _appDatabase;
 
   static const String _activeGoalsSql = '''
-SELECT g.id, g.name, g.target_minor, g.target_date, g.note,
+SELECT g.id, g.name, g.target_minor, g.target_date, g.note, g.is_archived,
        COALESCE((SELECT SUM(s.amount_minor)
                  FROM savings_allocations s
                  WHERE s.goal_id = g.id), 0) AS saved_minor
 FROM savings_goals g
-WHERE g.is_archived = 0
+WHERE g.is_archived = ?
 ORDER BY g.name
 ''';
 
@@ -77,13 +81,20 @@ ORDER BY a.name
       savedMinor: (row['saved_minor'] as num).toInt(),
       targetDate: row['target_date'] as String?,
       note: row['note'] as String?,
+      isArchived: row['is_archived'] == 1,
     );
   }
 
   /// All goals that are not archived.
-  Future<List<SavingsGoal>> getGoals() async {
+  Future<List<SavingsGoal>> getGoals() => _getGoals(archived: false);
+
+  /// Archived goals, so they stay findable (unarchive or delete)
+  /// instead of disappearing when archived.
+  Future<List<SavingsGoal>> getArchivedGoals() => _getGoals(archived: true);
+
+  Future<List<SavingsGoal>> _getGoals({required bool archived}) async {
     final db = await _appDatabase.database;
-    final rows = await db.rawQuery(_activeGoalsSql);
+    final rows = await db.rawQuery(_activeGoalsSql, [archived ? 1 : 0]);
     return rows.map(_toGoal).toList();
   }
 
@@ -182,8 +193,9 @@ ORDER BY a.name
             where: 'id = ?',
             whereArgs: [id],
           );
-          final storedDate =
-              stored.isEmpty ? null : stored.first['target_date'] as String?;
+          final storedDate = stored.isEmpty
+              ? null
+              : stored.first['target_date'] as String?;
           if (storedDate != targetDate) {
             throw const InvalidSavingsException(
               'The deadline cannot be in the past. Choose today or a later date.',
@@ -246,6 +258,75 @@ ORDER BY a.name
     });
   }
 
+  /// Brings an archived goal back. Money released when it was archived
+  /// stays released; its history is still there.
+  Future<void> unarchiveGoal(int goalId) async {
+    final db = await _appDatabase.database;
+    final count = await db.update(
+      'savings_goals',
+      {
+        'is_archived': 0,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      },
+      where: 'id = ?',
+      whereArgs: [goalId],
+    );
+    if (count == 0) {
+      throw const InvalidSavingsException('This goal no longer exists.');
+    }
+  }
+
+  /// Counts the allocation records [deleteGoal] would also remove, so
+  /// the confirmation dialog can show them before anything is deleted.
+  Future<DeleteImpact> deleteImpact(int goalId) async {
+    final db = await _appDatabase.database;
+    final rows = await db.rawQuery(
+      'SELECT COUNT(*) AS allocations FROM savings_allocations '
+      'WHERE goal_id = ?',
+      [goalId],
+    );
+    return DeleteImpact(
+      allocations: (rows.first['allocations'] as num).toInt(),
+    );
+  }
+
+  /// Permanently deletes the goal AND all its allocation records, in
+  /// one transaction. Account balances do not change (allocations only
+  /// reserve money), but the "set aside" amounts are released.
+  Future<void> deleteGoal(int goalId) async {
+    final db = await _appDatabase.database;
+    await db.transaction((txn) async {
+      await txn.delete(
+        'savings_allocations',
+        where: 'goal_id = ?',
+        whereArgs: [goalId],
+      );
+      final count = await txn.delete(
+        'savings_goals',
+        where: 'id = ?',
+        whereArgs: [goalId],
+      );
+      if (count == 0) {
+        throw const InvalidSavingsException('This goal no longer exists.');
+      }
+    });
+  }
+
+  /// Permanently deletes ONE allocation record from a goal's history.
+  /// The goal's saved amount and the account's set-aside amount are
+  /// recalculated from the remaining records.
+  Future<void> deleteAllocation(int allocationId) async {
+    final db = await _appDatabase.database;
+    final count = await db.delete(
+      'savings_allocations',
+      where: 'id = ?',
+      whereArgs: [allocationId],
+    );
+    if (count == 0) {
+      throw const InvalidSavingsException('This record no longer exists.');
+    }
+  }
+
   // -------------------------------------------------------------------
   // Allocations
   // -------------------------------------------------------------------
@@ -274,7 +355,11 @@ ORDER BY a.name
         );
       }
 
-      final account = await AccountRepository.readBalance(txn, accountId, today);
+      final account = await AccountRepository.readBalance(
+        txn,
+        accountId,
+        today,
+      );
       if (account == null) {
         throw const InvalidSavingsException(
           'The chosen account no longer exists. Please choose another one.',
@@ -337,7 +422,7 @@ ORDER BY a.name
           held <= 0
               ? 'This goal has no money set aside in that account.'
               : 'This goal holds only ${Money.format(held)} in that account. '
-                  'Enter a smaller amount.',
+                    'Enter a smaller amount.',
         );
       }
 

@@ -94,6 +94,13 @@ silently miss it.
   never edited. The app refuses to open a newer database.
 - Backup is a readable JSON file the owner controls; restore replaces
   everything and is all-or-nothing.
+- Delete is allowed everywhere in Finance (owner decision 2026-12-20),
+  including real data, so test data can be cleaned up. Deleting an
+  account, category or savings goal also deletes its linked rows
+  (transactions / budgets / allocations) in ONE transaction, and the
+  confirmation dialog shows those counts first and suggests a backup.
+  Archiving only hides: archived accounts, categories and goals stay
+  visible in an "Archived" section with Unarchive and Delete.
 - The repository is public (2026-12-20): never commit personal data,
   passwords, keys, or backup files.
 
@@ -108,3 +115,22 @@ Report as "1 ok, 2 ok, ...":
 5. Add a small test expense, then Restore the backup and confirm:
    the test expense is gone, everything else is as it was at export.
 6. Restore again but tap Cancel: nothing changes.
+
+## Delete + archived visibility phone test checklist
+
+Report as "1 ok, 2 ok, ...":
+
+1. Archive a test account: it appears under "Archived accounts" on the
+   Accounts screen; Unarchive brings it back.
+2. Delete that account from Edit account: the dialog shows how many
+   transactions/savings records will also be deleted; after Delete the
+   account and those transactions are gone and balances updated.
+3. Categories: archive a test category, find it under "Archived
+   categories", unarchive it; then delete it and check the dialog
+   counts (transactions + budgets) before confirming.
+4. Savings: archive a test goal, find it under "Archived goals",
+   unarchive it; delete one history record on the goal screen; then
+   delete the goal and check the record count in the dialog.
+5. Cancel on any delete dialog: nothing changes.
+6. Export a backup, delete a test item, restore the backup: the item
+   is back.

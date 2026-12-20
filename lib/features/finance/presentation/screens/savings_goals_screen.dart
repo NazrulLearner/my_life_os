@@ -8,8 +8,11 @@ import '../../../../core/utils/error_text.dart';
 import '../../../../core/utils/money.dart';
 import '../../../../routing/app_routes.dart';
 import '../../../settings/presentation/providers/settings_provider.dart';
+import '../../domain/savings_goal.dart';
 import '../../domain/savings_plan.dart';
+import '../providers/finance_refresh.dart';
 import '../providers/savings_provider.dart';
+import '../widgets/finance_delete_actions.dart';
 
 /// The Savings Dashboard: overall progress, the combined daily target and
 /// every goal with its own daily / weekly / monthly plan.
@@ -28,8 +31,18 @@ class SavingsGoalsScreen extends ConsumerWidget {
           message: ErrorText.friendly(error, action: 'load savings goals'),
           onRetry: () => ref.invalidate(savingsGoalsProvider),
         ),
+        // Archived goals stay visible below, even with no active goal,
+        // so archiving never makes a goal disappear.
         data: (list) => list.isEmpty
-            ? _EmptyState(onAdd: () => context.push(AppRoutes.savingsGoalForm))
+            ? ListView(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+                children: [
+                  _EmptyState(
+                    onAdd: () => context.push(AppRoutes.savingsGoalForm),
+                  ),
+                  const _ArchivedGoalsSection(),
+                ],
+              )
             : _Dashboard(
                 summary: SavingsSummary.from(list, AppDates.today()),
                 today: AppDates.today(),
@@ -73,8 +86,96 @@ class _Dashboard extends StatelessWidget {
           for (final item in summary.completed)
             _GoalTile(item: item, today: today),
         ],
+        const _ArchivedGoalsSection(),
       ],
     );
+  }
+}
+
+/// Archived goals, with Unarchive and Delete. Tap one to see its
+/// history. Archiving hides a goal, but it is always findable here.
+class _ArchivedGoalsSection extends ConsumerWidget {
+  const _ArchivedGoalsSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final archived = ref.watch(archivedSavingsGoalsProvider);
+    final list = archived.value ?? const <SavingsGoal>[];
+    if (list.isEmpty) return const SizedBox.shrink();
+    final theme = Theme.of(context);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 24, 4, 4),
+          child: Text(
+            'Archived goals (${list.length})',
+            style: theme.textTheme.titleSmall,
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+          child: Text(
+            'Hidden from the list above. Unarchive to use one again, '
+            'or delete it permanently.',
+            style: theme.textTheme.bodySmall,
+          ),
+        ),
+        for (final goal in list)
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.archive_outlined),
+              title: Text(goal.name),
+              subtitle: Text(
+                'Target ${Money.format(goal.targetMinor)} · '
+                'saved ${Money.format(goal.savedMinor)}',
+              ),
+              onTap: () =>
+                  context.push(AppRoutes.savingsGoalDetail, extra: goal.id),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.unarchive_outlined),
+                    tooltip: 'Unarchive',
+                    onPressed: () => _unarchive(context, ref, goal),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.delete_outline),
+                    tooltip: 'Delete permanently',
+                    onPressed: () => confirmAndDeleteGoal(context, ref, goal),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Future<void> _unarchive(
+    BuildContext context,
+    WidgetRef ref,
+    SavingsGoal goal,
+  ) async {
+    try {
+      await ref.read(savingsRepositoryProvider).unarchiveGoal(goal.id);
+      refreshAllFinanceData(ref);
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Goal "${goal.name}" unarchived')));
+    } catch (error) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            ErrorText.friendly(error, action: 'unarchive the goal'),
+          ),
+        ),
+      );
+    }
   }
 }
 
@@ -103,8 +204,10 @@ class _SummaryCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Total saved',
-                style: theme.textTheme.labelLarge?.copyWith(color: onColor)),
+            Text(
+              'Total saved',
+              style: theme.textTheme.labelLarge?.copyWith(color: onColor),
+            ),
             FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
@@ -124,8 +227,9 @@ class _SummaryCard extends StatelessWidget {
                   value: summary.progress,
                   minHeight: 8,
                   color: theme.colorScheme.primary,
-                  backgroundColor:
-                      theme.colorScheme.primary.withValues(alpha: 0.18),
+                  backgroundColor: theme.colorScheme.primary.withValues(
+                    alpha: 0.18,
+                  ),
                 ),
               ),
               const SizedBox(height: 8),
@@ -135,8 +239,10 @@ class _SummaryCard extends StatelessWidget {
                 style: theme.textTheme.bodySmall?.copyWith(color: onColor),
               ),
               const Divider(height: 24),
-              Text('Save per day (all goals)',
-                  style: theme.textTheme.labelLarge?.copyWith(color: onColor)),
+              Text(
+                'Save per day (all goals)',
+                style: theme.textTheme.labelLarge?.copyWith(color: onColor),
+              ),
               FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerLeft,
@@ -152,7 +258,7 @@ class _SummaryCard extends StatelessWidget {
                 summary.plannedGoalCount == 0
                     ? 'No goal has a daily target right now.'
                     : 'Adds up the daily target of ${summary.plannedGoalCount} '
-                        '${summary.plannedGoalCount == 1 ? 'goal' : 'goals'}.',
+                          '${summary.plannedGoalCount == 1 ? 'goal' : 'goals'}.',
                 style: theme.textTheme.bodySmall?.copyWith(color: onColor),
               ),
             ] else ...[
@@ -164,8 +270,10 @@ class _SummaryCard extends StatelessWidget {
             ],
             for (final note in notes) ...[
               const SizedBox(height: 6),
-              Text(note,
-                  style: theme.textTheme.bodySmall?.copyWith(color: onColor)),
+              Text(
+                note,
+                style: theme.textTheme.bodySmall?.copyWith(color: onColor),
+              ),
             ],
             const SizedBox(height: 6),
             Text(
@@ -189,8 +297,8 @@ class _ReminderStatusChip extends ConsumerWidget {
     final label = settings == null
         ? 'Daily reminder'
         : settings.enabled
-            ? 'Daily reminder on · ${settings.timeLabel}'
-            : 'Daily reminder off';
+        ? 'Daily reminder on · ${settings.timeLabel}'
+        : 'Daily reminder off';
 
     return Align(
       alignment: Alignment.centerLeft,
@@ -223,8 +331,9 @@ class _GoalTile extends StatelessWidget {
     final deadline = goal.targetDate == null
         ? null
         : AppDates.display(AppDates.fromDb(goal.targetDate!));
-    final barColor =
-        goal.isCompleted ? colors.income : theme.colorScheme.primary;
+    final barColor = goal.isCompleted
+        ? colors.income
+        : theme.colorScheme.primary;
     final statusColor = switch (plan.status) {
       GoalStatus.completed => colors.income,
       GoalStatus.overdue => colors.expense,
@@ -309,8 +418,9 @@ class _GoalTile extends StatelessWidget {
                   padding: const EdgeInsets.only(top: 6),
                   child: Text(
                     'The deadline has passed. Edit the goal to set a new one.',
-                    style: theme.textTheme.bodySmall
-                        ?.copyWith(color: colors.expense),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colors.expense,
+                    ),
                   ),
                 )
               else if (plan.status == GoalStatus.noDeadline)
@@ -348,8 +458,9 @@ class _Target extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: Text(
               Money.format(minor),
-              style: theme.textTheme.bodyMedium
-                  ?.copyWith(fontWeight: FontWeight.w600),
+              style: theme.textTheme.bodyMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ],
@@ -372,7 +483,11 @@ class _EmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.flag_outlined, size: 56, color: theme.colorScheme.primary),
+            Icon(
+              Icons.flag_outlined,
+              size: 56,
+              color: theme.colorScheme.primary,
+            ),
             const SizedBox(height: 16),
             Text('No savings goals yet', style: theme.textTheme.titleLarge),
             const SizedBox(height: 8),
@@ -409,8 +524,11 @@ class _ErrorState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.error_outline,
-                size: 48, color: Theme.of(context).colorScheme.error),
+            Icon(
+              Icons.error_outline,
+              size: 48,
+              color: Theme.of(context).colorScheme.error,
+            ),
             const SizedBox(height: 16),
             Text(message, textAlign: TextAlign.center),
             const SizedBox(height: 24),

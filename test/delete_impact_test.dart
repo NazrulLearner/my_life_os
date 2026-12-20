@@ -1,0 +1,41 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:my_life_os/features/finance/domain/delete_impact.dart';
+
+void main() {
+  group('DeleteImpact', () {
+    test('no linked data means no warning lines', () {
+      const impact = DeleteImpact();
+      expect(impact.hasLinkedData, isFalse);
+      expect(impact.totalLinked, 0);
+      expect(impact.lines, isEmpty);
+    });
+
+    test('singular counts use singular words', () {
+      const impact = DeleteImpact(transactions: 1);
+      expect(impact.lines, ['This will also delete 1 transaction.']);
+    });
+
+    test('account cascade counts transactions and savings records', () {
+      const impact = DeleteImpact(transactions: 12, allocations: 3);
+      expect(impact.totalLinked, 15);
+      expect(impact.lines, [
+        'This will also delete 12 transactions and 3 savings records.',
+      ]);
+    });
+
+    test('category cascade counts transactions and budgets', () {
+      const impact = DeleteImpact(transactions: 2, budgets: 1);
+      expect(impact.lines, [
+        'This will also delete 2 transactions and 1 budget.',
+      ]);
+    });
+
+    test('all three kinds join with commas and "and"', () {
+      const impact = DeleteImpact(transactions: 1, budgets: 2, allocations: 1);
+      expect(impact.lines, [
+        'This will also delete 1 transaction, 2 budgets '
+            'and 1 savings record.',
+      ]);
+    });
+  });
+}

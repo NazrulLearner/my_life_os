@@ -1,0 +1,28 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../dashboard/presentation/providers/database_status_provider.dart';
+import 'account_provider.dart';
+import 'budget_provider.dart';
+import 'category_provider.dart';
+import 'finance_report_provider.dart';
+import 'savings_provider.dart';
+import 'transaction_provider.dart';
+
+/// Reloads every Finance list, balance and report.
+///
+/// Call after a delete, archive or unarchive: deleting an account or a
+/// category also deletes transactions, so balances, budgets, reports,
+/// savings and the dashboard counts can all change at once.
+void refreshAllFinanceData(WidgetRef ref) {
+  ref.invalidate(accountsProvider);
+  ref.invalidate(archivedAccountsProvider);
+  ref.invalidate(categoriesProvider);
+  ref.invalidate(archivedCategoriesProvider);
+  ref.invalidate(transactionsProvider);
+  ref.invalidate(budgetSummaryProvider);
+  ref.invalidate(financeReportProvider);
+  ref.invalidate(databaseStatusProvider);
+  // Also reloads savings goals (active + archived), the goal detail,
+  // accounts and the daily reminders.
+  invalidateSavingsData(ref);
+}

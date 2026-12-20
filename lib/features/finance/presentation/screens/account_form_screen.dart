@@ -10,6 +10,8 @@ import '../../data/account_repository.dart';
 import '../../domain/account.dart';
 import '../../domain/account_type.dart';
 import '../providers/account_provider.dart';
+import '../providers/finance_refresh.dart';
+import '../widgets/finance_delete_actions.dart';
 
 /// One form for both adding a new account and editing an existing one.
 /// Pass [account] to edit; leave it out to add.
@@ -176,7 +178,8 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
         content: const Text(
           'It will be hidden from your accounts list, and its balance will '
           'no longer be part of the total. '
-          'Its transaction history is kept safely.',
+          'Its transaction history is kept safely, and you can find it '
+          'again under "Archived accounts" to unarchive or delete it.',
         ),
         actions: [
           TextButton(
@@ -195,12 +198,22 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     setState(() => _isSaving = true);
     try {
       await ref.read(accountRepositoryProvider).archive(account.id);
-      ref.invalidate(accountsProvider);
+      refreshAllFinanceData(ref);
       if (!mounted) return;
       context.pop();
     } catch (error) {
       _showSaveError(error, action: 'archive the account');
     }
+  }
+
+  Future<void> _delete() async {
+    if (_isSaving) return;
+    final deleted = await confirmAndDeleteAccount(
+      context,
+      ref,
+      widget.account!,
+    );
+    if (deleted && mounted) context.pop();
   }
 
   void _showSaveError(Object error, {required String action}) {
@@ -291,6 +304,15 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
                   onPressed: _isSaving ? null : _archive,
                   icon: const Icon(Icons.archive_outlined),
                   label: const Text('Archive account'),
+                ),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: _isSaving ? null : _delete,
+                  icon: const Icon(Icons.delete_outline),
+                  label: const Text('Delete account permanently'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: theme.colorScheme.error,
+                  ),
                 ),
               ],
             ],

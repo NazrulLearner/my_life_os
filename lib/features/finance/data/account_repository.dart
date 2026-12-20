@@ -6,6 +6,7 @@ import '../../../core/utils/money.dart';
 import '../../../core/utils/app_dates.dart';
 import '../domain/account.dart';
 import '../domain/account_type.dart';
+import '../domain/delete_impact.dart';
 
 /// Thrown when another account already uses the name (upper/lower case
 /// does not matter: "Cash" and "cash" are the same name).
@@ -53,6 +54,7 @@ SELECT a.id,
        a.type,
        a.currency_code,
        a.opening_balance_minor,
+       a.is_archived,
        a.opening_balance_minor + COALESCE(SUM(CASE
          WHEN t.type = 'income'   AND t.account_id    = a.id THEN  t.amount_minor
          WHEN t.type = 'expense'  AND t.account_id    = a.id THEN -t.amount_minor
@@ -66,16 +68,27 @@ FROM accounts a
 LEFT JOIN transactions t
   ON (t.account_id = a.id OR t.to_account_id = a.id)
  AND t.occurred_on <= ?
-WHERE a.is_archived = 0
+WHERE a.is_archived = ?
 GROUP BY a.id
 ORDER BY a.name
 ''';
 
   /// All accounts that are not archived, with their calculated balances.
-  Future<List<AccountWithBalance>> getActiveAccountsWithBalance() async {
+  Future<List<AccountWithBalance>> getActiveAccountsWithBalance() =>
+      _getAccountsWithBalance(archived: false);
+
+  /// Archived accounts, so they stay findable (unarchive or delete)
+  /// instead of disappearing when archived.
+  Future<List<AccountWithBalance>> getArchivedAccountsWithBalance() =>
+      _getAccountsWithBalance(archived: true);
+
+  Future<List<AccountWithBalance>> _getAccountsWithBalance({
+    required bool archived,
+  }) async {
     final db = await _appDatabase.database;
     final rows = await db.rawQuery(_activeAccountsWithBalanceSql, [
       AppDates.today(),
+      archived ? 1 : 0,
     ]);
 
     return rows.map((row) {
@@ -86,6 +99,7 @@ ORDER BY a.name
           type: AccountType.fromCode(row['type'] as String),
           currencyCode: row['currency_code'] as String,
           openingBalanceMinor: row['opening_balance_minor'] as int,
+          isArchived: row['is_archived'] == 1,
         ),
         balanceMinor: row['balance_minor'] as int,
         setAsideMinor: (row['set_aside_minor'] as num).toInt(),
@@ -118,7 +132,7 @@ WHERE a.id = ?
   /// Balance and set-aside money of one account, or null when it does not
   /// exist. [today] is 'YYYY-MM-DD'.
   static Future<({int balanceMinor, int setAsideMinor, bool isArchived})?>
-      readBalance(DatabaseExecutor db, int accountId, String today) async {
+  readBalance(DatabaseExecutor db, int accountId, String today) async {
     final rows = await db.rawQuery(_oneAccountSql, [today, accountId]);
     if (rows.isEmpty) return null;
     final row = rows.first;
@@ -191,6 +205,72 @@ WHERE a.id = ?
         where: 'id = ?',
         whereArgs: [id],
       );
+    });
+  }
+
+  /// Brings an archived account back to the active list.
+  Future<void> unarchive(int id) async {
+    final db = await _appDatabase.database;
+    await db.update(
+      'accounts',
+      {
+        'is_archived': 0,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      },
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
+  /// Counts the linked rows [delete] would also remove, so the
+  /// confirmation dialog can show them before anything is deleted.
+  Future<DeleteImpact> deleteImpact(int id) async {
+    final db = await _appDatabase.database;
+    final rows = await db.rawQuery(
+      '''
+      SELECT
+        (SELECT COUNT(*) FROM transactions
+          WHERE account_id = ? OR to_account_id = ?) AS transactions,
+        (SELECT COUNT(*) FROM savings_allocations
+          WHERE account_id = ?) AS allocations
+      ''',
+      [id, id, id],
+    );
+    final row = rows.first;
+    return DeleteImpact(
+      transactions: (row['transactions'] as num).toInt(),
+      allocations: (row['allocations'] as num).toInt(),
+    );
+  }
+
+  /// Permanently deletes the account AND its linked data, in one
+  /// transaction: its savings allocations and every transaction that
+  /// touches it (including transfers to/from other accounts, which
+  /// changes those accounts' balances too).
+  ///
+  /// Owner decision (2026-12-20): delete is allowed, including for real
+  /// data, after a confirmation that shows the [deleteImpact] counts.
+  Future<void> delete(int id) async {
+    final db = await _appDatabase.database;
+    await db.transaction((txn) async {
+      await txn.delete(
+        'savings_allocations',
+        where: 'account_id = ?',
+        whereArgs: [id],
+      );
+      await txn.delete(
+        'transactions',
+        where: 'account_id = ? OR to_account_id = ?',
+        whereArgs: [id, id],
+      );
+      final count = await txn.delete(
+        'accounts',
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+      if (count == 0) {
+        throw StateError('This account no longer exists.');
+      }
     });
   }
 

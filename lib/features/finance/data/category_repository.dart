@@ -3,6 +3,7 @@ import 'package:sqflite/sqflite.dart';
 import '../../../core/database/app_database.dart';
 import '../domain/category.dart';
 import '../domain/category_name.dart';
+import '../domain/delete_impact.dart';
 import '../domain/transaction_type.dart';
 
 /// A category change that is not allowed. [message] is safe to show.
@@ -13,21 +14,33 @@ class InvalidCategoryException implements Exception {
   String toString() => message;
 }
 
-/// Reads, adds and renames income and expense categories in SQLite.
+/// Reads, adds, renames, archives and deletes income/expense categories.
 ///
-/// Categories are never deleted. A category keeps its id when renamed, so
-/// every old transaction, budget and report stays linked to it.
+/// A category keeps its id when renamed, so every old transaction, budget
+/// and report stays linked to it. Owner decision (2026-12-20): a category
+/// may also be deleted (including real data) after a confirmation that
+/// shows how many transactions and budgets will be deleted with it;
+/// archiving only hides it, and archived categories stay findable.
 class CategoryRepository {
   CategoryRepository(this._appDatabase);
 
   final AppDatabase _appDatabase;
 
-  Future<List<Category>> getActiveCategories() async {
+  Future<List<Category>> getActiveCategories() =>
+      _getCategories(archived: false);
+
+  /// Archived categories, so they stay findable (unarchive or delete)
+  /// instead of disappearing when archived.
+  Future<List<Category>> getArchivedCategories() =>
+      _getCategories(archived: true);
+
+  Future<List<Category>> _getCategories({required bool archived}) async {
     final db = await _appDatabase.database;
     final rows = await db.query(
       'categories',
-      columns: ['id', 'name', 'kind'],
-      where: 'is_archived = 0',
+      columns: ['id', 'name', 'kind', 'is_archived'],
+      where: 'is_archived = ?',
+      whereArgs: [archived ? 1 : 0],
       orderBy: 'kind, sort_order, id',
     );
 
@@ -36,8 +49,72 @@ class CategoryRepository {
         id: row['id'] as int,
         name: row['name'] as String,
         kind: TransactionType.fromCode(row['kind'] as String),
+        isArchived: row['is_archived'] == 1,
       );
     }).toList();
+  }
+
+  /// Hides the category from pickers. Its transactions, budgets and
+  /// reports are kept, and it stays visible in the Archived section.
+  Future<void> archiveCategory(int id) => _setArchived(id, true);
+
+  /// Brings an archived category back.
+  Future<void> unarchiveCategory(int id) => _setArchived(id, false);
+
+  Future<void> _setArchived(int id, bool archived) async {
+    final db = await _appDatabase.database;
+    final count = await db.update(
+      'categories',
+      {'is_archived': archived ? 1 : 0},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+    if (count == 0) {
+      throw const InvalidCategoryException('This category no longer exists.');
+    }
+  }
+
+  /// Counts the linked rows [deleteCategory] would also remove, so the
+  /// confirmation dialog can show them before anything is deleted.
+  Future<DeleteImpact> deleteImpact(int id) async {
+    final db = await _appDatabase.database;
+    final rows = await db.rawQuery(
+      '''
+      SELECT
+        (SELECT COUNT(*) FROM transactions WHERE category_id = ?)
+          AS transactions,
+        (SELECT COUNT(*) FROM budgets WHERE category_id = ?) AS budgets
+      ''',
+      [id, id],
+    );
+    final row = rows.first;
+    return DeleteImpact(
+      transactions: (row['transactions'] as num).toInt(),
+      budgets: (row['budgets'] as num).toInt(),
+    );
+  }
+
+  /// Permanently deletes the category AND its linked data, in one
+  /// transaction: its transactions (which changes account balances) and
+  /// its budgets. See the owner decision in the class doc above.
+  Future<void> deleteCategory(int id) async {
+    final db = await _appDatabase.database;
+    await db.transaction((txn) async {
+      await txn.delete(
+        'transactions',
+        where: 'category_id = ?',
+        whereArgs: [id],
+      );
+      await txn.delete('budgets', where: 'category_id = ?', whereArgs: [id]);
+      final count = await txn.delete(
+        'categories',
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+      if (count == 0) {
+        throw const InvalidCategoryException('This category no longer exists.');
+      }
+    });
   }
 
   /// Adds a category to Income or Expense and returns it.
@@ -138,7 +215,10 @@ class CategoryRepository {
     }
   }
 
-  InvalidCategoryException _translate(DatabaseException error, TransactionType kind) {
+  InvalidCategoryException _translate(
+    DatabaseException error,
+    TransactionType kind,
+  ) {
     if (error.isUniqueConstraintError()) {
       return InvalidCategoryException(
         'A ${kind.label.toLowerCase()} category with this name already exists.',

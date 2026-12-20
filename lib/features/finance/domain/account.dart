@@ -12,6 +12,7 @@ class Account {
     required this.type,
     required this.currencyCode,
     required this.openingBalanceMinor,
+    this.isArchived = false,
   });
 
   final int id;
@@ -21,6 +22,10 @@ class Account {
 
   /// Money in the account on day one, in minor units (QAR 12.50 -> 1250).
   final int openingBalanceMinor;
+
+  /// Archived accounts are hidden from the active list but stay findable
+  /// in the Archived section, where they can be unarchived or deleted.
+  final bool isArchived;
 }
 
 /// An account together with its freshly calculated balance.

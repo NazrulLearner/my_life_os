@@ -205,9 +205,10 @@ DROP TABLE accounts_v1_backup
   // The amount SPENT is never stored. It is calculated from transactions,
   // so it can never disagree with your real expenses.
   //
-  // category_id uses ON DELETE RESTRICT and categories are only ever
-  // archived (never deleted), so a budget and its history stay safe even
-  // after its category is archived.
+  // category_id uses ON DELETE RESTRICT, so a budget can never be
+  // orphaned. (Deleting a category is allowed since 2026-12-20; the
+  // repository deletes its budgets and transactions first, in one
+  // transaction, after showing the counts.)
   //
   // SAFETY: this migration only CREATES a new table and an index. Accounts,
   // transactions and categories are not touched.
@@ -246,8 +247,10 @@ CREATE TABLE budgets (
   // "Saved" of a goal and "set aside" of an account are always CALCULATED
   // from this table, never stored, so they cannot disagree with it.
   //
-  // Goals and accounts are archived, never deleted, and both links use
-  // ON DELETE RESTRICT, so the history can never be orphaned.
+  // Both links use ON DELETE RESTRICT, so the history can never be
+  // orphaned. (Deleting a goal or account is allowed since 2026-12-20;
+  // the repository deletes linked allocations/transactions first, in
+  // one transaction, after showing the counts.)
   // Dates must be REAL calendar dates: date(x) = x rejects 2026-02-30.
   //
   // SAFETY: this migration only CREATES new tables and indexes. Accounts,
