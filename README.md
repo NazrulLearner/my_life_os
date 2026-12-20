@@ -1,17 +1,76 @@
-# my_life_os
+# My Life OS
 
-A new Flutter project.
+A personal, offline-first Flutter app for tracking everyday life in one
+place: money, remittances, tasks, plans, and goals.
 
-## Getting Started
+The long-term goal is one app for daily life — income (salary and extra
+work), expenses, budgets, savings, money sent home (remittances), daily
+tasks and planning, and bigger goals. It is built in stages; see
+[docs/MASTER_PLAN.md](docs/MASTER_PLAN.md).
 
-This project is a starting point for a Flutter application.
+## Current state
 
-A few resources to get you started if this is your first Flutter project:
+Built and working:
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+- **Finance** — accounts (cash / bank / wallet), income, expense and
+  transfer transactions, categories, monthly budgets, savings goals with
+  allocations, finance reports and dashboard, savings reminders
+  (local notifications)
+- **Backup** — export all data to one JSON file and restore it back
+  (Settings > Backup)
+- **Settings** — savings reminder options
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+Not built yet:
+
+- **Planner** — the tab exists but shows "Coming Soon" (tasks and daily
+  planning are a later stage)
+- **Remittances** — planned as its own module linked to Finance
+- App lock, cloud sync/backup
+
+## Tech
+
+- Flutter (Dart), Material 3
+- Riverpod for state, go_router for navigation
+- SQLite via sqflite — all data stays on the phone; no account, no server
+- Money is stored as whole minor units (dirhams; 100 = 1 QAR), never as
+  decimals
+- Database structure changes only through numbered migrations in
+  `lib/core/database/migrations.dart` (never edit an old migration)
+
+## Run it
+
+```bash
+flutter pub get
+flutter run          # on a connected phone or emulator
+flutter analyze
+flutter test
+```
+
+## Backup
+
+Your data lives only on the phone, so export a backup regularly and keep
+a copy somewhere safe.
+
+- **Export:** Settings > Backup > "Export backup now". The file
+  (`my_life_os_backup_YYYYMMDD_HHMMSS.json`) is written to the backup
+  folder shown on that screen — on Android that is
+  `Android/data/<app package>/files/backups`, visible in a file manager.
+- **Restore:** copy a backup file into that folder on the phone, open
+  Settings > Backup, tap Restore next to the file, and confirm.
+  Restoring **replaces all current data** with the backup's data. It is
+  all-or-nothing: if the file is damaged or from a newer app version,
+  nothing is changed.
+- A backup contains all user data (accounts, transactions, categories,
+  budgets, savings, settings) as readable JSON. Treat it like your
+  financial records: keep it private, never commit it to git.
+
+## Roadmap
+
+1. **Foundation + backup** — backup/export/restore, docs *(this stage)*
+2. **Finance polish** — use it with real data, fix what hurts, recurring
+   transactions, remittance module
+3. **Planner** — tasks, daily plan, reminders, dashboard combining
+   finance + today
+4. **Later** — app lock, cloud backup/sync, health/habits, store release
+
+Details and decisions: [docs/MASTER_PLAN.md](docs/MASTER_PLAN.md).

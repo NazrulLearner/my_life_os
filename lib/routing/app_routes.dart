@@ -33,6 +33,9 @@ class AppRoutes {
   static const String settings = '/settings';
   static const String savingsReminderSettings = '/settings/savings-reminders';
 
+  /// Export / restore a backup file of all data.
+  static const String backup = '/settings/backup';
+
   /// Rename / add the categories of one type (Income or Expense).
   static const String categoryManage = '/finance/categories';
 }

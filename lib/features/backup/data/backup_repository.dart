@@ -1,0 +1,173 @@
+import 'dart:io';
+
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+import 'package:sqflite/sqflite.dart';
+
+import '../../../core/database/app_database.dart';
+import '../../../core/database/migrations.dart';
+import '../domain/backup_file.dart';
+
+/// One backup file found in the backup folder.
+class BackupFileInfo {
+  const BackupFileInfo({
+    required this.file,
+    required this.modifiedAt,
+    required this.sizeBytes,
+  });
+
+  final File file;
+  final DateTime modifiedAt;
+  final int sizeBytes;
+
+  String get name => p.basename(file.path);
+}
+
+/// What an export produced, so the screen can tell the person where the
+/// file went and how much data is in it.
+class ExportResult {
+  const ExportResult({required this.file, required this.totalRows});
+
+  final File file;
+  final int totalRows;
+}
+
+/// Exports all user data to a JSON file and restores it back.
+///
+/// Files live in a `backups` folder inside the app's external folder on
+/// Android (`Android/data/<app>/files/backups`), which the person can see
+/// with a file manager and copy to a computer or another phone. On other
+/// platforms the app documents folder is used. No new plugin is needed
+/// for this; a share button / file picker can come later.
+class BackupRepository {
+  BackupRepository(this._appDatabase);
+
+  final AppDatabase _appDatabase;
+
+  Future<Directory> backupFolder() async {
+    Directory base;
+    try {
+      // Android only; throws on other platforms.
+      base =
+          await getExternalStorageDirectory() ??
+          await getApplicationDocumentsDirectory();
+    } on UnsupportedError {
+      base = await getApplicationDocumentsDirectory();
+    }
+    final folder = Directory(p.join(base.path, 'backups'));
+    if (!await folder.exists()) {
+      await folder.create(recursive: true);
+    }
+    return folder;
+  }
+
+  /// Writes every user-data table to one JSON backup file.
+  Future<ExportResult> exportBackup({DateTime? now}) async {
+    final moment = now ?? DateTime.now();
+    final db = await _appDatabase.database;
+
+    final schemaVersion =
+        Sqflite.firstIntValue(await db.rawQuery('PRAGMA user_version')) ?? 0;
+
+    final tables = <String, List<Map<String, Object?>>>{};
+    var totalRows = 0;
+    for (final table in BackupFile.tablesInRestoreOrder) {
+      // A stable order keeps two exports of the same data identical.
+      final orderBy = table == 'app_settings' ? 'key' : 'id';
+      final rows = await db.query(table, orderBy: orderBy);
+      tables[table] = rows;
+      totalRows += rows.length;
+    }
+
+    final text = BackupFile.encode(
+      exportedAt: moment,
+      databaseSchemaVersion: schemaVersion,
+      tables: tables,
+    );
+
+    final folder = await backupFolder();
+    final file = File(p.join(folder.path, BackupFile.fileNameFor(moment)));
+    // Write to a temporary name first, then rename, so a half-written
+    // file is never mistaken for a finished backup.
+    final tempFile = File('${file.path}.tmp');
+    await tempFile.writeAsString(text, flush: true);
+    await tempFile.rename(file.path);
+
+    return ExportResult(file: file, totalRows: totalRows);
+  }
+
+  /// Backup files in the backup folder, newest first.
+  Future<List<BackupFileInfo>> listBackups() async {
+    final folder = await backupFolder();
+    final infos = <BackupFileInfo>[];
+    await for (final entity in folder.list()) {
+      if (entity is! File) continue;
+      if (!BackupFile.isBackupFileName(p.basename(entity.path))) continue;
+      final stat = await entity.stat();
+      infos.add(
+        BackupFileInfo(
+          file: entity,
+          modifiedAt: stat.modified,
+          sizeBytes: stat.size,
+        ),
+      );
+    }
+    infos.sort((a, b) => b.modifiedAt.compareTo(a.modifiedAt));
+    return infos;
+  }
+
+  /// Replaces ALL current user data with the contents of [file].
+  ///
+  /// The whole restore is one database transaction: either every table is
+  /// replaced and every link between rows checks out, or nothing changes
+  /// at all. The file is fully checked (see [BackupFile.decode]) before
+  /// the transaction starts.
+  ///
+  /// Returns the checked backup, so the screen can say what was restored.
+  Future<BackupData> restoreBackup(File file) async {
+    final text = await file.readAsString();
+    final backup = BackupFile.decode(
+      text,
+      appSchemaVersion: Migrations.latestVersion,
+    );
+
+    final db = await _appDatabase.database;
+    await db.transaction((txn) async {
+      // Links between tables are checked when the transaction commits
+      // instead of after every single row, so tables can be emptied and
+      // refilled in any order. If any link is broken, the commit fails
+      // and the old data stays exactly as it was.
+      await txn.execute('PRAGMA defer_foreign_keys = ON');
+
+      // Empty children before parents, then refill parents before
+      // children. A table missing from the backup (made before that
+      // table existed) is emptied and left empty.
+      for (final table in BackupFile.tablesInRestoreOrder.reversed) {
+        await txn.delete(table);
+      }
+      for (final table in BackupFile.tablesInRestoreOrder) {
+        final rows = backup.tables[table] ?? const [];
+        if (rows.isEmpty) continue;
+        final batch = txn.batch();
+        for (final row in rows) {
+          // Ids are restored exactly as they were, so links between
+          // rows keep pointing at the right places.
+          batch.insert(table, row);
+        }
+        await batch.commit(noResult: true);
+      }
+
+      // Do not trust the file: prove every link is sound before the
+      // transaction is allowed to commit.
+      final violations = await txn.rawQuery('PRAGMA foreign_key_check');
+      if (violations.isNotEmpty) {
+        throw const BackupException(
+          'This backup is damaged (some records point at data that is '
+          'not in the backup). Nothing was restored.',
+        );
+      }
+    });
+
+    return backup;
+  }
+}

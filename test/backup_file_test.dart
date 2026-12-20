@@ -1,0 +1,205 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:my_life_os/features/backup/domain/backup_file.dart';
+
+Map<String, List<Map<String, Object?>>> sampleTables() => {
+  'app_settings': [
+    {'key': 'currency', 'value': 'QAR', 'updated_at': '2026-12-20'},
+  ],
+  'accounts': [
+    {
+      'id': 1,
+      'name': 'Cash',
+      'type': 'cash',
+      'currency_code': 'QAR',
+      'opening_balance_minor': 5000,
+      'is_archived': 0,
+      'created_at': '2026-12-20',
+      'updated_at': '2026-12-20',
+    },
+  ],
+  'categories': [
+    {
+      'id': 1,
+      'name': 'Salary',
+      'kind': 'income',
+      'sort_order': 1,
+      'is_archived': 0,
+    },
+  ],
+  'transactions': [
+    {
+      'id': 1,
+      'type': 'income',
+      'amount_minor': 10000,
+      'account_id': 1,
+      'to_account_id': null,
+      'category_id': 1,
+      'occurred_on': '2026-12-20',
+      'note': null,
+      'created_at': '2026-12-20',
+      'updated_at': '2026-12-20',
+    },
+  ],
+  'budgets': [],
+  'savings_goals': [],
+  'savings_allocations': [],
+};
+
+String sampleBackup({
+  int formatVersion = BackupFile.formatVersion,
+  int schemaVersion = 4,
+  Map<String, Object?>? tables,
+}) {
+  return jsonEncode({
+    'app': 'My Life OS',
+    'backup_format_version': formatVersion,
+    'exported_at': '2026-12-20T03:30:00.000Z',
+    'database_schema_version': schemaVersion,
+    'tables': tables ?? sampleTables(),
+  });
+}
+
+void main() {
+  group('BackupFile.encode / decode', () {
+    test('round-trips all tables and metadata', () {
+      final text = BackupFile.encode(
+        exportedAt: DateTime.utc(2026, 12, 20, 3, 30),
+        databaseSchemaVersion: 4,
+        tables: sampleTables(),
+      );
+      final backup = BackupFile.decode(text, appSchemaVersion: 4);
+
+      expect(backup.databaseSchemaVersion, 4);
+      expect(backup.exportedAt, DateTime.utc(2026, 12, 20, 3, 30));
+      expect(backup.tables.keys, containsAll(BackupFile.tablesInRestoreOrder));
+      expect(backup.tables['accounts']!.single['name'], 'Cash');
+      expect(backup.tables['transactions']!.single['to_account_id'], isNull);
+      expect(backup.totalRows, 4);
+    });
+
+    test('accepts a backup from an older database version', () {
+      final tables = sampleTables()
+        ..remove('budgets')
+        ..remove('savings_goals')
+        ..remove('savings_allocations');
+      final backup = BackupFile.decode(
+        sampleBackup(schemaVersion: 1, tables: tables),
+        appSchemaVersion: 4,
+      );
+      expect(backup.tables.containsKey('savings_goals'), isFalse);
+    });
+
+    test('refuses a backup from a newer database version', () {
+      expect(
+        () => BackupFile.decode(
+          sampleBackup(schemaVersion: 5),
+          appSchemaVersion: 4,
+        ),
+        throwsA(isA<BackupException>()),
+      );
+    });
+
+    test('refuses a newer backup format version', () {
+      expect(
+        () => BackupFile.decode(
+          sampleBackup(formatVersion: BackupFile.formatVersion + 1),
+          appSchemaVersion: 4,
+        ),
+        throwsA(isA<BackupException>()),
+      );
+    });
+
+    test('refuses files that are not our backup', () {
+      expect(
+        () => BackupFile.decode('not json', appSchemaVersion: 4),
+        throwsA(isA<BackupException>()),
+      );
+      expect(
+        () => BackupFile.decode('{"app": "Other"}', appSchemaVersion: 4),
+        throwsA(isA<BackupException>()),
+      );
+      expect(
+        () => BackupFile.decode('[1, 2]', appSchemaVersion: 4),
+        throwsA(isA<BackupException>()),
+      );
+    });
+
+    test('refuses a backup missing a required table', () {
+      final tables = sampleTables()..remove('transactions');
+      expect(
+        () => BackupFile.decode(
+          sampleBackup(tables: tables),
+          appSchemaVersion: 4,
+        ),
+        throwsA(isA<BackupException>()),
+      );
+    });
+
+    test('refuses unknown tables and columns', () {
+      final withTable = sampleTables();
+      withTable['schema_migrations'] = [
+        {'version': 99},
+      ];
+      expect(
+        () => BackupFile.decode(
+          sampleBackup(tables: withTable),
+          appSchemaVersion: 4,
+        ),
+        throwsA(isA<BackupException>()),
+      );
+
+      final withColumn = sampleTables();
+      withColumn['accounts'] = [
+        {'id': 1, 'name': 'Cash', 'evil': 'DROP TABLE accounts'},
+      ];
+      expect(
+        () => BackupFile.decode(
+          sampleBackup(tables: withColumn),
+          appSchemaVersion: 4,
+        ),
+        throwsA(isA<BackupException>()),
+      );
+    });
+
+    test('refuses non-SQLite values', () {
+      for (final badValue in [
+        true,
+        [1],
+        {'a': 1},
+      ]) {
+        final tables = sampleTables();
+        tables['app_settings'] = [
+          {'key': 'currency', 'value': badValue},
+        ];
+        expect(
+          () => BackupFile.decode(
+            sampleBackup(tables: tables),
+            appSchemaVersion: 4,
+          ),
+          throwsA(isA<BackupException>()),
+          reason: 'value: $badValue',
+        );
+      }
+    });
+  });
+
+  group('BackupFile.fileNameFor', () {
+    test('builds a sortable timestamped name', () {
+      expect(
+        BackupFile.fileNameFor(DateTime(2026, 1, 2, 3, 4, 5)),
+        'my_life_os_backup_20260102_030405.json',
+      );
+      expect(
+        BackupFile.isBackupFileName('my_life_os_backup_20260102_030405.json'),
+        isTrue,
+      );
+      expect(BackupFile.isBackupFileName('notes.json'), isFalse);
+      expect(
+        BackupFile.isBackupFileName('my_life_os_backup_20260102.json.tmp'),
+        isFalse,
+      );
+    });
+  });
+}

@@ -5,7 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../routing/app_routes.dart';
 import '../providers/settings_provider.dart';
 
-/// Settings. For now it only has the Notifications section.
+/// Settings: notifications, and backup of all data.
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
@@ -40,6 +40,22 @@ class SettingsScreen extends ConsumerWidget {
             subtitle: Text(status),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => context.push(AppRoutes.savingsReminderSettings),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 24, 16, 4),
+            child: Text(
+              'Data',
+              style: theme.textTheme.titleSmall?.copyWith(
+                color: theme.colorScheme.primary,
+              ),
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.backup_outlined),
+            title: const Text('Backup'),
+            subtitle: const Text('Export or restore all your data'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.push(AppRoutes.backup),
           ),
         ],
       ),
