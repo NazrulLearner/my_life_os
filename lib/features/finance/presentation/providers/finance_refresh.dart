@@ -5,13 +5,15 @@ import 'account_provider.dart';
 import 'budget_provider.dart';
 import 'category_provider.dart';
 import 'finance_report_provider.dart';
+import 'remittance_provider.dart';
 import 'savings_provider.dart';
 import 'transaction_provider.dart';
 
 /// Reloads every Finance list, balance and report.
 ///
 /// Call after a delete, archive or unarchive: deleting an account or a
-/// category also deletes transactions, so balances, budgets, reports,
+/// category also deletes transactions and remittances, so balances,
+/// budgets, reports,
 /// savings and the dashboard counts can all change at once.
 void refreshAllFinanceData(WidgetRef ref) {
   ref.invalidate(accountsProvider);
@@ -21,6 +23,8 @@ void refreshAllFinanceData(WidgetRef ref) {
   ref.invalidate(transactionsProvider);
   ref.invalidate(budgetSummaryProvider);
   ref.invalidate(financeReportProvider);
+  ref.invalidate(remittancesProvider);
+  ref.invalidate(pastReceiversProvider);
   ref.invalidate(databaseStatusProvider);
   // Also reloads savings goals (active + archived), the goal detail,
   // accounts and the daily reminders.

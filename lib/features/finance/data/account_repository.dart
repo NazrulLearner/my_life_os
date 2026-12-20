@@ -232,27 +232,32 @@ WHERE a.id = ?
         (SELECT COUNT(*) FROM transactions
           WHERE account_id = ? OR to_account_id = ?) AS transactions,
         (SELECT COUNT(*) FROM savings_allocations
-          WHERE account_id = ?) AS allocations
+          WHERE account_id = ?) AS allocations,
+        (SELECT COUNT(*) FROM remittances
+          WHERE account_id = ?) AS remittances
       ''',
-      [id, id, id],
+      [id, id, id, id],
     );
     final row = rows.first;
     return DeleteImpact(
       transactions: (row['transactions'] as num).toInt(),
       allocations: (row['allocations'] as num).toInt(),
+      remittances: (row['remittances'] as num).toInt(),
     );
   }
 
   /// Permanently deletes the account AND its linked data, in one
-  /// transaction: its savings allocations and every transaction that
-  /// touches it (including transfers to/from other accounts, which
-  /// changes those accounts' balances too).
+  /// transaction: its remittances, its savings allocations and every
+  /// transaction that touches it (including transfers to/from other
+  /// accounts, which changes those accounts' balances too). Remittances
+  /// go first because each one links to its expense transaction.
   ///
   /// Owner decision (2026-12-20): delete is allowed, including for real
   /// data, after a confirmation that shows the [deleteImpact] counts.
   Future<void> delete(int id) async {
     final db = await _appDatabase.database;
     await db.transaction((txn) async {
+      await txn.delete('remittances', where: 'account_id = ?', whereArgs: [id]);
       await txn.delete(
         'savings_allocations',
         where: 'account_id = ?',

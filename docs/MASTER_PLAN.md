@@ -58,16 +58,31 @@ silently miss it.
 
 1. Use Finance daily with real data; fix what is slow or confusing.
 2. Recurring transactions (salary, rent) if real use shows the need.
-3. **Remittance module** — money sent home, linked to Finance so the
-   QAR leaving an account is one transaction, not double entry:
-   - receiver (who it was sent to)
-   - amount sent (QAR, minor units) and the account it left
-   - exchange rate used
-   - amount received at home (BDT)
-   - fee charged
-   - method (bank / mobile banking / exchange house)
-   - date sent, status (sent / received), note, reference number
-   - reports: total per month/year, per receiver, average rate
+3. **Remittance module** — built 2026-12-20 (schema v5), linked to
+   Finance so the QAR leaving an account is one transaction, not
+   double entry:
+   - receiver (with suggestions from past receivers), amount sent
+     (QAR minor units), fee, source account
+   - exchange rate stored as whole micro-units (BDT per QAR x
+     1,000,000; never a decimal, so it is exact like money)
+   - amount received at home (BDT minor units), auto-calculated
+     sent x rate (rounded half up) but overridable with the real amount
+   - method (bank / mobile banking / exchange house / cash / other),
+     status (sent / received), sent and received dates, reference, note
+   - creating one also creates ONE expense transaction (sent + fee,
+     category "Remittance", created/unarchived automatically); editing
+     updates it, deleting deletes it, all in one DB transaction. The
+     linked expense cannot be edited/deleted from Transactions — only
+     from Remittances — so the record and balance never disagree.
+   - deleting an account also deletes its remittances; deleting a
+     category also deletes remittances whose expense is in it (for the
+     Remittance category, all of them). Counts are shown in the
+     confirmation dialog first, like other cascades.
+   - summary header: this month / this year sent (QAR, fees excluded),
+     total received at home (BDT). Per-receiver and average-rate
+     reports are still open if real use wants them.
+   - `remittances` is in the backup allowlist; older backups without
+     the table restore with it empty.
 4. Month-end summary that is easy to read at a glance.
 
 ### Stage 3 — Planner
@@ -134,3 +149,21 @@ Report as "1 ok, 2 ok, ...":
 5. Cancel on any delete dialog: nothing changes.
 6. Export a backup, delete a test item, restore the backup: the item
    is back.
+
+## Remittance phone test checklist
+
+Report as "1 ok, 2 ok, ...":
+
+1. Finance > Remittance opens; summary shows this month / this year
+   sent and total received at home.
+2. Add a test remittance (sent QAR 100, fee QAR 15, rate 30.25):
+   received auto-fills BDT 3,025.00; save; the source account balance
+   drops by QAR 115 and Transactions shows one "Remittance" expense.
+3. Mark it received from the list menu; status and date update.
+4. Edit the amount sent; the expense transaction and balance follow.
+5. Try editing/deleting that expense in Transactions: it refuses and
+   points to Finance > Remittances.
+6. Delete the remittance: dialog says the expense goes too; balance
+   returns to before.
+7. Export a backup, add a test remittance, restore: remittance gone;
+   export again after adding one, delete it, restore: it is back.

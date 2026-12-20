@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/utils/error_text.dart';
 import '../../../dashboard/presentation/providers/database_status_provider.dart';
 import '../../../finance/presentation/providers/account_provider.dart';
+import '../../../finance/presentation/providers/remittance_provider.dart';
 import '../../../finance/presentation/providers/budget_provider.dart';
 import '../../../finance/presentation/providers/category_provider.dart';
 import '../../../finance/presentation/providers/finance_report_provider.dart';
@@ -87,6 +88,8 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
       ref.invalidate(savingsGoalsProvider);
       ref.invalidate(savingsGoalDetailProvider);
       ref.invalidate(financeReportProvider);
+      ref.invalidate(remittancesProvider);
+      ref.invalidate(pastReceiversProvider);
       ref.invalidate(databaseStatusProvider);
       ref.invalidate(savingsReminderSettingsProvider);
       ref.invalidate(backupFilesProvider);

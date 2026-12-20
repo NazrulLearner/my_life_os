@@ -30,6 +30,19 @@ void main() {
       ]);
     });
 
+    test('account cascade counts remittances too', () {
+      const impact = DeleteImpact(
+        transactions: 12,
+        allocations: 3,
+        remittances: 2,
+      );
+      expect(impact.totalLinked, 17);
+      expect(impact.lines, [
+        'This will also delete 12 transactions, 3 savings records '
+            'and 2 remittances.',
+      ]);
+    });
+
     test('all three kinds join with commas and "and"', () {
       const impact = DeleteImpact(transactions: 1, budgets: 2, allocations: 1);
       expect(impact.lines, [

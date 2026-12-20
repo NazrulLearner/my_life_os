@@ -36,6 +36,10 @@ class AppRoutes {
   /// Export / restore a backup file of all data.
   static const String backup = '/settings/backup';
 
+  /// Remittances sent home, and the add / edit remittance form.
+  static const String remittances = '/finance/remittances';
+  static const String remittanceForm = '/finance/remittance-form';
+
   /// Rename / add the categories of one type (Income or Expense).
   static const String categoryManage = '/finance/categories';
 }

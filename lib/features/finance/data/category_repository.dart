@@ -83,23 +83,39 @@ class CategoryRepository {
       SELECT
         (SELECT COUNT(*) FROM transactions WHERE category_id = ?)
           AS transactions,
-        (SELECT COUNT(*) FROM budgets WHERE category_id = ?) AS budgets
+        (SELECT COUNT(*) FROM budgets WHERE category_id = ?) AS budgets,
+        (SELECT COUNT(*) FROM remittances
+          WHERE transaction_id IN
+            (SELECT id FROM transactions WHERE category_id = ?))
+          AS remittances
       ''',
-      [id, id],
+      [id, id, id],
     );
     final row = rows.first;
     return DeleteImpact(
       transactions: (row['transactions'] as num).toInt(),
       budgets: (row['budgets'] as num).toInt(),
+      remittances: (row['remittances'] as num).toInt(),
     );
   }
 
   /// Permanently deletes the category AND its linked data, in one
-  /// transaction: its transactions (which changes account balances) and
-  /// its budgets. See the owner decision in the class doc above.
+  /// transaction: remittances whose expense transaction is in this
+  /// category (for the "Remittance" category that is every remittance),
+  /// its transactions (which changes account balances) and its budgets.
+  /// A remittance without its expense transaction would be a record of
+  /// money that no balance counts, so it is deleted too, never orphaned.
+  /// See the owner decision in the class doc above.
   Future<void> deleteCategory(int id) async {
     final db = await _appDatabase.database;
     await db.transaction((txn) async {
+      await txn.delete(
+        'remittances',
+        where:
+            'transaction_id IN '
+            '(SELECT id FROM transactions WHERE category_id = ?)',
+        whereArgs: [id],
+      );
       await txn.delete(
         'transactions',
         where: 'category_id = ?',

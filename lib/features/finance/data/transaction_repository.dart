@@ -102,6 +102,7 @@ ORDER BY t.occurred_on DESC, t.id DESC
           'This transaction no longer exists. Refresh the list and try again.',
         );
       }
+      await _ensureNotRemittanceExpense(txn, id);
       // An old transaction may keep an account that was archived later,
       // but it cannot be moved TO an archived account.
       await _validateAccounts(
@@ -139,14 +140,36 @@ ORDER BY t.occurred_on DESC, t.id DESC
 
   Future<void> delete(int id) async {
     final db = await _appDatabase.database;
-    final count = await db.delete(
-      'transactions',
-      where: 'id = ?',
+    await db.transaction((txn) async {
+      await _ensureNotRemittanceExpense(txn, id);
+      final count = await txn.delete(
+        'transactions',
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+      if (count == 0) {
+        throw const InvalidTransactionException(
+          'This transaction no longer exists. Refresh the list and try again.',
+        );
+      }
+    });
+  }
+
+  /// The expense transaction of a remittance is edited and deleted from
+  /// the Remittances screen, never on its own: changing it here would
+  /// make the remittance record and the account balance disagree.
+  Future<void> _ensureNotRemittanceExpense(Transaction txn, int id) async {
+    final rows = await txn.query(
+      'remittances',
+      columns: ['id'],
+      where: 'transaction_id = ?',
       whereArgs: [id],
+      limit: 1,
     );
-    if (count == 0) {
+    if (rows.isNotEmpty) {
       throw const InvalidTransactionException(
-        'This transaction no longer exists. Refresh the list and try again.',
+        'This expense belongs to a remittance. '
+        'Edit or delete it from Finance > Remittances.',
       );
     }
   }

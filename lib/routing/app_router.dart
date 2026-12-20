@@ -5,6 +5,7 @@ import '../features/backup/presentation/screens/backup_screen.dart';
 import '../features/dashboard/presentation/screens/dashboard_screen.dart';
 import '../features/finance/domain/account.dart';
 import '../features/finance/domain/finance_transaction.dart';
+import '../features/finance/domain/remittance.dart';
 import '../features/finance/domain/transaction_type.dart';
 import '../features/finance/presentation/screens/category_manage_screen.dart';
 import '../features/finance/presentation/screens/account_form_screen.dart';
@@ -19,6 +20,8 @@ import '../features/finance/presentation/screens/accounts_screen.dart';
 import '../features/finance/presentation/screens/finance_dashboard_screen.dart';
 import '../features/finance/presentation/screens/transaction_form_screen.dart';
 import '../features/finance/presentation/screens/finance_reports_screen.dart';
+import '../features/finance/presentation/screens/remittance_form_screen.dart';
+import '../features/finance/presentation/screens/remittances_screen.dart';
 import '../features/finance/presentation/screens/transactions_screen.dart';
 import '../features/settings/presentation/screens/more_screen.dart';
 import '../features/settings/presentation/screens/savings_reminder_settings_screen.dart';
@@ -138,6 +141,16 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.transactions,
         builder: (context, state) => const TransactionsScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.remittances,
+        builder: (context, state) => const RemittancesScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.remittanceForm,
+        // `extra` is the remittance being edited (nothing = add a new one).
+        builder: (context, state) =>
+            RemittanceFormScreen(remittance: state.extra as Remittance?),
       ),
       GoRoute(
         path: AppRoutes.transactionForm,

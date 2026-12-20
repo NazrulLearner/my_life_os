@@ -10,6 +10,7 @@ class DeleteImpact {
     this.transactions = 0,
     this.budgets = 0,
     this.allocations = 0,
+    this.remittances = 0,
   });
 
   final int transactions;
@@ -18,7 +19,10 @@ class DeleteImpact {
   /// Savings allocation records (set aside / taken out history).
   final int allocations;
 
-  int get totalLinked => transactions + budgets + allocations;
+  /// Remittance records (money sent home).
+  final int remittances;
+
+  int get totalLinked => transactions + budgets + allocations + remittances;
 
   bool get hasLinkedData => totalLinked > 0;
 
@@ -33,6 +37,8 @@ class DeleteImpact {
       if (allocations > 0)
         '$allocations savings '
             '${allocations == 1 ? 'record' : 'records'}',
+      if (remittances > 0)
+        '$remittances ${remittances == 1 ? 'remittance' : 'remittances'}',
     ];
     if (parts.isEmpty) return const [];
     final joined = parts.length == 1

@@ -16,6 +16,10 @@ Built and working:
   transfer transactions, categories, monthly budgets, savings goals with
   allocations, finance reports and dashboard, savings reminders
   (local notifications)
+- **Remittances** — money sent home (Finance > Remittance): receiver,
+  QAR sent + fee, exchange rate, BDT received, method, status. Each
+  remittance records one linked expense (sent + fee) so balances and
+  reports stay correct with no double entry
 - **Backup** — export all data to one JSON file and restore it back
   (Settings > Backup)
 - **Settings** — savings reminder options
@@ -24,7 +28,6 @@ Not built yet:
 
 - **Planner** — the tab exists but shows "Coming Soon" (tasks and daily
   planning are a later stage)
-- **Remittances** — planned as its own module linked to Finance
 - App lock, cloud sync/backup
 
 ## Tech
@@ -61,14 +64,14 @@ a copy somewhere safe.
   all-or-nothing: if the file is damaged or from a newer app version,
   nothing is changed.
 - A backup contains all user data (accounts, transactions, categories,
-  budgets, savings, settings) as readable JSON. Treat it like your
+  budgets, savings, remittances, settings) as readable JSON. Treat it like your
   financial records: keep it private, never commit it to git.
 
 ## Roadmap
 
 1. **Foundation + backup** — backup/export/restore, docs *(this stage)*
 2. **Finance polish** — use it with real data, fix what hurts, recurring
-   transactions, remittance module
+   transactions (remittance module built 2026-12-20)
 3. **Planner** — tasks, daily plan, reminders, dashboard combining
    finance + today
 4. **Later** — app lock, cloud backup/sync, health/habits, store release

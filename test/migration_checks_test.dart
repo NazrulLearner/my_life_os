@@ -71,6 +71,42 @@ CREATE TABLE savings_allocations (
   note         TEXT
 )''';
 
+// The remittances table exactly as written by migration v5.
+const String _remittancesAfterV5 = '''
+CREATE TABLE remittances (
+  id                    INTEGER PRIMARY KEY AUTOINCREMENT,
+  receiver_name         TEXT    NOT NULL CHECK (length(trim(receiver_name)) > 0),
+  amount_sent_minor     INTEGER NOT NULL CHECK (amount_sent_minor > 0),
+  fee_minor             INTEGER NOT NULL DEFAULT 0 CHECK (fee_minor >= 0),
+  exchange_rate_micro   INTEGER NOT NULL CHECK (exchange_rate_micro > 0),
+  amount_received_minor INTEGER NOT NULL CHECK (amount_received_minor > 0),
+  method                TEXT    NOT NULL CHECK (
+    method IN ('bank', 'mobile_banking', 'exchange_house', 'cash', 'other')
+  ),
+  status                TEXT    NOT NULL DEFAULT 'sent' CHECK (
+    status IN ('sent', 'received')
+  ),
+  sent_on               TEXT    NOT NULL CHECK (
+    sent_on GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+    AND date(sent_on) IS NOT NULL
+    AND date(sent_on) = sent_on
+  ),
+  received_on           TEXT    CHECK (
+    received_on IS NULL
+    OR (received_on GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+        AND date(received_on) IS NOT NULL
+        AND date(received_on) = received_on
+        AND received_on >= sent_on)
+  ),
+  reference             TEXT,
+  note                  TEXT,
+  account_id            INTEGER NOT NULL REFERENCES accounts (id) ON DELETE RESTRICT,
+  transaction_id        INTEGER UNIQUE REFERENCES transactions (id) ON DELETE RESTRICT,
+  created_at            TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  updated_at            TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+)
+''';
+
 void main() {
   group('MigrationChecks.isSavingsV4Shape', () {
     test('accepts the tables created by migration v4', () {
@@ -82,35 +118,73 @@ void main() {
 
     test('rejects goal names that are case-sensitive', () {
       final goals = _goalsAfterV4.replaceAll('COLLATE NOCASE ', '');
-      expect(MigrationChecks.isSavingsV4Shape(goals, _allocationsAfterV4), isFalse);
+      expect(
+        MigrationChecks.isSavingsV4Shape(goals, _allocationsAfterV4),
+        isFalse,
+      );
     });
 
     test('rejects a goal target that may be zero', () {
-      final goals = _goalsAfterV4.replaceAll('target_minor > 0', 'target_minor >= 0');
-      expect(MigrationChecks.isSavingsV4Shape(goals, _allocationsAfterV4), isFalse);
+      final goals = _goalsAfterV4.replaceAll(
+        'target_minor > 0',
+        'target_minor >= 0',
+      );
+      expect(
+        MigrationChecks.isSavingsV4Shape(goals, _allocationsAfterV4),
+        isFalse,
+      );
     });
 
     test('rejects dates that are not checked as real dates', () {
-      final goals = _goalsAfterV4.replaceAll('AND date(target_date) = target_date', '');
-      final allocations =
-          _allocationsAfterV4.replaceAll('AND date(occurred_on) = occurred_on', '');
-      expect(MigrationChecks.isSavingsV4Shape(goals, _allocationsAfterV4), isFalse);
-      expect(MigrationChecks.isSavingsV4Shape(_goalsAfterV4, allocations), isFalse);
+      final goals = _goalsAfterV4.replaceAll(
+        'AND date(target_date) = target_date',
+        '',
+      );
+      final allocations = _allocationsAfterV4.replaceAll(
+        'AND date(occurred_on) = occurred_on',
+        '',
+      );
+      expect(
+        MigrationChecks.isSavingsV4Shape(goals, _allocationsAfterV4),
+        isFalse,
+      );
+      expect(
+        MigrationChecks.isSavingsV4Shape(_goalsAfterV4, allocations),
+        isFalse,
+      );
     });
 
-    test('rejects a date check without the NULL guard (2026-13-01 would pass)', () {
-      final goals = _goalsAfterV4
-          .replaceAll('AND date(target_date) IS NOT NULL', '');
-      final allocations = _allocationsAfterV4
-          .replaceAll('AND date(occurred_on) IS NOT NULL', '');
-      expect(MigrationChecks.isSavingsV4Shape(goals, _allocationsAfterV4), isFalse);
-      expect(MigrationChecks.isSavingsV4Shape(_goalsAfterV4, allocations), isFalse);
-    });
+    test(
+      'rejects a date check without the NULL guard (2026-13-01 would pass)',
+      () {
+        final goals = _goalsAfterV4.replaceAll(
+          'AND date(target_date) IS NOT NULL',
+          '',
+        );
+        final allocations = _allocationsAfterV4.replaceAll(
+          'AND date(occurred_on) IS NOT NULL',
+          '',
+        );
+        expect(
+          MigrationChecks.isSavingsV4Shape(goals, _allocationsAfterV4),
+          isFalse,
+        );
+        expect(
+          MigrationChecks.isSavingsV4Shape(_goalsAfterV4, allocations),
+          isFalse,
+        );
+      },
+    );
 
     test('rejects an allocation that may be zero', () {
-      final allocations =
-          _allocationsAfterV4.replaceAll('amount_minor <> 0', 'amount_minor >= 0');
-      expect(MigrationChecks.isSavingsV4Shape(_goalsAfterV4, allocations), isFalse);
+      final allocations = _allocationsAfterV4.replaceAll(
+        'amount_minor <> 0',
+        'amount_minor >= 0',
+      );
+      expect(
+        MigrationChecks.isSavingsV4Shape(_goalsAfterV4, allocations),
+        isFalse,
+      );
     });
   });
 
@@ -127,12 +201,18 @@ void main() {
     });
 
     test('rejects a table without the one-budget-per-month rule', () {
-      final sql = _budgetsAfterV3.replaceAll('UNIQUE (category_id, month)', 'CHECK (1)');
+      final sql = _budgetsAfterV3.replaceAll(
+        'UNIQUE (category_id, month)',
+        'CHECK (1)',
+      );
       expect(MigrationChecks.isBudgetsV3Shape(sql), isFalse);
     });
 
     test('rejects a table that allows zero amounts', () {
-      final sql = _budgetsAfterV3.replaceAll('amount_minor > 0', 'amount_minor >= 0');
+      final sql = _budgetsAfterV3.replaceAll(
+        'amount_minor > 0',
+        'amount_minor >= 0',
+      );
       expect(MigrationChecks.isBudgetsV3Shape(sql), isFalse);
     });
   });
@@ -142,10 +222,12 @@ void main() {
       expect(MigrationChecks.isAccountsV2Shape(_accountsAfterV2), isTrue);
     });
 
-    test('rejects the old version 1 table (fixed types, case-sensitive name)',
-        () {
-      expect(MigrationChecks.isAccountsV2Shape(_accountsAfterV1), isFalse);
-    });
+    test(
+      'rejects the old version 1 table (fixed types, case-sensitive name)',
+      () {
+        expect(MigrationChecks.isAccountsV2Shape(_accountsAfterV1), isFalse);
+      },
+    );
 
     test('ignores upper/lower case and extra spaces in the SQL text', () {
       const sql =
@@ -155,15 +237,47 @@ void main() {
     });
 
     test('rejects a table where NOCASE belongs to another column', () {
-      const sql = 'CREATE TABLE accounts (id INTEGER, name TEXT NOT NULL '
+      const sql =
+          'CREATE TABLE accounts (id INTEGER, name TEXT NOT NULL '
           'UNIQUE, type TEXT NOT NULL, currency_code TEXT COLLATE NOCASE)';
       expect(MigrationChecks.isAccountsV2Shape(sql), isFalse);
     });
 
     test('rejects a table that still has the fixed type list', () {
-      const sql = "CREATE TABLE accounts (id INTEGER, name TEXT NOT NULL "
+      const sql =
+          "CREATE TABLE accounts (id INTEGER, name TEXT NOT NULL "
           "UNIQUE COLLATE NOCASE, type TEXT NOT NULL CHECK (type IN ('cash')))";
       expect(MigrationChecks.isAccountsV2Shape(sql), isFalse);
+    });
+  });
+
+  group('MigrationChecks.isRemittancesV5Shape', () {
+    test('accepts the remittances table created by migration v5', () {
+      expect(MigrationChecks.isRemittancesV5Shape(_remittancesAfterV5), isTrue);
+    });
+
+    test('rejects a table that allows a negative fee', () {
+      final sql = _remittancesAfterV5.replaceAll(
+        'fee_minor             INTEGER NOT NULL DEFAULT 0 CHECK (fee_minor >= 0)',
+        'fee_minor             INTEGER NOT NULL DEFAULT 0',
+      );
+      expect(MigrationChecks.isRemittancesV5Shape(sql), isFalse);
+    });
+
+    test('rejects a table without the unique transaction link', () {
+      final sql = _remittancesAfterV5.replaceAll(
+        'transaction_id        INTEGER UNIQUE',
+        'transaction_id        INTEGER',
+      );
+      expect(MigrationChecks.isRemittancesV5Shape(sql), isFalse);
+    });
+
+    test('rejects a table that allows received before sent', () {
+      final sql = _remittancesAfterV5.replaceAll(
+        'AND received_on >= sent_on',
+        '',
+      );
+      expect(MigrationChecks.isRemittancesV5Shape(sql), isFalse);
     });
   });
 

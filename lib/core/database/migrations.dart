@@ -23,7 +23,7 @@ class Migration {
 class Migrations {
   Migrations._();
 
-  static const List<Migration> all = [_v1, _v2, _v3, _v4];
+  static const List<Migration> all = [_v1, _v2, _v3, _v4, _v5];
 
   static int get latestVersion => all.last.version;
 
@@ -294,6 +294,72 @@ CREATE TABLE savings_allocations (
 ''',
       'CREATE INDEX idx_savings_allocations_goal ON savings_allocations (goal_id)',
       'CREATE INDEX idx_savings_allocations_account ON savings_allocations (account_id)',
+    ],
+  );
+
+  // ---------------------------------------------------------------------
+  // Version 5: remittances (money sent home)
+  //
+  // One row = one time money was sent home. The QAR side is minor units
+  // (dirhams), the BDT side is minor units (poisha). The exchange rate
+  // (BDT per 1 QAR) is stored as whole MICRO-units (30.255 -> 30255000),
+  // never as a decimal, so it is exact like the money columns.
+  //
+  // A remittance is linked to ONE expense transaction (amount sent + fee,
+  // category "Remittance") through transaction_id, so the account balance
+  // and reports count the money once, with no double entry. The link is
+  // UNIQUE (one transaction belongs to at most one remittance) and both
+  // links use ON DELETE RESTRICT: deleting an account or the Remittance
+  // category deletes the remittance rows first, in the same transaction,
+  // after a confirmation that shows the counts.
+  //
+  // Dates must be REAL calendar dates, and the received date cannot be
+  // before the sent date.
+  //
+  // SAFETY: this migration only CREATES a new table and indexes. Existing
+  // tables and data are not touched.
+  // ---------------------------------------------------------------------
+  static const Migration _v5 = Migration(
+    version: 5,
+    description: 'Remittances: money sent home, linked to an expense',
+    statements: [
+      '''
+CREATE TABLE remittances (
+  id                    INTEGER PRIMARY KEY AUTOINCREMENT,
+  receiver_name         TEXT    NOT NULL CHECK (length(trim(receiver_name)) > 0),
+  amount_sent_minor     INTEGER NOT NULL CHECK (amount_sent_minor > 0),
+  fee_minor             INTEGER NOT NULL DEFAULT 0 CHECK (fee_minor >= 0),
+  exchange_rate_micro   INTEGER NOT NULL CHECK (exchange_rate_micro > 0),
+  amount_received_minor INTEGER NOT NULL CHECK (amount_received_minor > 0),
+  method                TEXT    NOT NULL CHECK (
+    method IN ('bank', 'mobile_banking', 'exchange_house', 'cash', 'other')
+  ),
+  status                TEXT    NOT NULL DEFAULT 'sent' CHECK (
+    status IN ('sent', 'received')
+  ),
+  sent_on               TEXT    NOT NULL CHECK (
+    sent_on GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+    AND date(sent_on) IS NOT NULL
+    AND date(sent_on) = sent_on
+  ),
+  received_on           TEXT    CHECK (
+    received_on IS NULL
+    OR (received_on GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+        AND date(received_on) IS NOT NULL
+        AND date(received_on) = received_on
+        AND received_on >= sent_on)
+  ),
+  reference             TEXT,
+  note                  TEXT,
+  account_id            INTEGER NOT NULL REFERENCES accounts (id) ON DELETE RESTRICT,
+  transaction_id        INTEGER UNIQUE REFERENCES transactions (id) ON DELETE RESTRICT,
+  created_at            TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  updated_at            TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+)
+''',
+      'CREATE INDEX idx_remittances_sent_on ON remittances (sent_on)',
+      'CREATE INDEX idx_remittances_account ON remittances (account_id)',
+      'CREATE INDEX idx_remittances_receiver ON remittances (receiver_name)',
     ],
   );
 }

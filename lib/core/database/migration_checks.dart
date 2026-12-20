@@ -33,6 +33,7 @@ class MigrationChecks {
     2: _checkAccountsV2,
     3: _checkBudgetsV3,
     4: _checkSavingsV4,
+    5: _checkRemittancesV5,
   };
 
   /// Runs the check for [version] (if there is one).
@@ -52,9 +53,8 @@ class MigrationChecks {
     final sql = createTableSql.toUpperCase().replaceAll(RegExp(r'\s+'), ' ');
 
     // "name TEXT ... COLLATE NOCASE" (the rule must belong to the name column).
-    final nameIgnoresCase = RegExp(
-      r'\bNAME\s+TEXT\b[^,]*\bCOLLATE\s+NOCASE',
-    ).hasMatch(sql);
+    final nameIgnoresCase = RegExp(r'\bNAME\s+TEXT\b[^,]*\bCOLLATE\s+NOCASE')
+        .hasMatch(sql);
 
     // The old version 1 rule: CHECK (type IN ('cash', 'bank', 'wallet')).
     final hasFixedTypeList = RegExp(r'CHECK\s*\(\s*TYPE\s+IN').hasMatch(sql);
@@ -72,12 +72,10 @@ class MigrationChecks {
 
     // Months 01-09 and 10-12 are both spelled out (a generic "two digits"
     // rule would wrongly accept 2026-13 or 2026-00).
-    final onlyRealMonths =
-        sql.contains('-0[1-9]') && sql.contains('-1[0-2]');
+    final onlyRealMonths = sql.contains('-0[1-9]') && sql.contains('-1[0-2]');
     final positiveAmount = RegExp(r'AMOUNT_MINOR\s*>\s*0').hasMatch(sql);
-    final onePerMonth = RegExp(
-      r'UNIQUE\s*\(\s*CATEGORY_ID\s*,\s*MONTH\s*\)',
-    ).hasMatch(sql);
+    final onePerMonth = RegExp(r'UNIQUE\s*\(\s*CATEGORY_ID\s*,\s*MONTH\s*\)')
+        .hasMatch(sql);
 
     return onlyRealMonths && positiveAmount && onePerMonth;
   }
@@ -97,28 +95,64 @@ class MigrationChecks {
 
     final goalsOk =
         RegExp(r'\bNAME\s+TEXT\b[^,]*\bCOLLATE\s+NOCASE').hasMatch(goals) &&
-            RegExp(r'TARGET_MINOR\s*>\s*0').hasMatch(goals) &&
-            RegExp(r'DATE\s*\(\s*TARGET_DATE\s*\)\s+IS\s+NOT\s+NULL')
-                .hasMatch(goals) &&
-            RegExp(r'DATE\s*\(\s*TARGET_DATE\s*\)\s*=\s*TARGET_DATE')
-                .hasMatch(goals);
+        RegExp(r'TARGET_MINOR\s*>\s*0').hasMatch(goals) &&
+        RegExp(r'DATE\s*\(\s*TARGET_DATE\s*\)\s+IS\s+NOT\s+NULL')
+            .hasMatch(goals) &&
+        RegExp(r'DATE\s*\(\s*TARGET_DATE\s*\)\s*=\s*TARGET_DATE')
+            .hasMatch(goals);
     final allocationsOk =
         RegExp(r'AMOUNT_MINOR\s*<>\s*0').hasMatch(allocations) &&
-            RegExp(r'DATE\s*\(\s*OCCURRED_ON\s*\)\s+IS\s+NOT\s+NULL')
-                .hasMatch(allocations) &&
-            RegExp(r'DATE\s*\(\s*OCCURRED_ON\s*\)\s*=\s*OCCURRED_ON')
-                .hasMatch(allocations);
+        RegExp(r'DATE\s*\(\s*OCCURRED_ON\s*\)\s+IS\s+NOT\s+NULL')
+            .hasMatch(allocations) &&
+        RegExp(r'DATE\s*\(\s*OCCURRED_ON\s*\)\s*=\s*OCCURRED_ON')
+            .hasMatch(allocations);
     return goalsOk && allocationsOk;
+  }
+
+  /// Migration v5 promise (takes the CREATE TABLE text so it can be
+  /// tested without a database):
+  ///  - sent and received amounts are above zero, the fee is never
+  ///    negative, and the exchange rate (micro-units) is above zero,
+  ///  - method and status only allow their fixed codes,
+  ///  - sent/received dates must be real dates, received not before sent,
+  ///  - the linked transaction is UNIQUE (one expense per remittance).
+  static bool isRemittancesV5Shape(String createTableSql) {
+    final sql = createTableSql.toUpperCase().replaceAll(RegExp(r'\s+'), ' ');
+    return RegExp(r'AMOUNT_SENT_MINOR\s*>\s*0').hasMatch(sql) &&
+        RegExp(r'FEE_MINOR\s*>=\s*0').hasMatch(sql) &&
+        RegExp(r'EXCHANGE_RATE_MICRO\s*>\s*0').hasMatch(sql) &&
+        RegExp(r'AMOUNT_RECEIVED_MINOR\s*>\s*0').hasMatch(sql) &&
+        sql.contains("'MOBILE_BANKING'") &&
+        sql.contains("'EXCHANGE_HOUSE'") &&
+        RegExp(r"STATUS\s+IN\s*\(\s*'SENT'\s*,\s*'RECEIVED'\s*\)")
+            .hasMatch(sql) &&
+        RegExp(r'DATE\s*\(\s*SENT_ON\s*\)\s+IS\s+NOT\s+NULL').hasMatch(sql) &&
+        RegExp(r'DATE\s*\(\s*SENT_ON\s*\)\s*=\s*SENT_ON').hasMatch(sql) &&
+        RegExp(r'RECEIVED_ON\s*>=\s*SENT_ON').hasMatch(sql) &&
+        RegExp(r'TRANSACTION_ID\s+INTEGER\s+UNIQUE').hasMatch(sql);
+  }
+
+  static Future<void> _checkRemittancesV5(Database db) async {
+    final sql = await _tableSql(db, 'remittances');
+    if (sql == null) {
+      throw const MigrationCheckException(
+        5,
+        'the remittances table is missing',
+      );
+    }
+    if (!isRemittancesV5Shape(sql)) {
+      throw const MigrationCheckException(
+        5,
+        'the remittances table does not have the expected structure',
+      );
+    }
   }
 
   static Future<void> _checkSavingsV4(Database db) async {
     final goals = await _tableSql(db, 'savings_goals');
     final allocations = await _tableSql(db, 'savings_allocations');
     if (goals == null || allocations == null) {
-      throw const MigrationCheckException(
-        4,
-        'a savings table is missing',
-      );
+      throw const MigrationCheckException(4, 'a savings table is missing');
     }
     if (!isSavingsV4Shape(goals, allocations)) {
       throw const MigrationCheckException(

@@ -19,7 +19,7 @@ class BackupException implements Exception {
 ///   "app": "My Life OS",
 ///   "backup_format_version": 1,
 ///   "exported_at": "2026-12-20T06:30:00.000Z",
-///   "database_schema_version": 4,
+///   "database_schema_version": 5,
 ///   "tables": {
 ///     "accounts": [ {"id": 1, "name": "Cash", ...} ],
 ///     ...
@@ -79,6 +79,10 @@ class BackupFile {
     'budgets',
     'savings_goals',
     'savings_allocations',
+    // After transactions: a remittance links to its expense transaction.
+    // A backup made before schema v5 has no remittances table and
+    // restores with this table empty.
+    'remittances',
   ];
 
   /// Tables every real backup must contain. They have existed since
@@ -145,6 +149,24 @@ class BackupFile {
       'occurred_on',
       'note',
       'created_at',
+    ],
+    'remittances': [
+      'id',
+      'receiver_name',
+      'amount_sent_minor',
+      'fee_minor',
+      'exchange_rate_micro',
+      'amount_received_minor',
+      'method',
+      'status',
+      'sent_on',
+      'received_on',
+      'reference',
+      'note',
+      'account_id',
+      'transaction_id',
+      'created_at',
+      'updated_at',
     ],
   };
 

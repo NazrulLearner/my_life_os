@@ -45,6 +45,7 @@ Map<String, List<Map<String, Object?>>> sampleTables() => {
   'budgets': [],
   'savings_goals': [],
   'savings_allocations': [],
+  'remittances': [],
 };
 
 String sampleBackup({
@@ -66,12 +67,12 @@ void main() {
     test('round-trips all tables and metadata', () {
       final text = BackupFile.encode(
         exportedAt: DateTime.utc(2026, 12, 20, 3, 30),
-        databaseSchemaVersion: 4,
+        databaseSchemaVersion: 5,
         tables: sampleTables(),
       );
-      final backup = BackupFile.decode(text, appSchemaVersion: 4);
+      final backup = BackupFile.decode(text, appSchemaVersion: 5);
 
-      expect(backup.databaseSchemaVersion, 4);
+      expect(backup.databaseSchemaVersion, 5);
       expect(backup.exportedAt, DateTime.utc(2026, 12, 20, 3, 30));
       expect(backup.tables.keys, containsAll(BackupFile.tablesInRestoreOrder));
       expect(backup.tables['accounts']!.single['name'], 'Cash');
@@ -83,12 +84,16 @@ void main() {
       final tables = sampleTables()
         ..remove('budgets')
         ..remove('savings_goals')
-        ..remove('savings_allocations');
+        ..remove('savings_allocations')
+        ..remove('remittances');
       final backup = BackupFile.decode(
         sampleBackup(schemaVersion: 1, tables: tables),
-        appSchemaVersion: 4,
+        appSchemaVersion: 5,
       );
       expect(backup.tables.containsKey('savings_goals'), isFalse);
+      // A backup from before remittances existed restores with that
+      // table empty (the restore empties tables missing from the file).
+      expect(backup.tables.containsKey('remittances'), isFalse);
     });
 
     test('refuses a backup from a newer database version', () {
