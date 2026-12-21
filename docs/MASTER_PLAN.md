@@ -127,7 +127,19 @@ Built 2026-12-20 (schema v6, `tasks` table):
 
 ### Stage 4 — Later, only if needed
 
-- App lock / PIN (personal finance data on the phone)
+- ~~App lock / PIN~~ — built 2026-12-21 (owner chose PIN +
+  fingerprint): Settings > App lock, OFF by default, he enables it
+  himself and sets a 4-6 digit PIN (weak PINs refused, entered
+  twice, backup warning first). PIN stored only as a salted iterated
+  hash (PBKDF2-HMAC-SHA256) in flutter_secure_storage — never in the
+  database/backup, restore never changes lock state. Fingerprint via
+  local_auth (biometricOnly, PIN pad fallback; hidden when no
+  hardware/enrolment). Auto-lock immediately / 1 min / 5 min;
+  wrong-PIN wait after 5 tries (30s growing to 10 min), persisted
+  across restarts. Privacy cover on pause instead of FLAG_SECURE
+  (keeps his own screenshots working). Loading fails open so a bug
+  can never trap him. Forgotten PIN + dead fingerprint = clear app
+  data + restore backup (warned in UI and README).
 - Cloud backup/sync (keep offline-first; backup file to Drive/Supabase)
 - Health / habit tracking
 - Notes and documents
@@ -267,3 +279,20 @@ Add to the evening checklist above:
 18. Cards look the same on Home, Planner, Remittance and Reports;
     delete confirmation buttons are red; check dark mode and the
     largest font size once (long names should not break rows).
+
+## App lock phone test additions (2026-12-21) — do these LAST
+
+Only after items 1-18, and export a fresh backup first (item 2):
+
+19. Settings > App lock shows Off. Turn it on: read the warning,
+    choose a PIN you remember (try 1234 once: it must refuse),
+    enter it twice. Lock now: PIN pad covers the app; wrong PIN is
+    refused, right PIN opens. Fingerprint prompt appears / the
+    fingerprint button works (if enrolled on the phone).
+20. Close the app fully and reopen: PIN/fingerprint asked before any
+    data shows. Switch to another app and back within the chosen
+    time: no PIN; wait past it (or set Immediately): PIN asked.
+    Recent-apps preview shows a plain cover, not money data.
+21. Change PIN (old PIN asked first), lock and unlock with the new
+    PIN. Then turn app lock off (PIN asked) and confirm the app
+    opens without a PIN again. Leave it on or off as you prefer.

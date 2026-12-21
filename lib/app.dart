@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/constants/app_constants.dart';
 import 'core/theme/app_theme.dart';
+import 'features/app_lock/presentation/providers/app_lock_provider.dart';
+import 'features/app_lock/presentation/screens/lock_screen.dart';
 import 'features/finance/presentation/providers/savings_reminder_provider.dart';
 import 'features/planner/presentation/providers/task_provider.dart';
 import 'routing/app_router.dart';
@@ -10,6 +12,11 @@ import 'routing/app_router.dart';
 /// The root widget of My Life OS: sets the theme and the navigation.
 /// It also refreshes the daily savings reminders and the task reminders
 /// when the app opens or comes back to the front, so they stay up to date.
+///
+/// App lock: when the owner has turned it on, a PIN pad covers the app
+/// on cold start and after the chosen time in the background, and a
+/// plain cover hides the data in the recent-apps preview. The lock is
+/// off by default and any loading problem fails open (unlocked).
 class MyLifeOsApp extends ConsumerStatefulWidget {
   const MyLifeOsApp({super.key});
 
@@ -19,11 +26,20 @@ class MyLifeOsApp extends ConsumerStatefulWidget {
 
 class _MyLifeOsAppState extends ConsumerState<MyLifeOsApp>
     with WidgetsBindingObserver {
+  /// True while the app is not in the foreground, so the recent-apps
+  /// preview shows a plain cover instead of money data. This is used
+  /// instead of FLAG_SECURE, which would also block the owner's own
+  /// screenshots everywhere in the app.
+  bool _obscured = false;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _syncReminders();
+    // Read the saved lock state; the UI shows a neutral cover until
+    // this finishes (it times out and fails open, never traps).
+    Future.microtask(() => ref.read(appLockProvider.notifier).initialize());
   }
 
   @override
@@ -34,7 +50,20 @@ class _MyLifeOsAppState extends ConsumerState<MyLifeOsApp>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _syncReminders();
+    final lock = ref.read(appLockProvider.notifier);
+    switch (state) {
+      case AppLifecycleState.resumed:
+        setState(() => _obscured = false);
+        lock.onResume();
+        _syncReminders();
+      case AppLifecycleState.inactive:
+      case AppLifecycleState.hidden:
+      case AppLifecycleState.paused:
+        setState(() => _obscured = true);
+        lock.onBackground();
+      case AppLifecycleState.detached:
+        break;
+    }
   }
 
   void _syncReminders() {
@@ -45,6 +74,7 @@ class _MyLifeOsAppState extends ConsumerState<MyLifeOsApp>
   @override
   Widget build(BuildContext context) {
     final router = ref.watch(routerProvider);
+    final lock = ref.watch(appLockProvider);
 
     return MaterialApp.router(
       title: AppConstants.appName,
@@ -54,6 +84,51 @@ class _MyLifeOsAppState extends ConsumerState<MyLifeOsApp>
       // Follows your phone's light/dark setting automatically.
       themeMode: ThemeMode.system,
       routerConfig: router,
+      builder: (context, child) {
+        return Stack(
+          children: [
+            child ?? const SizedBox.shrink(),
+            // Neutral cover while the lock state loads: no data flash.
+            if (!lock.ready) const _Cover(showSpinner: true),
+            if (lock.ready && lock.locked) const LockScreen(),
+            // Privacy cover for the recent-apps preview.
+            if (_obscured && lock.settings.lockArmed) const _Cover(),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// Plain full-screen cover with the app name; shows no personal data.
+class _Cover extends StatelessWidget {
+  const _Cover({this.showSpinner = false});
+
+  final bool showSpinner;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Material(
+      color: theme.scaffoldBackgroundColor,
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.lock_outline,
+              size: 56,
+              color: theme.colorScheme.primary,
+            ),
+            const SizedBox(height: 16),
+            Text(AppConstants.appName, style: theme.textTheme.headlineSmall),
+            if (showSpinner) ...[
+              const SizedBox(height: 24),
+              const CircularProgressIndicator(),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }

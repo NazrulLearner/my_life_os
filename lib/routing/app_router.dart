@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../features/app_lock/presentation/screens/app_lock_settings_screen.dart';
 import '../features/backup/presentation/screens/backup_screen.dart';
 import '../features/dashboard/presentation/screens/dashboard_screen.dart';
 import '../features/finance/domain/account.dart';
@@ -90,6 +91,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.savingsReminderSettings,
         builder: (context, state) => const SavingsReminderSettingsScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.appLock,
+        builder: (context, state) => const AppLockSettingsScreen(),
       ),
       GoRoute(
         path: AppRoutes.backup,

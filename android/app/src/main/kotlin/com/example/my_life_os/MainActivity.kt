@@ -1,5 +1,7 @@
 package com.example.my_life_os
 
-import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterFragmentActivity
 
-class MainActivity : FlutterActivity()
+// FlutterFragmentActivity (not plain FlutterActivity) is required by
+// local_auth so the fingerprint prompt can be shown.
+class MainActivity : FlutterFragmentActivity()

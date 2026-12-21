@@ -30,11 +30,15 @@ Built and working:
   transactions — all visualized from real data
 - **Backup** — export all data to one JSON file and restore it back
   (Settings > Backup)
+- **App lock** — optional PIN (4-6 digits) + fingerprint unlock
+  (Settings > App lock), off until you turn it on; auto-lock after
+  0 / 1 / 5 minutes in the background, wrong-PIN waiting time, and
+  the recent-apps preview hides your data
 - **Settings** — savings reminder options
 
 Not built yet:
 
-- App lock, cloud sync/backup
+- Cloud sync/backup
 
 ## Tech
 
@@ -77,6 +81,19 @@ a copy somewhere safe.
   Treat it like your financial records: keep it private, never commit
   it to git (backup filenames are git-ignored).
 
+## App lock
+
+Off by default. Turn it on in **Settings > App lock** and choose a PIN
+of 4 to 6 digits; fingerprint unlock is offered when the phone has a
+fingerprint enrolled. The PIN is stored only as a salted hash in the
+phone's secure storage — never in the database and never inside a
+backup file, so restoring a backup never changes your lock or PIN.
+
+**There is no PIN reset.** If you forget the PIN and fingerprint stops
+working, the only way back in is to clear the app data (or reinstall)
+and restore a backup. Export a backup before turning the lock on, and
+choose a PIN you will remember.
+
 ## Roadmap
 
 1. **Foundation + backup** — backup/export/restore, docs *(this stage)*
@@ -84,6 +101,7 @@ a copy somewhere safe.
    transactions (remittance module built 2026-12-20)
 3. **Planner + home dashboard** — tasks, daily plan, reminders, and a
    visualized home dashboard (built 2026-12-20)
-4. **Later** — app lock, cloud backup/sync, health/habits, store release
+4. **Later** — cloud backup/sync, health/habits, store release
+   (app lock built 2026-12-21)
 
 Details and decisions: [docs/MASTER_PLAN.md](docs/MASTER_PLAN.md).

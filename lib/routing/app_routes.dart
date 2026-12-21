@@ -36,6 +36,9 @@ class AppRoutes {
   /// Export / restore a backup file of all data.
   static const String backup = '/settings/backup';
 
+  /// PIN + fingerprint app lock settings.
+  static const String appLock = '/settings/app-lock';
+
   /// Remittances sent home, and the add / edit remittance form.
   static const String remittances = '/finance/remittances';
   static const String remittanceForm = '/finance/remittance-form';
