@@ -228,6 +228,7 @@ class DashboardStats {
   static RemittanceMonth remittanceMonth(
     List<Remittance> remittances,
     String monthKey,
+    String today,
   ) {
     var count = 0;
     var sent = 0;
@@ -236,11 +237,17 @@ class DashboardStats {
     var pending = 0;
     for (final item in remittances) {
       if (!item.sentOn.startsWith(monthKey)) continue;
+      // Future-dated sends have not moved money yet (same rule as
+      // balances and the remittance summary).
+      if (item.sentOn.compareTo(today) > 0) continue;
       count++;
       sent += item.amountSentMinor;
       fees += item.feeMinor;
-      received += item.amountReceivedMinor;
-      if (!item.isReceived) pending++;
+      if (item.isReceived) {
+        received += item.amountReceivedMinor;
+      } else {
+        pending++;
+      }
     }
     return RemittanceMonth(
       count: count,

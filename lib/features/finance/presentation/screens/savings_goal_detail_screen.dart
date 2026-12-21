@@ -9,9 +9,7 @@ import '../../../../core/utils/money.dart';
 import '../../../../routing/app_routes.dart';
 import '../../data/savings_repository.dart';
 import '../../domain/savings_goal.dart';
-import '../providers/finance_refresh.dart';
 import '../providers/savings_provider.dart';
-import '../widgets/finance_delete_actions.dart';
 import 'savings_allocation_form_screen.dart';
 
 /// One goal: progress, where its money is, and the history.
@@ -39,12 +37,9 @@ class _SavingsGoalDetailScreenState
         content: Text(
           goal.savedMinor > 0
               ? 'The ${Money.format(goal.savedMinor)} set aside for this goal '
-                    'will be released back to your accounts, and the goal will '
-                    'be hidden. Its history is kept, and you can find it '
-                    'again under "Archived goals" to unarchive or delete it.'
-              : 'The goal will be hidden. Its history is kept, and you '
-                    'can find it again under "Archived goals" to unarchive '
-                    'or delete it.',
+                  'will be released back to your accounts, and the goal will '
+                  'be hidden. Its history is kept.'
+              : 'The goal will be hidden. Its history is kept.',
         ),
         actions: [
           TextButton(
@@ -53,9 +48,7 @@ class _SavingsGoalDetailScreenState
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text(
-              goal.savedMinor > 0 ? 'Release and archive' : 'Archive',
-            ),
+            child: Text(goal.savedMinor > 0 ? 'Release and archive' : 'Archive'),
           ),
         ],
       ),
@@ -78,38 +71,6 @@ class _SavingsGoalDetailScreenState
     }
   }
 
-  Future<void> _unarchive(GoalDetail detail) async {
-    if (_isBusy) return;
-    setState(() => _isBusy = true);
-    try {
-      await ref.read(savingsRepositoryProvider).unarchiveGoal(detail.goal.id);
-      refreshAllFinanceData(ref);
-      if (!mounted) return;
-      setState(() => _isBusy = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Goal "${detail.goal.name}" unarchived')),
-      );
-    } catch (error) {
-      if (!mounted) return;
-      setState(() => _isBusy = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            error is InvalidSavingsException
-                ? error.message
-                : ErrorText.friendly(error, action: 'unarchive the goal'),
-          ),
-        ),
-      );
-    }
-  }
-
-  Future<void> _delete(GoalDetail detail) async {
-    if (_isBusy) return;
-    final deleted = await confirmAndDeleteGoal(context, ref, detail.goal);
-    if (deleted && mounted) context.pop();
-  }
-
   @override
   Widget build(BuildContext context) {
     final detail = ref.watch(savingsGoalDetailProvider(widget.goalId));
@@ -125,26 +86,14 @@ class _SavingsGoalDetailScreenState
               onPressed: _isBusy
                   ? null
                   : () => context.push(
-                      AppRoutes.savingsGoalForm,
-                      extra: detail.value!.goal,
-                    ),
+                        AppRoutes.savingsGoalForm,
+                        extra: detail.value!.goal,
+                      ),
             ),
-            if (detail.value!.goal.isArchived)
-              IconButton(
-                icon: const Icon(Icons.unarchive_outlined),
-                tooltip: 'Unarchive goal',
-                onPressed: _isBusy ? null : () => _unarchive(detail.value!),
-              )
-            else
-              IconButton(
-                icon: const Icon(Icons.archive_outlined),
-                tooltip: 'Archive goal',
-                onPressed: _isBusy ? null : () => _archive(detail.value!),
-              ),
             IconButton(
-              icon: const Icon(Icons.delete_outline),
-              tooltip: 'Delete goal permanently',
-              onPressed: _isBusy ? null : () => _delete(detail.value!),
+              icon: const Icon(Icons.archive_outlined),
+              tooltip: 'Archive goal',
+              onPressed: _isBusy ? null : () => _archive(detail.value!),
             ),
           ],
         ],
@@ -157,11 +106,8 @@ class _SavingsGoalDetailScreenState
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(
-                  Icons.error_outline,
-                  size: 48,
-                  color: Theme.of(context).colorScheme.error,
-                ),
+                Icon(Icons.error_outline,
+                    size: 48, color: Theme.of(context).colorScheme.error),
                 const SizedBox(height: 16),
                 Text(
                   error is InvalidSavingsException
@@ -185,21 +131,20 @@ class _SavingsGoalDetailScreenState
   }
 }
 
-class _Body extends ConsumerWidget {
+class _Body extends StatelessWidget {
   const _Body({required this.detail});
 
   final GoalDetail detail;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = FinanceColors.of(context);
     final goal = detail.goal;
     final today = AppDates.today();
     final deadline = goal.deadlineLabel(today);
-    final barColor = goal.isCompleted
-        ? colors.income
-        : theme.colorScheme.primary;
+    final barColor =
+        goal.isCompleted ? colors.income : theme.colorScheme.primary;
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -290,29 +235,15 @@ class _Body extends ConsumerWidget {
             ),
           ),
         ),
-        if (goal.isArchived) ...[
-          const SizedBox(height: 12),
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.archive_outlined),
-              title: const Text('This goal is archived'),
-              subtitle: const Text(
-                'Unarchive it (top right) to add or take out money again.',
-              ),
-            ),
-          ),
-        ],
         const SizedBox(height: 12),
         Row(
           children: [
             Expanded(
               child: FilledButton.icon(
-                onPressed: goal.isArchived
-                    ? null
-                    : () => context.push(
-                        AppRoutes.savingsAllocationForm,
-                        extra: AllocationFormArgs(goal: goal, isRelease: false),
-                      ),
+                onPressed: () => context.push(
+                  AppRoutes.savingsAllocationForm,
+                  extra: AllocationFormArgs(goal: goal, isRelease: false),
+                ),
                 icon: const Icon(Icons.add),
                 label: const Text('Add money'),
               ),
@@ -320,16 +251,16 @@ class _Body extends ConsumerWidget {
             const SizedBox(width: 12),
             Expanded(
               child: OutlinedButton.icon(
-                onPressed: detail.byAccount.isEmpty || goal.isArchived
+                onPressed: detail.byAccount.isEmpty
                     ? null
                     : () => context.push(
-                        AppRoutes.savingsAllocationForm,
-                        extra: AllocationFormArgs(
-                          goal: goal,
-                          isRelease: true,
-                          savedByAccount: detail.byAccount,
+                          AppRoutes.savingsAllocationForm,
+                          extra: AllocationFormArgs(
+                            goal: goal,
+                            isRelease: true,
+                            savedByAccount: detail.byAccount,
+                          ),
                         ),
-                      ),
                 icon: const Icon(Icons.remove),
                 label: const Text('Take out'),
               ),
@@ -346,11 +277,8 @@ class _Body extends ConsumerWidget {
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.account_balance_wallet_outlined),
-              title: Text(
-                item.accountName,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
+              title: Text(item.accountName,
+                  maxLines: 1, overflow: TextOverflow.ellipsis),
               trailing: Text(
                 Money.format(item.savedMinor),
                 style: theme.textTheme.titleSmall,
@@ -366,12 +294,9 @@ class _Body extends ConsumerWidget {
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: CircleAvatar(
-                backgroundColor:
-                    (item.isRelease ? colors.transfer : colors.income)
-                        .withValues(alpha: 0.14),
-                foregroundColor: item.isRelease
-                    ? colors.transfer
-                    : colors.income,
+                backgroundColor: (item.isRelease ? colors.transfer : colors.income)
+                    .withValues(alpha: 0.14),
+                foregroundColor: item.isRelease ? colors.transfer : colors.income,
                 child: Icon(item.isRelease ? Icons.remove : Icons.add),
               ),
               title: Text(
@@ -388,24 +313,12 @@ class _Body extends ConsumerWidget {
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    '${item.isRelease ? '-' : '+'}'
-                    '${Money.format(item.absoluteMinor)}',
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      color: item.isRelease ? colors.transfer : colors.income,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.delete_outline),
-                    tooltip: 'Delete this record',
-                    onPressed: () =>
-                        confirmAndDeleteAllocation(context, ref, item),
-                  ),
-                ],
+              trailing: Text(
+                '${item.isRelease ? '-' : '+'}${Money.format(item.absoluteMinor)}',
+                style: theme.textTheme.titleSmall?.copyWith(
+                  color: item.isRelease ? colors.transfer : colors.income,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
       ],

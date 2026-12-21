@@ -43,6 +43,16 @@ void main() {
       ]);
     });
 
+    test('account/category cascade counts recurring rules too', () {
+      const impact = DeleteImpact(transactions: 4, recurringRules: 2);
+      expect(impact.totalLinked, 6);
+      expect(impact.lines, [
+        'This will also delete 4 transactions and 2 recurring rules.',
+      ]);
+      const one = DeleteImpact(recurringRules: 1);
+      expect(one.lines, ['This will also delete 1 recurring rule.']);
+    });
+
     test('all three kinds join with commas and "and"', () {
       const impact = DeleteImpact(transactions: 1, budgets: 2, allocations: 1);
       expect(impact.lines, [
