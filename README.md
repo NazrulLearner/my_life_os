@@ -37,6 +37,16 @@ Built and working:
   posted as income into an account (category "Work income") exactly
   once. Rates are never assumed — money totals only come from
   amounts you enter. Home dashboard and Finance link to it
+- **Monthly report** — the whole month in one place (Finance >
+  Monthly, or the home month card): income / expense / net per
+  currency (currencies are never added together), expense and income
+  by category with % share, work (duty days, overtime, extra jobs,
+  promised / received / still owed), remittance sent home, Food
+  spent vs budget, recurring confirmed / pending / skipped, savings
+  set aside, and the change vs last month. Share it as plain text,
+  or export the month's transactions as a CSV file for Excel
+  (Bangla text opens correctly). Transfers and future-dated entries
+  are not counted; money sent home counts once
 - **Planner** — tasks grouped Overdue / Today / Upcoming / No date /
   Done, quick-add for today, due date + time, priority, and reminder
   notifications (at the time / 15 min / 1 hour / 1 day before)

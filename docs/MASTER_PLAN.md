@@ -453,19 +453,59 @@ Phone test additions (before app lock, lock stays last):
     plain refusal, data unchanged. Cancel the picker: nothing
     changes.
 
+## Monthly report (2026-12-21) — phone test additions
+
+The existing Finance reports screen stays (custom range, 6-month
+chart, account balances), but it adds all currencies together as
+QAR. The new Monthly report (Finance > Monthly shortcut, and the
+home month card's "Reports" link) is the month-end screen and never
+sums currencies: income / expense / net per currency, expense and
+income by category with % share, Work (duty days, overtime, extra
+jobs, promised / received / still owed), Remittance (count, QAR
+sent, fee, BDT received, still-pending count), Food spent vs
+budget, recurring confirmed / pending / skipped that month, savings
+allocated that month (net per currency), and income / expense / net
+change vs the previous month (amount + %, only when that month has
+data). Month prev/next picker, default current month, next disabled
+at the current month. Transfers and future-dated rows excluded;
+remittance counted once via its linked expense. Empty sections say
+"Nothing recorded this month." — no fake numbers. Share report =
+plain text via the share sheet; CSV for Excel = the month's
+transactions (date,type,category,account,amount,currency,note;
+transfer account shown as "A -> B"), UTF-8 BOM + CRLF + proper
+quoting so Bangla opens correctly in Excel, with a brief
+contains-your-data caution dialog before sharing. No new
+dependency (share_plus already present), no new permission.
+
+Phone test additions (before app lock, lock stays last; the merged
+list is now 33 items):
+
+29. Finance > Monthly (and home month card > Reports): this month
+    opens; income / expense / net match the dashboard; category
+    lists add up to the totals with % shares; Work / Remittance /
+    Food / Recurring / Savings sections match those screens (or
+    say "Nothing recorded this month."). Previous-month arrow:
+    last month shows, with a "Compared with ..." card when last
+    month has data; next arrow returns and stops at this month.
+30. Share report: plain text arrives (WhatsApp to yourself /
+    email) with the same numbers. CSV for Excel: caution dialog
+    first; share to Drive/email/computer, open in Excel — Bangla
+    notes readable, amounts are numbers, one row per transaction
+    including transfers.
+
 ## App lock phone test additions (2026-12-21) — do these LAST
 
-Only after items 1-28, and export a fresh backup first (item 2):
+Only after items 1-30, and export a fresh backup first (item 2):
 
-29. Settings > App lock shows Off. Turn it on: read the warning,
+31. Settings > App lock shows Off. Turn it on: read the warning,
     choose a PIN you remember (try 1234 once: it must refuse),
     enter it twice. Lock now: PIN pad covers the app; wrong PIN is
     refused, right PIN opens. Fingerprint prompt appears / the
     fingerprint button works (if enrolled on the phone).
-30. Close the app fully and reopen: PIN/fingerprint asked before any
+32. Close the app fully and reopen: PIN/fingerprint asked before any
     data shows. Switch to another app and back within the chosen
     time: no PIN; wait past it (or set Immediately): PIN asked.
     Recent-apps preview shows a plain cover, not money data.
-31. Change PIN (old PIN asked first), lock and unlock with the new
+33. Change PIN (old PIN asked first), lock and unlock with the new
     PIN. Then turn app lock off (PIN asked) and confirm the app
     opens without a PIN again. Leave it on or off as you prefer.

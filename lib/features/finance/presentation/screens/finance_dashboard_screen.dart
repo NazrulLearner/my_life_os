@@ -143,6 +143,11 @@ class _FinanceDashboardScreenState extends ConsumerState<FinanceDashboardScreen>
           () => _open(AppRoutes.financeReports),
         ),
         DashboardShortcut(
+          Icons.calendar_month_outlined,
+          'Monthly',
+          () => _open(AppRoutes.monthlyReport),
+        ),
+        DashboardShortcut(
           Icons.send_outlined,
           'Remittance',
           () => _open(AppRoutes.remittances),

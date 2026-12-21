@@ -163,7 +163,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
         monthLabel: monthLabel,
         totals: DashboardStats.monthTotals(list, monthKey, today),
         series: DashboardStats.monthlySeries(list, today),
-        onOpenReports: () => _open(AppRoutes.financeReports),
+        // The month card opens the month-end report (whole month,
+        // share + CSV); the category card keeps Finance reports.
+        onOpenReports: () => _open(AppRoutes.monthlyReport),
       ),
     );
 
