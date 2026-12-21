@@ -49,6 +49,10 @@ class AppRoutes {
   /// Add / edit a planner task. It opens on top of the bottom tabs.
   static const String taskForm = '/planner/task-form';
 
+  /// Recurring income/expense (ask first), and the add / edit rule form.
+  static const String recurring = '/finance/recurring';
+  static const String recurringRuleForm = '/finance/recurring/rule-form';
+
   /// Work: duty days and extra jobs, and the add / edit form.
   /// Opens on top of the bottom tabs (Dashboard and Finance link here).
   static const String work = '/work';

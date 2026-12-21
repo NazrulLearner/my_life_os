@@ -23,7 +23,7 @@ class Migration {
 class Migrations {
   Migrations._();
 
-  static const List<Migration> all = [_v1, _v2, _v3, _v4, _v5, _v6, _v7];
+  static const List<Migration> all = [_v1, _v2, _v3, _v4, _v5, _v6, _v7, _v8];
 
   static int get latestVersion => all.last.version;
 
@@ -510,6 +510,99 @@ CREATE TABLE work_receipts (
 ''',
       'CREATE INDEX idx_work_receipts_entry ON work_receipts (work_entry_id)',
       'CREATE INDEX idx_work_receipts_received_on ON work_receipts (received_on)',
+    ],
+  );
+
+  // ---------------------------------------------------------------------
+  // Version 8: recurring income / expense, ASK FIRST (owner choice
+  // 2026-12-21, option 1: the app asks, he confirms, only then it posts)
+  //
+  // recurring_rules: one row = one monthly expectation, for example
+  //   "Salary" or "Room rent". Two shapes, because his real life has both:
+  //   - flexible (salary): amount_minor NULL (the amount varies / is not
+  //     known) and day_of_month NULL (it may arrive on the 1st, the 10th
+  //     or after the 25th). The app only asks "expected this month —
+  //     received?" and he enters the real amount and real date then.
+  //     Nothing is ever auto-posted and no date or amount is assumed.
+  //   - fixed (room rent): amount known, day_of_month = 10, remind a
+  //     few days before.
+  //   account_id / category_id are the defaults offered when confirming;
+  //   the account can still be changed in the confirm sheet.
+  //
+  // recurring_occurrences: one row = one month of one rule.
+  //   period 'YYYY-MM', UNIQUE(rule_id, period) so a month can never be
+  //   asked (or posted) twice. status pending -> confirmed (he tapped
+  //   Confirm; exactly ONE transaction is created and linked, UNIQUE)
+  //   or skipped (not this month). The confirmed amount and date live
+  //   on that transaction, never copied here, so they cannot disagree.
+  //   snoozed_until is the "remind me later" date of a pending month.
+  //
+  // Links use ON DELETE RESTRICT: deleting a rule deletes its
+  // occurrences first but keeps the confirmed transactions (they become
+  // ordinary transactions); deleting an account or category deletes
+  // its rules first, after a confirmation that shows the counts.
+  //
+  // SAFETY: this migration only CREATES new tables and indexes.
+  // Existing tables and data are not touched.
+  // ---------------------------------------------------------------------
+  static const Migration _v8 = Migration(
+    version: 8,
+    description: 'Recurring income/expense: ask-first monthly rules',
+    statements: [
+      '''
+CREATE TABLE recurring_rules (
+  id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+  kind               TEXT    NOT NULL CHECK (kind IN ('income', 'expense')),
+  title              TEXT    NOT NULL CHECK (length(trim(title)) > 0),
+  amount_minor       INTEGER CHECK (amount_minor IS NULL OR amount_minor > 0),
+  account_id         INTEGER NOT NULL REFERENCES accounts (id) ON DELETE RESTRICT,
+  category_id        INTEGER NOT NULL REFERENCES categories (id) ON DELETE RESTRICT,
+  day_of_month       INTEGER CHECK (
+    day_of_month IS NULL OR (day_of_month >= 1 AND day_of_month <= 31)
+  ),
+  remind_days_before INTEGER NOT NULL DEFAULT 3 CHECK (
+    remind_days_before >= 0 AND remind_days_before <= 30
+  ),
+  is_active          INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+  note               TEXT,
+  created_at         TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  updated_at         TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+)
+''',
+      'CREATE INDEX idx_recurring_rules_active ON recurring_rules (is_active)',
+      'CREATE INDEX idx_recurring_rules_account ON recurring_rules (account_id)',
+      'CREATE INDEX idx_recurring_rules_category ON recurring_rules (category_id)',
+      '''
+CREATE TABLE recurring_occurrences (
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  rule_id        INTEGER NOT NULL REFERENCES recurring_rules (id) ON DELETE RESTRICT,
+  period         TEXT    NOT NULL CHECK (
+    (period GLOB '[0-9][0-9][0-9][0-9]-0[1-9]' OR period GLOB '[0-9][0-9][0-9][0-9]-1[0-2]')
+    AND CAST(substr(period, 1, 4) AS INTEGER) BETWEEN 2000 AND 2100
+  ),
+  status         TEXT    NOT NULL DEFAULT 'pending' CHECK (
+    status IN ('pending', 'confirmed', 'skipped')
+  ),
+  transaction_id INTEGER UNIQUE REFERENCES transactions (id) ON DELETE RESTRICT,
+  snoozed_until  TEXT    CHECK (
+    snoozed_until IS NULL
+    OR (snoozed_until GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+        AND date(snoozed_until) IS NOT NULL
+        AND date(snoozed_until) = snoozed_until)
+  ),
+  created_at     TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  updated_at     TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  UNIQUE (rule_id, period),
+  CHECK (
+    (status = 'confirmed' AND transaction_id IS NOT NULL)
+    OR (status IN ('pending', 'skipped') AND transaction_id IS NULL)
+  ),
+  CHECK (status = 'pending' OR snoozed_until IS NULL)
+)
+''',
+      'CREATE INDEX idx_recurring_occurrences_rule ON recurring_occurrences (rule_id)',
+      'CREATE INDEX idx_recurring_occurrences_status_period '
+          'ON recurring_occurrences (status, period)',
     ],
   );
 }

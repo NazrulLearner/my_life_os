@@ -91,9 +91,11 @@ class CategoryRepository {
         (SELECT COUNT(*) FROM work_receipts
           WHERE transaction_id IN
             (SELECT id FROM transactions WHERE category_id = ?))
-          AS work_receipts
+          AS work_receipts,
+        (SELECT COUNT(*) FROM recurring_rules WHERE category_id = ?)
+          AS recurring_rules
       ''',
-      [id, id, id, id],
+      [id, id, id, id, id],
     );
     final row = rows.first;
     return DeleteImpact(
@@ -101,11 +103,13 @@ class CategoryRepository {
       budgets: (row['budgets'] as num).toInt(),
       remittances: (row['remittances'] as num).toInt(),
       workReceipts: (row['work_receipts'] as num).toInt(),
+      recurringRules: (row['recurring_rules'] as num).toInt(),
     );
   }
 
   /// Permanently deletes the category AND its linked data, in one
-  /// transaction: remittances whose expense transaction is in this
+  /// transaction: recurring rules in this category, remittances whose
+  /// expense transaction is in this
   /// category (for the "Remittance" category that is every remittance),
   /// its transactions (which changes account balances) and its budgets.
   /// A remittance without its expense transaction would be a record of
@@ -114,6 +118,27 @@ class CategoryRepository {
   Future<void> deleteCategory(int id) async {
     final db = await _appDatabase.database;
     await db.transaction((txn) async {
+      // Recurring rules in this category go too (their months
+      // first). A confirmed month of another rule whose transaction
+      // is in this category (the rule was edited since) becomes
+      // "skipped", so the month never asks and posts again.
+      await txn.rawDelete(
+        'DELETE FROM recurring_occurrences WHERE rule_id IN '
+        '(SELECT id FROM recurring_rules WHERE category_id = ?)',
+        [id],
+      );
+      await txn.delete(
+        'recurring_rules',
+        where: 'category_id = ?',
+        whereArgs: [id],
+      );
+      await txn.rawUpdate(
+        "UPDATE recurring_occurrences SET status = 'skipped', "
+        'transaction_id = NULL, snoozed_until = NULL '
+        'WHERE transaction_id IN '
+        '(SELECT id FROM transactions WHERE category_id = ?)',
+        [id],
+      );
       await txn.delete(
         'remittances',
         where:

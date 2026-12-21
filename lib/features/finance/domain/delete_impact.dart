@@ -12,6 +12,7 @@ class DeleteImpact {
     this.allocations = 0,
     this.remittances = 0,
     this.workReceipts = 0,
+    this.recurringRules = 0,
   });
 
   final int transactions;
@@ -26,8 +27,18 @@ class DeleteImpact {
   /// Work payment records (receipts) whose income sits here.
   final int workReceipts;
 
+  /// Recurring rules (salary, rent, ...) that use this account/category.
+  /// Their months go with them; confirmed transactions are counted
+  /// under [transactions] when they sit here too.
+  final int recurringRules;
+
   int get totalLinked =>
-      transactions + budgets + allocations + remittances + workReceipts;
+      transactions +
+      budgets +
+      allocations +
+      remittances +
+      workReceipts +
+      recurringRules;
 
   bool get hasLinkedData => totalLinked > 0;
 
@@ -46,6 +57,9 @@ class DeleteImpact {
         '$remittances ${remittances == 1 ? 'remittance' : 'remittances'}',
       if (workReceipts > 0)
         '$workReceipts work ${workReceipts == 1 ? 'payment' : 'payments'}',
+      if (recurringRules > 0)
+        '$recurringRules recurring '
+            '${recurringRules == 1 ? 'rule' : 'rules'}',
     ];
     if (parts.isEmpty) return const [];
     final joined = parts.length == 1

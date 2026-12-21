@@ -57,7 +57,8 @@ silently miss it.
 ### Stage 2 — Finance in real use + remittances
 
 1. Use Finance daily with real data; fix what is slow or confusing.
-2. Recurring transactions (salary, rent) if real use shows the need.
+2. ~~Recurring transactions (salary, rent)~~ — built 2026-12-21
+   (schema v8, ask-first; see the Recurring section below).
 3. **Remittance module** — built 2026-12-20 (schema v5), linked to
    Finance so the QAR leaving an account is one transaction, not
    double entry:
@@ -327,19 +328,102 @@ Add to the checklist after item 18, BEFORE the app lock items:
     go back, owed returns. Export a backup, delete the test work
     entry, restore: entry and payments are back.
 
+## Recurring ask-first (2026-12-21, schema v8) — phone test additions
+
+Owner chose option 1 on 2026-12-21: the app asks first, he confirms,
+then it posts. Built locally, not pushed yet at time of writing;
+268 tests pass, analyze 0 errors/warnings (64 info, the usual
+material-import notices). Design around his real life:
+
+- `recurring_rules` + `recurring_occurrences` (one row per rule per
+  month, UNIQUE(rule_id, period); confirmed links exactly one
+  transaction, UNIQUE). Salary shape: amount NULL (varies) and day
+  NULL (may arrive on the 1st, 10th or after the 25th) — the app
+  asks "Salary expected this month — received?" and he enters the
+  real amount/date/account; nothing auto-posts, nothing is assumed.
+  Rent shape: fixed amount, day 10, remind 3 days before; short
+  months clamp (day 31 -> Feb 28/29). On app open/dashboard the
+  current month's pending occurrence is created idempotently;
+  missed months are never back-filled, a still-pending past month
+  stays visible as overdue until confirmed/skipped. Skip this
+  month (undoable), Remind later (snooze 3 days), pause/resume,
+  delete rule keeps confirmed transactions. A confirmed recurring
+  transaction cannot be edited/deleted from Transactions (guard
+  points to Recurring, where Undo confirmation removes it and the
+  month asks again). Account/category delete counts recurring
+  rules in the dialog and cascades; a confirmed month whose
+  transaction is cascade-deleted becomes skipped so it never
+  re-asks/re-posts.
+- Phone reminder only for fixed-day rules (rent): 9 AM,
+  remind-days before the due date, next month planned ahead so it
+  arrives even if the app was not opened in the new month; id
+  range 930000-930049, own channel, body has no amount and
+  notifications are private on the lock screen. Flexible salary
+  gets no phone reminder (no honest date) — dashboard/Recurring ask.
+- Food: budgets are per month (existing "copy last month" kept, no
+  duplicate system). The Recurring screen and home card surface
+  this month's Food spent vs budget; one-tap "Repeat last month"
+  or "Set Food budget" (Food preselected); last month's final
+  spent-vs-budget total is shown.
+- Backup allowlist includes both tables; older backups restore
+  with recurring empty; poisoned rows refused; restore
+  cross-checks rule category kind and confirmed month transaction
+  type against the rule kind.
+
+Add to the checklist after item 22, BEFORE the app lock items
+(app lock becomes items 27-29 and stays LAST; the merged list is
+now 29 items):
+
+23. Home dashboard Recurring card and Finance > Recurring open the
+    Recurring screen (Finance shortcuts are now two rows). Add
+    recurring > "Salary (varies)" preset: amount/day vary, pick
+    account + Salary category, save. "Salary expected this month —
+    received?" appears at the top and on the home card (badge 1);
+    no income has posted yet (balance unchanged). Close and reopen
+    the app: still asked only once, not duplicated.
+24. Tap "Yes, received": amount box is empty (varies), date is
+    today; enter a test amount and a past date (for example the
+    27th), pick the account, confirm. Balance rises by exactly
+    that amount, Transactions shows one Salary income on that
+    date, the question is gone, rule shows "Confirmed this month".
+    Try editing/deleting that income in Transactions: refused,
+    points to Recurring. In Recurring, rule menu > Undo
+    confirmation: income and balance go back, question returns.
+    Then Skip this month: question gone; Undo skip brings it back;
+    Remind later: it moves to "Remind me later" and the home badge
+    clears.
+25. Add recurring > "Room rent (10th)" preset: enter the rent
+    amount, account, Bills category, save; allow notifications if
+    asked. It shows "Room rent due in N days" (or overdue in red
+    if today is past the 10th) on Recurring and the home card.
+    Confirm with the prefilled amount (try changing it once):
+    one expense posts. Pause the rule: it stops asking; Resume:
+    it asks again. Delete a test rule: dialog says confirmed money
+    stays; after delete the rule and its pending month are gone
+    but the confirmed transaction remains. (Reminder check: a
+    notification should appear at 9 AM three days before the 10th,
+    with no amount in it.)
+26. Food budget: on Recurring, if no Food budget this month, tap
+    "Set Food budget" (Food preselected) or "Repeat last month";
+    add a small Food expense (daily market) and check spent vs
+    budget and the bar move on Recurring and the home card. Export
+    a backup, delete the test salary rule, restore: rule and its
+    month are back. Delete a test account/category used by a test
+    rule: the dialog counts the recurring rule(s) too.
+
 ## App lock phone test additions (2026-12-21) — do these LAST
 
-Only after items 1-22, and export a fresh backup first (item 2):
+Only after items 1-26, and export a fresh backup first (item 2):
 
-23. Settings > App lock shows Off. Turn it on: read the warning,
+27. Settings > App lock shows Off. Turn it on: read the warning,
     choose a PIN you remember (try 1234 once: it must refuse),
     enter it twice. Lock now: PIN pad covers the app; wrong PIN is
     refused, right PIN opens. Fingerprint prompt appears / the
     fingerprint button works (if enrolled on the phone).
-24. Close the app fully and reopen: PIN/fingerprint asked before any
+28. Close the app fully and reopen: PIN/fingerprint asked before any
     data shows. Switch to another app and back within the chosen
     time: no PIN; wait past it (or set Immediately): PIN asked.
     Recent-apps preview shows a plain cover, not money data.
-25. Change PIN (old PIN asked first), lock and unlock with the new
+29. Change PIN (old PIN asked first), lock and unlock with the new
     PIN. Then turn app lock off (PIN asked) and confirm the app
     opens without a PIN again. Leave it on or off as you prefer.

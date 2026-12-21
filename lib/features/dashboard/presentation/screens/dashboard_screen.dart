@@ -18,10 +18,13 @@ import '../../../finance/presentation/widgets/dashboard/dashboard_section.dart';
 import '../../../finance/presentation/widgets/dashboard/recent_transactions_card.dart';
 import '../../../finance/presentation/widgets/dashboard/shortcut_row.dart';
 import '../../../planner/presentation/providers/task_provider.dart';
+import '../../../recurring/domain/recurring.dart';
+import '../../../recurring/presentation/providers/recurring_provider.dart';
 import '../../../work/domain/work_entry.dart';
 import '../../../work/presentation/providers/work_provider.dart';
 import '../../domain/dashboard_stats.dart';
 import '../widgets/balance_hero_card.dart';
+import '../widgets/home_recurring_card.dart';
 import '../widgets/home_work_card.dart';
 import '../widgets/month_overview_card.dart';
 import '../widgets/progress_cards.dart';
@@ -71,6 +74,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
     ref.invalidate(remittancesProvider);
     ref.invalidate(tasksProvider);
     ref.invalidate(workEntriesProvider);
+    ref.invalidate(recurringOverviewProvider);
   }
 
   Future<void> _refresh() async {
@@ -105,6 +109,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
     final goals = ref.watch(savingsGoalsProvider);
     final remittances = ref.watch(remittancesProvider);
     final workEntries = ref.watch(workEntriesProvider);
+    final recurring = ref.watch(recurringOverviewProvider);
 
     const gap = SizedBox(height: 16);
 
@@ -228,6 +233,19 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
       ),
     );
 
+    final recurringCard = AsyncBody(
+      value: recurring,
+      action: 'load recurring',
+      onRetry: () => ref.invalidate(recurringOverviewProvider),
+      builder: (overview) => HomeRecurringCard(
+        overview: overview,
+        foodBudget: budget.value == null
+            ? null
+            : RecurringMath.foodBudget(budget.value!.budgets),
+        onOpen: () => _open(AppRoutes.recurring),
+      ),
+    );
+
     final recentCard = AsyncBody(
       value: transactions,
       action: 'load transactions',
@@ -278,6 +296,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                     quickActions,
                     gap,
                     const TodayTasksCard(),
+                    gap,
+                    recurringCard,
                     gap,
                     workCard,
                     gap,

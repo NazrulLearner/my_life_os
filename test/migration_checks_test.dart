@@ -201,6 +201,57 @@ CREATE TABLE work_receipts (
 )
 ''';
 
+// The recurring tables exactly as written by migration v8.
+const String _recurringRulesAfterV8 = '''
+CREATE TABLE recurring_rules (
+  id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+  kind               TEXT    NOT NULL CHECK (kind IN ('income', 'expense')),
+  title              TEXT    NOT NULL CHECK (length(trim(title)) > 0),
+  amount_minor       INTEGER CHECK (amount_minor IS NULL OR amount_minor > 0),
+  account_id         INTEGER NOT NULL REFERENCES accounts (id) ON DELETE RESTRICT,
+  category_id        INTEGER NOT NULL REFERENCES categories (id) ON DELETE RESTRICT,
+  day_of_month       INTEGER CHECK (
+    day_of_month IS NULL OR (day_of_month >= 1 AND day_of_month <= 31)
+  ),
+  remind_days_before INTEGER NOT NULL DEFAULT 3 CHECK (
+    remind_days_before >= 0 AND remind_days_before <= 30
+  ),
+  is_active          INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+  note               TEXT,
+  created_at         TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  updated_at         TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+)
+''';
+
+const String _recurringOccurrencesAfterV8 = '''
+CREATE TABLE recurring_occurrences (
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  rule_id        INTEGER NOT NULL REFERENCES recurring_rules (id) ON DELETE RESTRICT,
+  period         TEXT    NOT NULL CHECK (
+    (period GLOB '[0-9][0-9][0-9][0-9]-0[1-9]' OR period GLOB '[0-9][0-9][0-9][0-9]-1[0-2]')
+    AND CAST(substr(period, 1, 4) AS INTEGER) BETWEEN 2000 AND 2100
+  ),
+  status         TEXT    NOT NULL DEFAULT 'pending' CHECK (
+    status IN ('pending', 'confirmed', 'skipped')
+  ),
+  transaction_id INTEGER UNIQUE REFERENCES transactions (id) ON DELETE RESTRICT,
+  snoozed_until  TEXT    CHECK (
+    snoozed_until IS NULL
+    OR (snoozed_until GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+        AND date(snoozed_until) IS NOT NULL
+        AND date(snoozed_until) = snoozed_until)
+  ),
+  created_at     TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  updated_at     TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  UNIQUE (rule_id, period),
+  CHECK (
+    (status = 'confirmed' AND transaction_id IS NOT NULL)
+    OR (status IN ('pending', 'skipped') AND transaction_id IS NULL)
+  ),
+  CHECK (status = 'pending' OR snoozed_until IS NULL)
+)
+''';
+
 void main() {
   group('MigrationChecks.isSavingsV4Shape', () {
     test('accepts the tables created by migration v4', () {
@@ -453,6 +504,62 @@ void main() {
         '',
       );
       expect(MigrationChecks.isWorkV7Shape(sql, _workReceiptsAfterV7), isFalse);
+    });
+  });
+
+  group('MigrationChecks.isRecurringV8Shape', () {
+    test('accepts the recurring tables created by migration v8', () {
+      expect(
+        MigrationChecks.isRecurringV8Shape(
+          _recurringRulesAfterV8,
+          _recurringOccurrencesAfterV8,
+        ),
+        isTrue,
+      );
+    });
+
+    test('rejects a salary amount that cannot vary (no NULL)', () {
+      final sql = _recurringRulesAfterV8.replaceAll(
+        'amount_minor IS NULL OR amount_minor > 0',
+        'amount_minor > 0',
+      );
+      expect(
+        MigrationChecks.isRecurringV8Shape(sql, _recurringOccurrencesAfterV8),
+        isFalse,
+      );
+    });
+
+    test('rejects a day of month outside 1..31', () {
+      final sql = _recurringRulesAfterV8.replaceAll(
+        'day_of_month <= 31',
+        'day_of_month <= 99',
+      );
+      expect(
+        MigrationChecks.isRecurringV8Shape(sql, _recurringOccurrencesAfterV8),
+        isFalse,
+      );
+    });
+
+    test('rejects two occurrences for one rule in one month', () {
+      final sql = _recurringOccurrencesAfterV8.replaceAll(
+        'UNIQUE (rule_id, period),',
+        '',
+      );
+      expect(
+        MigrationChecks.isRecurringV8Shape(_recurringRulesAfterV8, sql),
+        isFalse,
+      );
+    });
+
+    test('rejects a confirmed month without its one transaction', () {
+      final sql = _recurringOccurrencesAfterV8.replaceAll(
+        'transaction_id INTEGER UNIQUE',
+        'transaction_id INTEGER',
+      );
+      expect(
+        MigrationChecks.isRecurringV8Shape(_recurringRulesAfterV8, sql),
+        isFalse,
+      );
     });
   });
 

@@ -8,7 +8,8 @@ class DashboardShortcut {
   final VoidCallback onTap;
 }
 
-/// A row of round shortcut buttons to the other Finance screens.
+/// Round shortcut buttons to the other Finance screens. More than
+/// five wrap into two rows so labels stay readable on a phone.
 class ShortcutRow extends StatelessWidget {
   const ShortcutRow({super.key, required this.items});
 
@@ -16,10 +17,21 @@ class ShortcutRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (items.length <= 5) return _row(context, items);
+    final split = (items.length + 1) ~/ 2;
+    return Column(
+      children: [
+        _row(context, items.sublist(0, split)),
+        _row(context, items.sublist(split)),
+      ],
+    );
+  }
+
+  Widget _row(BuildContext context, List<DashboardShortcut> rowItems) {
     final theme = Theme.of(context);
     return Row(
       children: [
-        for (final item in items)
+        for (final item in rowItems)
           Expanded(
             child: InkWell(
               borderRadius: BorderRadius.circular(16),
@@ -37,7 +49,10 @@ class ShortcutRow extends StatelessWidget {
                     const SizedBox(height: 6),
                     FittedBox(
                       fit: BoxFit.scaleDown,
-                      child: Text(item.label, style: theme.textTheme.labelMedium),
+                      child: Text(
+                        item.label,
+                        style: theme.textTheme.labelMedium,
+                      ),
                     ),
                   ],
                 ),

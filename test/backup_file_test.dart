@@ -91,6 +91,35 @@ Map<String, List<Map<String, Object?>>> sampleTables() => {
       'updated_at': '2026-12-20',
     },
   ],
+  // Salary: amount and day vary (both null), December still pending.
+  'recurring_rules': [
+    {
+      'id': 1,
+      'kind': 'income',
+      'title': 'Salary',
+      'amount_minor': null,
+      'account_id': 1,
+      'category_id': 1,
+      'day_of_month': null,
+      'remind_days_before': 3,
+      'is_active': 1,
+      'note': null,
+      'created_at': '2026-12-20',
+      'updated_at': '2026-12-20',
+    },
+  ],
+  'recurring_occurrences': [
+    {
+      'id': 1,
+      'rule_id': 1,
+      'period': '2026-12',
+      'status': 'pending',
+      'transaction_id': null,
+      'snoozed_until': null,
+      'created_at': '2026-12-20',
+      'updated_at': '2026-12-20',
+    },
+  ],
 };
 
 String sampleBackup({
@@ -112,18 +141,23 @@ void main() {
     test('round-trips all tables and metadata', () {
       final text = BackupFile.encode(
         exportedAt: DateTime.utc(2026, 12, 20, 3, 30),
-        databaseSchemaVersion: 7,
+        databaseSchemaVersion: 8,
         tables: sampleTables(),
       );
-      final backup = BackupFile.decode(text, appSchemaVersion: 7);
+      final backup = BackupFile.decode(text, appSchemaVersion: 8);
 
-      expect(backup.databaseSchemaVersion, 7);
+      expect(backup.databaseSchemaVersion, 8);
       expect(backup.exportedAt, DateTime.utc(2026, 12, 20, 3, 30));
       expect(backup.tables.keys, containsAll(BackupFile.tablesInRestoreOrder));
       expect(backup.tables['accounts']!.single['name'], 'Cash');
       expect(backup.tables['transactions']!.single['to_account_id'], isNull);
       expect(backup.tables['tasks']!.single['title'], 'Duty at 5 AM');
-      expect(backup.totalRows, 7);
+      expect(backup.tables['recurring_rules']!.single['amount_minor'], isNull);
+      expect(
+        backup.tables['recurring_occurrences']!.single['status'],
+        'pending',
+      );
+      expect(backup.totalRows, 9);
     });
 
     test('accepts a backup from an older database version', () {
@@ -134,10 +168,12 @@ void main() {
         ..remove('remittances')
         ..remove('tasks')
         ..remove('work_entries')
-        ..remove('work_receipts');
+        ..remove('work_receipts')
+        ..remove('recurring_rules')
+        ..remove('recurring_occurrences');
       final backup = BackupFile.decode(
         sampleBackup(schemaVersion: 1, tables: tables),
-        appSchemaVersion: 7,
+        appSchemaVersion: 8,
       );
       expect(backup.tables.containsKey('savings_goals'), isFalse);
       // A backup from before remittances/tasks existed restores with
@@ -148,6 +184,9 @@ void main() {
       // A backup from before work existed restores with it empty.
       expect(backup.tables.containsKey('work_entries'), isFalse);
       expect(backup.tables.containsKey('work_receipts'), isFalse);
+      // A backup from before recurring existed restores with it empty.
+      expect(backup.tables.containsKey('recurring_rules'), isFalse);
+      expect(backup.tables.containsKey('recurring_occurrences'), isFalse);
     });
 
     test('refuses a backup from a newer database version', () {
@@ -315,6 +354,58 @@ void main() {
         () => BackupFile.decode(
           sampleBackup(schemaVersion: 7, tables: tables),
           appSchemaVersion: 7,
+        ),
+        throwsA(isA<BackupException>()),
+        reason: entry.key,
+      );
+    }
+  });
+
+  test('refuses a v8 backup that is missing the recurring tables', () {
+    for (final missing in ['recurring_rules', 'recurring_occurrences']) {
+      final tables = sampleTables()..remove(missing);
+      expect(
+        () => BackupFile.decode(
+          sampleBackup(schemaVersion: 8, tables: tables),
+          appSchemaVersion: 8,
+        ),
+        throwsA(isA<BackupException>()),
+        reason: missing,
+      );
+    }
+  });
+
+  test('refuses poisoned recurring rows', () {
+    final cases =
+        <String, void Function(Map<String, List<Map<String, Object?>>>)>{
+          'bad kind': (t) => t['recurring_rules']!.single['kind'] = 'gift',
+          'zero amount': (t) =>
+              t['recurring_rules']!.single['amount_minor'] = 0,
+          'day 32': (t) => t['recurring_rules']!.single['day_of_month'] = 32,
+          'remind 31': (t) =>
+              t['recurring_rules']!.single['remind_days_before'] = 31,
+          'bad period': (t) =>
+              t['recurring_occurrences']!.single['period'] = '2026-13',
+          'bad status': (t) =>
+              t['recurring_occurrences']!.single['status'] = 'posted',
+          // Confirmed without its transaction (or pending with one)
+          // could post a month twice after a restore.
+          'confirmed without transaction': (t) =>
+              t['recurring_occurrences']!.single['status'] = 'confirmed',
+          'pending with transaction': (t) =>
+              t['recurring_occurrences']!.single['transaction_id'] = 1,
+          'skipped with snooze': (t) {
+            t['recurring_occurrences']!.single['status'] = 'skipped';
+            t['recurring_occurrences']!.single['snoozed_until'] = '2026-12-24';
+          },
+        };
+    for (final entry in cases.entries) {
+      final tables = sampleTables();
+      entry.value(tables);
+      expect(
+        () => BackupFile.decode(
+          sampleBackup(schemaVersion: 8, tables: tables),
+          appSchemaVersion: 8,
         ),
         throwsA(isA<BackupException>()),
         reason: entry.key,

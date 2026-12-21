@@ -155,8 +155,9 @@ ORDER BY t.occurred_on DESC, t.id DESC
     });
   }
 
-  /// A transaction owned by a remittance (its expense) or by a work
-  /// receipt (its income) is edited and deleted from that screen,
+  /// A transaction owned by a remittance (its expense), a work
+  /// receipt (its income) or a confirmed recurring month is edited
+  /// and deleted from that screen,
   /// never on its own: changing it here would make the record and
   /// the account balance disagree.
   Future<void> _ensureNotLinkedTransaction(Transaction txn, int id) async {
@@ -184,6 +185,19 @@ ORDER BY t.occurred_on DESC, t.id DESC
       throw const InvalidTransactionException(
         'This income belongs to a work payment. '
         'Edit or delete it from Work.',
+      );
+    }
+    final recurring = await txn.query(
+      'recurring_occurrences',
+      columns: ['id'],
+      where: 'transaction_id = ?',
+      whereArgs: [id],
+      limit: 1,
+    );
+    if (recurring.isNotEmpty) {
+      throw const InvalidTransactionException(
+        'This belongs to a confirmed recurring month (like salary '
+        'or rent). Undo the confirmation from Finance > Recurring.',
       );
     }
   }

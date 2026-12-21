@@ -15,10 +15,17 @@ import '../providers/category_provider.dart';
 
 /// What the budget form needs: the month, and the budget when editing.
 class BudgetFormArgs {
-  const BudgetFormArgs({required this.month, this.budget});
+  const BudgetFormArgs({
+    required this.month,
+    this.budget,
+    this.initialCategoryId,
+  });
 
   final BudgetMonth month;
   final Budget? budget;
+
+  /// Category picked in advance (the Food budget shortcut), add only.
+  final int? initialCategoryId;
 }
 
 /// Add a budget (pick a category + amount) or edit the amount of one.
@@ -46,7 +53,7 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
   void initState() {
     super.initState();
     final budget = _budget;
-    _categoryId = budget?.categoryId;
+    _categoryId = budget?.categoryId ?? widget.args.initialCategoryId;
     _amountController = TextEditingController(
       text: budget == null ? '' : Money.toPlainText(budget.amountMinor),
     );

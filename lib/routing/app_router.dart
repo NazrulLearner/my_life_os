@@ -25,6 +25,9 @@ import '../features/finance/presentation/screens/remittance_form_screen.dart';
 import '../features/finance/presentation/screens/remittances_screen.dart';
 import '../features/finance/presentation/screens/transactions_screen.dart';
 import '../features/planner/domain/task.dart';
+import '../features/recurring/domain/recurring.dart';
+import '../features/recurring/presentation/screens/recurring_rule_form_screen.dart';
+import '../features/recurring/presentation/screens/recurring_screen.dart';
 import '../features/planner/presentation/screens/planner_screen.dart';
 import '../features/planner/presentation/screens/task_form_screen.dart';
 import '../features/settings/presentation/screens/more_screen.dart';
@@ -164,6 +167,16 @@ final routerProvider = Provider<GoRouter>((ref) {
         // `extra` is the task being edited (nothing = add a new one).
         builder: (context, state) =>
             TaskFormScreen(task: state.extra as PlannerTask?),
+      ),
+      GoRoute(
+        path: AppRoutes.recurring,
+        builder: (context, state) => const RecurringScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.recurringRuleForm,
+        // `extra` is the rule being edited (nothing = add a new one).
+        builder: (context, state) =>
+            RecurringRuleFormScreen(rule: state.extra as RecurringRule?),
       ),
       GoRoute(
         path: AppRoutes.work,

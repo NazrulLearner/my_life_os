@@ -236,9 +236,11 @@ WHERE a.id = ?
         (SELECT COUNT(*) FROM remittances
           WHERE account_id = ?) AS remittances,
         (SELECT COUNT(*) FROM work_receipts
-          WHERE account_id = ?) AS work_receipts
+          WHERE account_id = ?) AS work_receipts,
+        (SELECT COUNT(*) FROM recurring_rules
+          WHERE account_id = ?) AS recurring_rules
       ''',
-      [id, id, id, id, id],
+      [id, id, id, id, id, id],
     );
     final row = rows.first;
     return DeleteImpact(
@@ -246,6 +248,7 @@ WHERE a.id = ?
       allocations: (row['allocations'] as num).toInt(),
       remittances: (row['remittances'] as num).toInt(),
       workReceipts: (row['work_receipts'] as num).toInt(),
+      recurringRules: (row['recurring_rules'] as num).toInt(),
     );
   }
 
@@ -260,6 +263,27 @@ WHERE a.id = ?
   Future<void> delete(int id) async {
     final db = await _appDatabase.database;
     await db.transaction((txn) async {
+      // Recurring rules that default to this account go too (their
+      // months first). A confirmed month of ANOTHER rule whose money
+      // landed in this account becomes "skipped": its transaction is
+      // deleted below, and the month must not ask (and post) again.
+      await txn.rawDelete(
+        'DELETE FROM recurring_occurrences WHERE rule_id IN '
+        '(SELECT id FROM recurring_rules WHERE account_id = ?)',
+        [id],
+      );
+      await txn.delete(
+        'recurring_rules',
+        where: 'account_id = ?',
+        whereArgs: [id],
+      );
+      await txn.rawUpdate(
+        "UPDATE recurring_occurrences SET status = 'skipped', "
+        'transaction_id = NULL, snoozed_until = NULL '
+        'WHERE transaction_id IN '
+        '(SELECT id FROM transactions WHERE account_id = ?)',
+        [id],
+      );
       // Also remittances whose expense sits on this account (they
       // should always match account_id, but never let one block the
       // delete with a raw foreign-key error).

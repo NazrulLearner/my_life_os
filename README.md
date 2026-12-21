@@ -20,6 +20,16 @@ Built and working:
   QAR sent + fee, exchange rate, BDT received, method, status. Each
   remittance records one linked expense (sent + fee) so balances and
   reports stay correct with no double entry
+- **Recurring (ask first)** — monthly income/expense the app asks
+  about before posting anything (Finance > Recurring, home card).
+  Salary can be flexible: amount and day unknown, the app asks
+  "Salary expected this month — received?" and you enter the real
+  amount and date when it arrives. Room rent can be fixed: due on
+  the 10th, reminded 3 days before (phone notification, no amount
+  shown), overdue shown in red. Confirm posts exactly one
+  transaction; Skip this month and Remind later (3 days) are always
+  there. The Recurring screen also shows the monthly Food budget
+  (spent vs budget, last month's final total, one-tap repeat)
 - **Work** — duty days (basic 10 hours + overtime, Friday is the
   weekly holiday, one-tap "Basic duty done") and extra jobs
   (plumbing, sewing, ...): promised amount vs received, who still
@@ -83,7 +93,8 @@ a copy somewhere safe.
   automatically saves a safety backup of the current data before
   restoring, so a wrong restore can be undone.
 - A backup contains all user data (accounts, transactions, categories,
-  budgets, savings, remittances, tasks, settings) as readable JSON. It
+  budgets, savings, remittances, tasks, work, recurring, settings)
+  as readable JSON. It
   is **not** password-protected: anyone who gets the file can read it.
   Treat it like your financial records: keep it private, never commit
   it to git (backup filenames are git-ignored).
@@ -104,8 +115,9 @@ choose a PIN you will remember.
 ## Roadmap
 
 1. **Foundation + backup** — backup/export/restore, docs *(this stage)*
-2. **Finance polish** — use it with real data, fix what hurts, recurring
-   transactions (remittance module built 2026-12-20)
+2. **Finance polish** — use it with real data, fix what hurts
+   (remittance module built 2026-12-20; recurring ask-first built
+   2026-12-21, schema v8)
 3. **Planner + home dashboard** — tasks, daily plan, reminders, and a
    visualized home dashboard (built 2026-12-20)
 4. **Later** — cloud backup/sync, health/habits, store release

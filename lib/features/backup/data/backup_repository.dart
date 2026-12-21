@@ -254,6 +254,36 @@ class BackupRepository {
           'income record). Nothing was restored.',
         );
       }
+
+      // Same idea for recurring: a rule's category must match its
+      // kind, and a confirmed month's transaction must be the right
+      // kind of money movement (income for a salary rule, expense for
+      // rent). The account and category of that transaction may
+      // legitimately differ from the rule's current defaults (the
+      // account is chosen when confirming; the rule may be edited
+      // later), so only the type is cross-checked. Confirmed <=>
+      // linked, one month per period and one transaction per month
+      // are already enforced by the table CHECKs/UNIQUEs on insert.
+      final recurringMismatched = await txn.rawQuery('''
+        SELECT COUNT(*) AS c FROM (
+          SELECT r.id
+          FROM recurring_rules r
+          JOIN categories c ON c.id = r.category_id
+          WHERE c.kind <> r.kind
+          UNION ALL
+          SELECT o.id
+          FROM recurring_occurrences o
+          JOIN recurring_rules r ON r.id = o.rule_id
+          JOIN transactions t ON t.id = o.transaction_id
+          WHERE t.type <> r.kind
+        )
+      ''');
+      if ((Sqflite.firstIntValue(recurringMismatched) ?? 0) > 0) {
+        throw const BackupException(
+          'This backup is damaged (a recurring month does not match '
+          'its transaction record). Nothing was restored.',
+        );
+      }
     });
 
     return backup;

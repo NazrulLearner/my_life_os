@@ -36,6 +36,7 @@ class MigrationChecks {
     5: _checkRemittancesV5,
     6: _checkTasksV6,
     7: _checkWorkV7,
+    8: _checkRecurringV8,
   };
 
   /// Runs the check for [version] (if there is one).
@@ -199,6 +200,61 @@ class MigrationChecks {
         RegExp(r'ACCOUNT_ID\s+IS\s+NULL\s+AND\s+TRANSACTION_ID\s+IS\s+NULL')
             .hasMatch(receipts);
     return entriesOk && receiptsOk;
+  }
+
+  /// Migration v8 promise (takes the two CREATE TABLE texts so it can
+  /// be tested without a database):
+  ///  - kind only allows income/expense, title cannot be empty,
+  ///  - the amount may be NULL (varies) but never zero or negative,
+  ///    the day may be NULL (any day this month) but only 1..31,
+  ///  - a period is a real month, one occurrence per rule per period,
+  ///  - confirmed always links exactly one transaction (UNIQUE) and
+  ///    pending/skipped never do, so a month can never post twice.
+  static bool isRecurringV8Shape(String rulesSql, String occurrencesSql) {
+    String clean(String sql) =>
+        sql.toUpperCase().replaceAll(RegExp(r'\s+'), ' ');
+    final rules = clean(rulesSql);
+    final occurrences = clean(occurrencesSql);
+    final rulesOk =
+        RegExp(r"KIND\s+IN\s*\(\s*'INCOME'\s*,\s*'EXPENSE'\s*\)")
+            .hasMatch(rules) &&
+        RegExp(r'LENGTH\s*\(\s*TRIM\s*\(\s*TITLE\s*\)\s*\)\s*>\s*0')
+            .hasMatch(rules) &&
+        RegExp(r'AMOUNT_MINOR\s+IS\s+NULL\s+OR\s+AMOUNT_MINOR\s*>\s*0')
+            .hasMatch(rules) &&
+        RegExp(r'DAY_OF_MONTH\s*>=\s*1\s+AND\s+DAY_OF_MONTH\s*<=\s*31')
+            .hasMatch(rules) &&
+        RegExp(r'REMIND_DAYS_BEFORE\s*>=\s*0').hasMatch(rules) &&
+        RegExp(r'IS_ACTIVE\s+IN\s*\(\s*0\s*,\s*1\s*\)').hasMatch(rules);
+    final occurrencesOk =
+        occurrences.contains('-0[1-9]') &&
+        occurrences.contains('-1[0-2]') &&
+        RegExp(
+          r"STATUS\s+IN\s*\(\s*'PENDING'\s*,\s*'CONFIRMED'\s*,\s*'SKIPPED'\s*\)",
+        ).hasMatch(occurrences) &&
+        RegExp(r'UNIQUE\s*\(\s*RULE_ID\s*,\s*PERIOD\s*\)')
+            .hasMatch(occurrences) &&
+        RegExp(r'TRANSACTION_ID\s+INTEGER\s+UNIQUE').hasMatch(occurrences) &&
+        RegExp(
+          r"STATUS\s*=\s*'CONFIRMED'\s+AND\s+TRANSACTION_ID\s+IS\s+NOT\s+NULL",
+        ).hasMatch(occurrences) &&
+        RegExp(r'DATE\s*\(\s*SNOOZED_UNTIL\s*\)\s+IS\s+NOT\s+NULL')
+            .hasMatch(occurrences);
+    return rulesOk && occurrencesOk;
+  }
+
+  static Future<void> _checkRecurringV8(Database db) async {
+    final rules = await _tableSql(db, 'recurring_rules');
+    final occurrences = await _tableSql(db, 'recurring_occurrences');
+    if (rules == null || occurrences == null) {
+      throw const MigrationCheckException(8, 'a recurring table is missing');
+    }
+    if (!isRecurringV8Shape(rules, occurrences)) {
+      throw const MigrationCheckException(
+        8,
+        'the recurring tables do not have the expected structure',
+      );
+    }
   }
 
   static Future<void> _checkWorkV7(Database db) async {

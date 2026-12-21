@@ -152,6 +152,11 @@ class _FinanceDashboardScreenState extends ConsumerState<FinanceDashboardScreen>
           'Work',
           () => _open(AppRoutes.work),
         ),
+        DashboardShortcut(
+          Icons.repeat_outlined,
+          'Recurring',
+          () => _open(AppRoutes.recurring),
+        ),
       ],
     );
 

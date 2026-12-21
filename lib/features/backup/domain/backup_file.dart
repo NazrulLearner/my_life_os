@@ -19,7 +19,7 @@ class BackupException implements Exception {
 ///   "app": "My Life OS",
 ///   "backup_format_version": 1,
 ///   "exported_at": "2026-12-20T06:30:00.000Z",
-///   "database_schema_version": 7,
+///   "database_schema_version": 8,
 ///   "tables": {
 ///     "accounts": [ {"id": 1, "name": "Cash", ...} ],
 ///     ...
@@ -91,6 +91,12 @@ class BackupFile {
     // has neither table and restores with both empty.
     'work_entries',
     'work_receipts',
+    // Recurring rules (link to an account and a category), then their
+    // months (a confirmed month links to its transaction). A backup
+    // made before schema v8 has neither table and restores with both
+    // empty.
+    'recurring_rules',
+    'recurring_occurrences',
   ];
 
   /// Tables every real backup must contain. They have existed since
@@ -212,6 +218,30 @@ class BackupFile {
       'account_id',
       'transaction_id',
       'note',
+      'created_at',
+      'updated_at',
+    ],
+    'recurring_rules': [
+      'id',
+      'kind',
+      'title',
+      'amount_minor',
+      'account_id',
+      'category_id',
+      'day_of_month',
+      'remind_days_before',
+      'is_active',
+      'note',
+      'created_at',
+      'updated_at',
+    ],
+    'recurring_occurrences': [
+      'id',
+      'rule_id',
+      'period',
+      'status',
+      'transaction_id',
+      'snoozed_until',
       'created_at',
       'updated_at',
     ],
@@ -347,6 +377,7 @@ class BackupFile {
       5: ['remittances'],
       6: ['tasks'],
       7: ['work_entries', 'work_receipts'],
+      8: ['recurring_rules', 'recurring_occurrences'],
     };
     for (final entry in tablesBySchemaVersion.entries) {
       if (schemaVersion < entry.key) continue;
@@ -623,6 +654,44 @@ class BackupFile {
           _damaged(table, 'account_id');
         }
         _optionalText(table, row, 'note');
+        _timestamps(table, row);
+      case 'recurring_rules':
+        _oneOf(table, row, 'kind', const {'income', 'expense'});
+        _text(table, row, 'title', nonEmpty: true);
+        // Null amount = varies (salary); null day = any day this month.
+        _optionalInt(table, row, 'amount_minor', min: 1);
+        _int(table, row, 'account_id', min: 1);
+        _int(table, row, 'category_id', min: 1);
+        final day = row['day_of_month'];
+        if (day != null && (day is! int || day < 1 || day > 31)) {
+          _damaged(table, 'day_of_month');
+        }
+        final remind = _int(table, row, 'remind_days_before', min: 0);
+        if (remind > 30) _damaged(table, 'remind_days_before');
+        _flag(table, row, 'is_active');
+        _optionalText(table, row, 'note');
+        _timestamps(table, row);
+      case 'recurring_occurrences':
+        _int(table, row, 'rule_id', min: 1);
+        final period = _text(table, row, 'period');
+        if (!RegExp(r'^\d{4}-(0[1-9]|1[0-2])$').hasMatch(period)) {
+          _damaged(table, 'period');
+        }
+        final status = _oneOf(table, row, 'status', const {
+          'pending',
+          'confirmed',
+          'skipped',
+        });
+        _optionalInt(table, row, 'transaction_id', min: 1);
+        // Confirmed always links its one transaction; pending/skipped
+        // never do, or a month could post twice after a restore.
+        if ((status == 'confirmed') != (row['transaction_id'] != null)) {
+          _damaged(table, 'transaction_id');
+        }
+        _optionalDate(table, row, 'snoozed_until');
+        if (status != 'pending' && row['snoozed_until'] != null) {
+          _damaged(table, 'snoozed_until');
+        }
         _timestamps(table, row);
     }
   }
