@@ -14,6 +14,7 @@ import '../../../finance/presentation/providers/finance_report_provider.dart';
 import '../../../finance/presentation/providers/savings_provider.dart';
 import '../../../finance/presentation/providers/transaction_provider.dart';
 import '../../../planner/presentation/providers/task_provider.dart';
+import '../../../work/presentation/providers/work_provider.dart';
 import '../../../settings/presentation/providers/settings_provider.dart';
 import '../../data/backup_repository.dart';
 import '../../domain/backup_file.dart';
@@ -116,6 +117,9 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
       ref.invalidate(pastReceiversProvider);
       ref.invalidate(databaseStatusProvider);
       ref.invalidate(savingsReminderSettingsProvider);
+      ref.invalidate(workEntriesProvider);
+      ref.invalidate(workReceiptsProvider);
+      ref.invalidate(pastWorkPeopleProvider);
       ref.invalidate(backupFilesProvider);
       // Tasks were replaced too: reload them and re-plan their
       // reminders so no stale notification survives the restore.

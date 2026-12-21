@@ -28,6 +28,9 @@ import '../features/planner/domain/task.dart';
 import '../features/planner/presentation/screens/planner_screen.dart';
 import '../features/planner/presentation/screens/task_form_screen.dart';
 import '../features/settings/presentation/screens/more_screen.dart';
+import '../features/work/domain/work_entry.dart';
+import '../features/work/presentation/screens/work_entry_form_screen.dart';
+import '../features/work/presentation/screens/work_screen.dart';
 import '../features/settings/presentation/screens/savings_reminder_settings_screen.dart';
 import '../features/settings/presentation/screens/settings_screen.dart';
 import '../shared/widgets/app_shell.dart';
@@ -161,6 +164,21 @@ final routerProvider = Provider<GoRouter>((ref) {
         // `extra` is the task being edited (nothing = add a new one).
         builder: (context, state) =>
             TaskFormScreen(task: state.extra as PlannerTask?),
+      ),
+      GoRoute(
+        path: AppRoutes.work,
+        builder: (context, state) => const WorkScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.workEntryForm,
+        // `extra` is (entry: entry being edited, kind: starting kind).
+        builder: (context, state) {
+          final extra = state.extra as ({WorkEntry? entry, WorkKind? kind})?;
+          return WorkEntryFormScreen(
+            entry: extra?.entry,
+            initialKind: extra?.kind,
+          );
+        },
       ),
       GoRoute(
         path: AppRoutes.transactionForm,

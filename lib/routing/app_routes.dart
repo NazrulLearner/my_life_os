@@ -48,4 +48,9 @@ class AppRoutes {
 
   /// Add / edit a planner task. It opens on top of the bottom tabs.
   static const String taskForm = '/planner/task-form';
+
+  /// Work: duty days and extra jobs, and the add / edit form.
+  /// Opens on top of the bottom tabs (Dashboard and Finance link here).
+  static const String work = '/work';
+  static const String workEntryForm = '/work/entry-form';
 }

@@ -20,6 +20,13 @@ Built and working:
   QAR sent + fee, exchange rate, BDT received, method, status. Each
   remittance records one linked expense (sent + fee) so balances and
   reports stay correct with no double entry
+- **Work** — duty days (basic 10 hours + overtime, Friday is the
+  weekly holiday, one-tap "Basic duty done") and extra jobs
+  (plumbing, sewing, ...): promised amount vs received, who still
+  owes what, month summary. Payments can be received in parts and
+  posted as income into an account (category "Work income") exactly
+  once. Rates are never assumed — money totals only come from
+  amounts you enter. Home dashboard and Finance link to it
 - **Planner** — tasks grouped Overdue / Today / Upcoming / No date /
   Done, quick-add for today, due date + time, priority, and reminder
   notifications (at the time / 15 min / 1 hour / 1 day before)

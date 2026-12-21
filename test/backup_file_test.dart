@@ -61,6 +61,36 @@ Map<String, List<Map<String, Object?>>> sampleTables() => {
       'updated_at': '2026-12-20',
     },
   ],
+  'work_entries': [
+    {
+      'id': 1,
+      'kind': 'extra',
+      'work_date': '2026-12-19',
+      'basic_minutes': 420,
+      'overtime_minutes': 0,
+      'title': 'Plumbing',
+      'person_name': 'Contractor',
+      'promised_minor': 77000,
+      'received_minor': 60000,
+      'currency_code': 'QAR',
+      'note': null,
+      'created_at': '2026-12-20',
+      'updated_at': '2026-12-20',
+    },
+  ],
+  'work_receipts': [
+    {
+      'id': 1,
+      'work_entry_id': 1,
+      'amount_minor': 60000,
+      'received_on': '2026-12-20',
+      'account_id': null,
+      'transaction_id': null,
+      'note': null,
+      'created_at': '2026-12-20',
+      'updated_at': '2026-12-20',
+    },
+  ],
 };
 
 String sampleBackup({
@@ -82,18 +112,18 @@ void main() {
     test('round-trips all tables and metadata', () {
       final text = BackupFile.encode(
         exportedAt: DateTime.utc(2026, 12, 20, 3, 30),
-        databaseSchemaVersion: 6,
+        databaseSchemaVersion: 7,
         tables: sampleTables(),
       );
-      final backup = BackupFile.decode(text, appSchemaVersion: 6);
+      final backup = BackupFile.decode(text, appSchemaVersion: 7);
 
-      expect(backup.databaseSchemaVersion, 6);
+      expect(backup.databaseSchemaVersion, 7);
       expect(backup.exportedAt, DateTime.utc(2026, 12, 20, 3, 30));
       expect(backup.tables.keys, containsAll(BackupFile.tablesInRestoreOrder));
       expect(backup.tables['accounts']!.single['name'], 'Cash');
       expect(backup.tables['transactions']!.single['to_account_id'], isNull);
       expect(backup.tables['tasks']!.single['title'], 'Duty at 5 AM');
-      expect(backup.totalRows, 5);
+      expect(backup.totalRows, 7);
     });
 
     test('accepts a backup from an older database version', () {
@@ -102,10 +132,12 @@ void main() {
         ..remove('savings_goals')
         ..remove('savings_allocations')
         ..remove('remittances')
-        ..remove('tasks');
+        ..remove('tasks')
+        ..remove('work_entries')
+        ..remove('work_receipts');
       final backup = BackupFile.decode(
         sampleBackup(schemaVersion: 1, tables: tables),
-        appSchemaVersion: 6,
+        appSchemaVersion: 7,
       );
       expect(backup.tables.containsKey('savings_goals'), isFalse);
       // A backup from before remittances/tasks existed restores with
@@ -113,6 +145,9 @@ void main() {
       // the file).
       expect(backup.tables.containsKey('remittances'), isFalse);
       expect(backup.tables.containsKey('tasks'), isFalse);
+      // A backup from before work existed restores with it empty.
+      expect(backup.tables.containsKey('work_entries'), isFalse);
+      expect(backup.tables.containsKey('work_receipts'), isFalse);
     });
 
     test('refuses a backup from a newer database version', () {
@@ -239,6 +274,47 @@ void main() {
         () => BackupFile.decode(
           sampleBackup(schemaVersion: 6, tables: tables),
           appSchemaVersion: 6,
+        ),
+        throwsA(isA<BackupException>()),
+        reason: entry.key,
+      );
+    }
+  });
+
+  test('refuses a v7 backup that is missing the work tables', () {
+    for (final missing in ['work_entries', 'work_receipts']) {
+      final tables = sampleTables()..remove(missing);
+      expect(
+        () => BackupFile.decode(
+          sampleBackup(schemaVersion: 7, tables: tables),
+          appSchemaVersion: 7,
+        ),
+        throwsA(isA<BackupException>()),
+        reason: missing,
+      );
+    }
+  });
+
+  test('refuses poisoned work rows', () {
+    final cases =
+        <String, void Function(Map<String, List<Map<String, Object?>>>)>{
+          'received over promised': (t) =>
+              t['work_entries']!.single['received_minor'] = 80000,
+          'extra without person': (t) =>
+              t['work_entries']!.single['person_name'] = null,
+          'bad kind': (t) => t['work_entries']!.single['kind'] = 'gig',
+          'receipt account without transaction': (t) =>
+              t['work_receipts']!.single['account_id'] = 1,
+          'receipt amount zero': (t) =>
+              t['work_receipts']!.single['amount_minor'] = 0,
+        };
+    for (final entry in cases.entries) {
+      final tables = sampleTables();
+      entry.value(tables);
+      expect(
+        () => BackupFile.decode(
+          sampleBackup(schemaVersion: 7, tables: tables),
+          appSchemaVersion: 7,
         ),
         throwsA(isA<BackupException>()),
         reason: entry.key,

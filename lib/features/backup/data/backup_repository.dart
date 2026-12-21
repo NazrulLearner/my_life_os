@@ -225,6 +225,35 @@ class BackupRepository {
           'expense record). Nothing was restored.',
         );
       }
+
+      // Same idea for work: a receipt's income must be the right
+      // income (same account, type income, same amount), and every
+      // entry's received total must equal the sum of its receipts
+      // and never exceed a known promised amount.
+      final workMismatched = await txn.rawQuery('''
+        SELECT COUNT(*) AS c
+        FROM work_receipts r
+        JOIN transactions t ON t.id = r.transaction_id
+        WHERE t.account_id <> r.account_id
+           OR t.type <> 'income'
+           OR t.amount_minor <> r.amount_minor
+      ''');
+      final totalsMismatched = await txn.rawQuery('''
+        SELECT COUNT(*) AS c
+        FROM work_entries e
+        WHERE e.received_minor <> COALESCE(
+                (SELECT SUM(amount_minor) FROM work_receipts
+                  WHERE work_entry_id = e.id), 0)
+           OR (e.promised_minor IS NOT NULL
+               AND e.received_minor > e.promised_minor)
+      ''');
+      if ((Sqflite.firstIntValue(workMismatched) ?? 0) > 0 ||
+          (Sqflite.firstIntValue(totalsMismatched) ?? 0) > 0) {
+        throw const BackupException(
+          'This backup is damaged (a work payment does not match its '
+          'income record). Nothing was restored.',
+        );
+      }
     });
 
     return backup;

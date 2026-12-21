@@ -35,6 +35,7 @@ class MigrationChecks {
     4: _checkSavingsV4,
     5: _checkRemittancesV5,
     6: _checkTasksV6,
+    7: _checkWorkV7,
   };
 
   /// Runs the check for [version] (if there is one).
@@ -157,6 +158,78 @@ class MigrationChecks {
             .hasMatch(sql) &&
         RegExp(r'IS_DONE\s*=\s*1\s+AND\s+COMPLETED_AT\s+IS\s+NOT\s+NULL')
             .hasMatch(sql);
+  }
+
+  /// Migration v7 promise (takes the two CREATE TABLE texts so it can
+  /// be tested without a database):
+  ///  - kind only allows duty/extra, work date must be a real date,
+  ///  - minutes and money are never negative, received never exceeds
+  ///    a known promised amount,
+  ///  - an extra job always names the work and the person,
+  ///  - a receipt amount is above zero, its date is real, its linked
+  ///    income transaction is UNIQUE, and account/transaction agree.
+  /// (The one-duty-per-date partial index is checked in [_checkWorkV7].)
+  static bool isWorkV7Shape(String entriesSql, String receiptsSql) {
+    String clean(String sql) =>
+        sql.toUpperCase().replaceAll(RegExp(r'\s+'), ' ');
+    final entries = clean(entriesSql);
+    final receipts = clean(receiptsSql);
+    final entriesOk =
+        RegExp(r"KIND\s+IN\s*\(\s*'DUTY'\s*,\s*'EXTRA'\s*\)")
+            .hasMatch(entries) &&
+        RegExp(r'DATE\s*\(\s*WORK_DATE\s*\)\s+IS\s+NOT\s+NULL')
+            .hasMatch(entries) &&
+        RegExp(r'DATE\s*\(\s*WORK_DATE\s*\)\s*=\s*WORK_DATE')
+            .hasMatch(entries) &&
+        RegExp(r'BASIC_MINUTES\s*>=\s*0').hasMatch(entries) &&
+        RegExp(r'OVERTIME_MINUTES\s*>=\s*0').hasMatch(entries) &&
+        RegExp(r'RECEIVED_MINOR\s*>=\s*0').hasMatch(entries) &&
+        RegExp(r'RECEIVED_MINOR\s*<=\s*PROMISED_MINOR').hasMatch(entries) &&
+        RegExp(r'LENGTH\s*\(\s*TRIM\s*\(\s*TITLE\s*\)\s*\)\s*>\s*0')
+            .hasMatch(entries) &&
+        RegExp(r'LENGTH\s*\(\s*TRIM\s*\(\s*PERSON_NAME\s*\)\s*\)\s*>\s*0')
+            .hasMatch(entries);
+    final receiptsOk =
+        RegExp(r'AMOUNT_MINOR\s*>\s*0').hasMatch(receipts) &&
+        RegExp(r'DATE\s*\(\s*RECEIVED_ON\s*\)\s+IS\s+NOT\s+NULL')
+            .hasMatch(receipts) &&
+        RegExp(r'DATE\s*\(\s*RECEIVED_ON\s*\)\s*=\s*RECEIVED_ON')
+            .hasMatch(receipts) &&
+        RegExp(r'TRANSACTION_ID\s+INTEGER\s+UNIQUE').hasMatch(receipts) &&
+        RegExp(r'ACCOUNT_ID\s+IS\s+NULL\s+AND\s+TRANSACTION_ID\s+IS\s+NULL')
+            .hasMatch(receipts);
+    return entriesOk && receiptsOk;
+  }
+
+  static Future<void> _checkWorkV7(Database db) async {
+    final entries = await _tableSql(db, 'work_entries');
+    final receipts = await _tableSql(db, 'work_receipts');
+    if (entries == null || receipts == null) {
+      throw const MigrationCheckException(7, 'a work table is missing');
+    }
+    if (!isWorkV7Shape(entries, receipts)) {
+      throw const MigrationCheckException(
+        7,
+        'the work tables do not have the expected structure',
+      );
+    }
+    final indexRows = await db.rawQuery(
+      "SELECT sql FROM sqlite_master WHERE type = 'index' "
+      "AND name = 'idx_work_entries_one_duty_per_date'",
+    );
+    final indexSql = indexRows.isEmpty
+        ? null
+        : indexRows.first['sql'] as String?;
+    final clean = (indexSql ?? '').toUpperCase().replaceAll(
+      RegExp(r'\s+'),
+      ' ',
+    );
+    if (!clean.contains('UNIQUE') || !clean.contains("KIND = 'DUTY'")) {
+      throw const MigrationCheckException(
+        7,
+        'the one-duty-per-date rule is missing',
+      );
+    }
   }
 
   static Future<void> _checkTasksV6(Database db) async {

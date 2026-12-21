@@ -280,19 +280,66 @@ Add to the evening checklist above:
     delete confirmation buttons are red; check dark mode and the
     largest font size once (long names should not break rows).
 
+## Work module (2026-12-21, schema v7) — phone test additions
+
+Owner approved Work (duty + extra work) before recurring
+income/expense. Built locally, not pushed yet at time of writing;
+242 tests pass, analyze 0 errors. Design notes:
+
+- `work_entries` (duty/extra, minutes not decimals, promised amount
+  nullable = not known, received total kept equal to the sum of
+  receipts) + `work_receipts` (one row per payment received, so a
+  job can be paid in parts). One duty entry per date (partial
+  unique index + friendly guard). Friday is shown as the weekly
+  holiday on the Today card; extra work can still be recorded.
+- A receipt with an account posts ONE income transaction (category
+  "Work income", auto-created/unarchived), changed atomically with
+  the receipt; that income cannot be edited/deleted from
+  Transactions (guard points to Work). Account/category delete
+  removes linked receipts with counts shown and recalculates owed.
+- Rates (daily/overtime) are UNKNOWN and never hard-coded or
+  assumed; optional rate settings were skipped to keep this batch
+  simple. Money totals only come from entered amounts.
+- Work opens from the Home dashboard Work card and the Finance
+  shortcut row (tab bar stays at four). Included in backup;
+  older backups restore with work empty; restore cross-checks
+  receipt income and received totals.
+
+Add to the checklist after item 18, BEFORE the app lock items:
+
+19. Home dashboard Work card and Finance > Work open the Work
+    screen. Today card: on a duty day tap "Basic duty done", set
+    overtime with + / - (half hours), Undo removes it; on Friday
+    it shows the weekly holiday. Month card counts duty days,
+    hours, overtime and extra jobs.
+20. Add extra work (person, work, promised QAR 770, received now
+    QAR 600 into an account): entry shows owed QAR 170, account
+    balance rises by QAR 600, Transactions shows one "Work income"
+    income; editing/deleting that income in Transactions is
+    refused and points to Work. Month card "Who still owes" lists
+    the person with QAR 170.
+21. Receive the remaining QAR 170 from the entry menu (try QAR 200
+    first: must refuse as more than owed). Entry shows fully paid.
+    Edit the entry and try lowering promised below received: must
+    refuse. Add duty for a date that already has duty: must refuse
+    with "already recorded".
+22. Delete a test payment from the entry form: income and balance
+    go back, owed returns. Export a backup, delete the test work
+    entry, restore: entry and payments are back.
+
 ## App lock phone test additions (2026-12-21) — do these LAST
 
-Only after items 1-18, and export a fresh backup first (item 2):
+Only after items 1-22, and export a fresh backup first (item 2):
 
-19. Settings > App lock shows Off. Turn it on: read the warning,
+23. Settings > App lock shows Off. Turn it on: read the warning,
     choose a PIN you remember (try 1234 once: it must refuse),
     enter it twice. Lock now: PIN pad covers the app; wrong PIN is
     refused, right PIN opens. Fingerprint prompt appears / the
     fingerprint button works (if enrolled on the phone).
-20. Close the app fully and reopen: PIN/fingerprint asked before any
+24. Close the app fully and reopen: PIN/fingerprint asked before any
     data shows. Switch to another app and back within the chosen
     time: no PIN; wait past it (or set Immediately): PIN asked.
     Recent-apps preview shows a plain cover, not money data.
-21. Change PIN (old PIN asked first), lock and unlock with the new
+25. Change PIN (old PIN asked first), lock and unlock with the new
     PIN. Then turn app lock off (PIN asked) and confirm the app
     opens without a PIN again. Leave it on or off as you prefer.

@@ -234,15 +234,18 @@ WHERE a.id = ?
         (SELECT COUNT(*) FROM savings_allocations
           WHERE account_id = ?) AS allocations,
         (SELECT COUNT(*) FROM remittances
-          WHERE account_id = ?) AS remittances
+          WHERE account_id = ?) AS remittances,
+        (SELECT COUNT(*) FROM work_receipts
+          WHERE account_id = ?) AS work_receipts
       ''',
-      [id, id, id, id],
+      [id, id, id, id, id],
     );
     final row = rows.first;
     return DeleteImpact(
       transactions: (row['transactions'] as num).toInt(),
       allocations: (row['allocations'] as num).toInt(),
       remittances: (row['remittances'] as num).toInt(),
+      workReceipts: (row['work_receipts'] as num).toInt(),
     );
   }
 
@@ -266,6 +269,29 @@ WHERE a.id = ?
         'OR to_account_id = ?)',
         [id, id, id],
       );
+      // Work receipts whose income sits on this account go too, and
+      // each entry's received total is recalculated, so the owed
+      // amount grows back instead of pointing at deleted money.
+      final receiptEntries = await txn.query(
+        'work_receipts',
+        columns: ['work_entry_id'],
+        where: 'account_id = ?',
+        whereArgs: [id],
+      );
+      await txn.delete(
+        'work_receipts',
+        where: 'account_id = ?',
+        whereArgs: [id],
+      );
+      for (final entryId
+          in receiptEntries.map((r) => r['work_entry_id'] as int).toSet()) {
+        await txn.rawUpdate(
+          'UPDATE work_entries SET received_minor = COALESCE('
+          '(SELECT SUM(amount_minor) FROM work_receipts '
+          'WHERE work_entry_id = ?), 0) WHERE id = ?',
+          [entryId, entryId],
+        );
+      }
       await txn.delete(
         'savings_allocations',
         where: 'account_id = ?',

@@ -146,6 +146,61 @@ CREATE TABLE tasks (
 )
 ''';
 
+// The work tables exactly as written by migration v7.
+const String _workEntriesAfterV7 = '''
+CREATE TABLE work_entries (
+  id               INTEGER PRIMARY KEY AUTOINCREMENT,
+  kind             TEXT    NOT NULL CHECK (kind IN ('duty', 'extra')),
+  work_date        TEXT    NOT NULL CHECK (
+    work_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+    AND date(work_date) IS NOT NULL
+    AND date(work_date) = work_date
+  ),
+  basic_minutes    INTEGER NOT NULL DEFAULT 600 CHECK (
+    basic_minutes >= 0 AND basic_minutes <= 1440
+  ),
+  overtime_minutes INTEGER NOT NULL DEFAULT 0 CHECK (
+    overtime_minutes >= 0 AND overtime_minutes <= 1440
+  ),
+  title            TEXT,
+  person_name      TEXT,
+  promised_minor   INTEGER CHECK (promised_minor IS NULL OR promised_minor >= 0),
+  received_minor   INTEGER NOT NULL DEFAULT 0 CHECK (received_minor >= 0),
+  currency_code    TEXT    NOT NULL DEFAULT 'QAR' CHECK (currency_code = 'QAR'),
+  note             TEXT,
+  created_at       TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  updated_at       TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  CHECK (promised_minor IS NULL OR received_minor <= promised_minor),
+  CHECK (
+    kind = 'duty'
+    OR (title IS NOT NULL AND length(trim(title)) > 0
+        AND person_name IS NOT NULL AND length(trim(person_name)) > 0)
+  )
+)
+''';
+
+const String _workReceiptsAfterV7 = '''
+CREATE TABLE work_receipts (
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  work_entry_id  INTEGER NOT NULL REFERENCES work_entries (id) ON DELETE RESTRICT,
+  amount_minor   INTEGER NOT NULL CHECK (amount_minor > 0),
+  received_on    TEXT    NOT NULL CHECK (
+    received_on GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+    AND date(received_on) IS NOT NULL
+    AND date(received_on) = received_on
+  ),
+  account_id     INTEGER REFERENCES accounts (id) ON DELETE RESTRICT,
+  transaction_id INTEGER UNIQUE REFERENCES transactions (id) ON DELETE RESTRICT,
+  note           TEXT,
+  created_at     TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  updated_at     TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  CHECK (
+    (account_id IS NULL AND transaction_id IS NULL)
+    OR (account_id IS NOT NULL AND transaction_id IS NOT NULL)
+  )
+)
+''';
+
 void main() {
   group('MigrationChecks.isSavingsV4Shape', () {
     test('accepts the tables created by migration v4', () {
@@ -354,6 +409,50 @@ void main() {
         'OR is_done = 1',
       );
       expect(MigrationChecks.isTasksV6Shape(sql), isFalse);
+    });
+  });
+
+  group('MigrationChecks.isWorkV7Shape', () {
+    test('accepts the work tables created by migration v7', () {
+      expect(
+        MigrationChecks.isWorkV7Shape(
+          _workEntriesAfterV7,
+          _workReceiptsAfterV7,
+        ),
+        isTrue,
+      );
+    });
+
+    test('rejects received above the promised amount', () {
+      final sql = _workEntriesAfterV7.replaceAll(
+        'received_minor <= promised_minor',
+        'received_minor >= 0',
+      );
+      expect(MigrationChecks.isWorkV7Shape(sql, _workReceiptsAfterV7), isFalse);
+    });
+
+    test('rejects extra work without a person', () {
+      final sql = _workEntriesAfterV7.replaceAll(
+        'length(trim(person_name)) > 0',
+        'length(person_name) >= 0',
+      );
+      expect(MigrationChecks.isWorkV7Shape(sql, _workReceiptsAfterV7), isFalse);
+    });
+
+    test('rejects a receipt without the unique income link', () {
+      final sql = _workReceiptsAfterV7.replaceAll(
+        'transaction_id INTEGER UNIQUE',
+        'transaction_id INTEGER',
+      );
+      expect(MigrationChecks.isWorkV7Shape(_workEntriesAfterV7, sql), isFalse);
+    });
+
+    test('rejects a fake work date', () {
+      final sql = _workEntriesAfterV7.replaceAll(
+        'AND date(work_date) = work_date',
+        '',
+      );
+      expect(MigrationChecks.isWorkV7Shape(sql, _workReceiptsAfterV7), isFalse);
     });
   });
 

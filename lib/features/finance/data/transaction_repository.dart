@@ -102,7 +102,7 @@ ORDER BY t.occurred_on DESC, t.id DESC
           'This transaction no longer exists. Refresh the list and try again.',
         );
       }
-      await _ensureNotRemittanceExpense(txn, id);
+      await _ensureNotLinkedTransaction(txn, id);
       // An old transaction may keep an account that was archived later,
       // but it cannot be moved TO an archived account.
       await _validateAccounts(
@@ -141,7 +141,7 @@ ORDER BY t.occurred_on DESC, t.id DESC
   Future<void> delete(int id) async {
     final db = await _appDatabase.database;
     await db.transaction((txn) async {
-      await _ensureNotRemittanceExpense(txn, id);
+      await _ensureNotLinkedTransaction(txn, id);
       final count = await txn.delete(
         'transactions',
         where: 'id = ?',
@@ -155,21 +155,35 @@ ORDER BY t.occurred_on DESC, t.id DESC
     });
   }
 
-  /// The expense transaction of a remittance is edited and deleted from
-  /// the Remittances screen, never on its own: changing it here would
-  /// make the remittance record and the account balance disagree.
-  Future<void> _ensureNotRemittanceExpense(Transaction txn, int id) async {
-    final rows = await txn.query(
+  /// A transaction owned by a remittance (its expense) or by a work
+  /// receipt (its income) is edited and deleted from that screen,
+  /// never on its own: changing it here would make the record and
+  /// the account balance disagree.
+  Future<void> _ensureNotLinkedTransaction(Transaction txn, int id) async {
+    final remittance = await txn.query(
       'remittances',
       columns: ['id'],
       where: 'transaction_id = ?',
       whereArgs: [id],
       limit: 1,
     );
-    if (rows.isNotEmpty) {
+    if (remittance.isNotEmpty) {
       throw const InvalidTransactionException(
         'This expense belongs to a remittance. '
         'Edit or delete it from Finance > Remittances.',
+      );
+    }
+    final receipt = await txn.query(
+      'work_receipts',
+      columns: ['id'],
+      where: 'transaction_id = ?',
+      whereArgs: [id],
+      limit: 1,
+    );
+    if (receipt.isNotEmpty) {
+      throw const InvalidTransactionException(
+        'This income belongs to a work payment. '
+        'Edit or delete it from Work.',
       );
     }
   }

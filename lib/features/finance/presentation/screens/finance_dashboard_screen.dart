@@ -147,6 +147,11 @@ class _FinanceDashboardScreenState extends ConsumerState<FinanceDashboardScreen>
           'Remittance',
           () => _open(AppRoutes.remittances),
         ),
+        DashboardShortcut(
+          Icons.work_outline,
+          'Work',
+          () => _open(AppRoutes.work),
+        ),
       ],
     );
 

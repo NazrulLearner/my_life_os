@@ -18,8 +18,11 @@ import '../../../finance/presentation/widgets/dashboard/dashboard_section.dart';
 import '../../../finance/presentation/widgets/dashboard/recent_transactions_card.dart';
 import '../../../finance/presentation/widgets/dashboard/shortcut_row.dart';
 import '../../../planner/presentation/providers/task_provider.dart';
+import '../../../work/domain/work_entry.dart';
+import '../../../work/presentation/providers/work_provider.dart';
 import '../../domain/dashboard_stats.dart';
 import '../widgets/balance_hero_card.dart';
+import '../widgets/home_work_card.dart';
 import '../widgets/month_overview_card.dart';
 import '../widgets/progress_cards.dart';
 import '../widgets/today_tasks_card.dart';
@@ -67,6 +70,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
     ref.invalidate(savingsGoalsProvider);
     ref.invalidate(remittancesProvider);
     ref.invalidate(tasksProvider);
+    ref.invalidate(workEntriesProvider);
   }
 
   Future<void> _refresh() async {
@@ -100,6 +104,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
     final budget = ref.watch(budgetSummaryProvider(BudgetMonth.fromDate(now)));
     final goals = ref.watch(savingsGoalsProvider);
     final remittances = ref.watch(remittancesProvider);
+    final workEntries = ref.watch(workEntriesProvider);
 
     const gap = SizedBox(height: 16);
 
@@ -211,6 +216,18 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
       ),
     );
 
+    final workCard = AsyncBody(
+      value: workEntries,
+      action: 'load your work',
+      onRetry: () => ref.invalidate(workEntriesProvider),
+      builder: (list) => HomeWorkCard(
+        monthLabel: monthLabel,
+        summary: WorkMonthSummary.from(list, monthKey),
+        totalOwedMinor: WorkMonthSummary.totalOwed(list),
+        onOpen: () => _open(AppRoutes.work),
+      ),
+    );
+
     final recentCard = AsyncBody(
       value: transactions,
       action: 'load transactions',
@@ -261,6 +278,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                     quickActions,
                     gap,
                     const TodayTasksCard(),
+                    gap,
+                    workCard,
                     gap,
                     monthCard,
                     gap,

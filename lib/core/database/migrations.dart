@@ -23,7 +23,7 @@ class Migration {
 class Migrations {
   Migrations._();
 
-  static const List<Migration> all = [_v1, _v2, _v3, _v4, _v5, _v6];
+  static const List<Migration> all = [_v1, _v2, _v3, _v4, _v5, _v6, _v7];
 
   static int get latestVersion => all.last.version;
 
@@ -421,6 +421,95 @@ CREATE TABLE tasks (
 ''',
       'CREATE INDEX idx_tasks_due_date ON tasks (due_date)',
       'CREATE INDEX idx_tasks_is_done ON tasks (is_done)',
+    ],
+  );
+
+  // ---------------------------------------------------------------------
+  // Version 7: work (duty days and extra work) and payments received
+  //
+  // work_entries: one row = one duty day OR one extra job (plumbing,
+  // sewing, ...). Hours are stored as whole MINUTES, never decimals,
+  // so half hours are exact. promised_minor is what was agreed (NULL =
+  // not known / not entered; rates are never assumed). received_minor
+  // is the total actually received so far, kept equal to the sum of
+  // the entry's receipts by the repository in the same transaction.
+  // There is at most ONE duty entry per date (partial unique index).
+  //
+  // work_receipts: one row = one payment received for an entry, so a
+  // job can be paid in parts. A receipt may post ONE income
+  // transaction into a chosen account (category "Work income");
+  // transaction_id is UNIQUE so one income belongs to at most one
+  // receipt. Links use ON DELETE RESTRICT: deleting an account or the
+  // Work income category deletes the receipts first (and the entry's
+  // received total is recalculated), after a confirmation with counts.
+  //
+  // SAFETY: this migration only CREATES new tables and indexes.
+  // Existing tables and data are not touched.
+  // ---------------------------------------------------------------------
+  static const Migration _v7 = Migration(
+    version: 7,
+    description: 'Work: duty days, extra jobs and payments received',
+    statements: [
+      '''
+CREATE TABLE work_entries (
+  id               INTEGER PRIMARY KEY AUTOINCREMENT,
+  kind             TEXT    NOT NULL CHECK (kind IN ('duty', 'extra')),
+  work_date        TEXT    NOT NULL CHECK (
+    work_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+    AND date(work_date) IS NOT NULL
+    AND date(work_date) = work_date
+  ),
+  basic_minutes    INTEGER NOT NULL DEFAULT 600 CHECK (
+    basic_minutes >= 0 AND basic_minutes <= 1440
+  ),
+  overtime_minutes INTEGER NOT NULL DEFAULT 0 CHECK (
+    overtime_minutes >= 0 AND overtime_minutes <= 1440
+  ),
+  title            TEXT,
+  person_name      TEXT,
+  promised_minor   INTEGER CHECK (promised_minor IS NULL OR promised_minor >= 0),
+  received_minor   INTEGER NOT NULL DEFAULT 0 CHECK (received_minor >= 0),
+  currency_code    TEXT    NOT NULL DEFAULT 'QAR' CHECK (currency_code = 'QAR'),
+  note             TEXT,
+  created_at       TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  updated_at       TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  CHECK (promised_minor IS NULL OR received_minor <= promised_minor),
+  CHECK (
+    kind = 'duty'
+    OR (title IS NOT NULL AND length(trim(title)) > 0
+        AND person_name IS NOT NULL AND length(trim(person_name)) > 0)
+  )
+)
+''',
+      '''
+CREATE UNIQUE INDEX idx_work_entries_one_duty_per_date
+  ON work_entries (work_date) WHERE kind = 'duty'
+''',
+      'CREATE INDEX idx_work_entries_date ON work_entries (work_date)',
+      'CREATE INDEX idx_work_entries_kind_date ON work_entries (kind, work_date)',
+      '''
+CREATE TABLE work_receipts (
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  work_entry_id  INTEGER NOT NULL REFERENCES work_entries (id) ON DELETE RESTRICT,
+  amount_minor   INTEGER NOT NULL CHECK (amount_minor > 0),
+  received_on    TEXT    NOT NULL CHECK (
+    received_on GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+    AND date(received_on) IS NOT NULL
+    AND date(received_on) = received_on
+  ),
+  account_id     INTEGER REFERENCES accounts (id) ON DELETE RESTRICT,
+  transaction_id INTEGER UNIQUE REFERENCES transactions (id) ON DELETE RESTRICT,
+  note           TEXT,
+  created_at     TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  updated_at     TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  CHECK (
+    (account_id IS NULL AND transaction_id IS NULL)
+    OR (account_id IS NOT NULL AND transaction_id IS NOT NULL)
+  )
+)
+''',
+      'CREATE INDEX idx_work_receipts_entry ON work_receipts (work_entry_id)',
+      'CREATE INDEX idx_work_receipts_received_on ON work_receipts (received_on)',
     ],
   );
 }

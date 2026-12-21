@@ -87,15 +87,20 @@ class CategoryRepository {
         (SELECT COUNT(*) FROM remittances
           WHERE transaction_id IN
             (SELECT id FROM transactions WHERE category_id = ?))
-          AS remittances
+          AS remittances,
+        (SELECT COUNT(*) FROM work_receipts
+          WHERE transaction_id IN
+            (SELECT id FROM transactions WHERE category_id = ?))
+          AS work_receipts
       ''',
-      [id, id, id],
+      [id, id, id, id],
     );
     final row = rows.first;
     return DeleteImpact(
       transactions: (row['transactions'] as num).toInt(),
       budgets: (row['budgets'] as num).toInt(),
       remittances: (row['remittances'] as num).toInt(),
+      workReceipts: (row['work_receipts'] as num).toInt(),
     );
   }
 
@@ -116,6 +121,33 @@ class CategoryRepository {
             '(SELECT id FROM transactions WHERE category_id = ?)',
         whereArgs: [id],
       );
+      // Work receipts whose income is in this category (for the
+      // "Work income" category that is every receipt with an account)
+      // go too, with each entry's received total recalculated.
+      final receiptEntries = await txn.query(
+        'work_receipts',
+        columns: ['work_entry_id'],
+        where:
+            'transaction_id IN '
+            '(SELECT id FROM transactions WHERE category_id = ?)',
+        whereArgs: [id],
+      );
+      await txn.delete(
+        'work_receipts',
+        where:
+            'transaction_id IN '
+            '(SELECT id FROM transactions WHERE category_id = ?)',
+        whereArgs: [id],
+      );
+      for (final entryId
+          in receiptEntries.map((r) => r['work_entry_id'] as int).toSet()) {
+        await txn.rawUpdate(
+          'UPDATE work_entries SET received_minor = COALESCE('
+          '(SELECT SUM(amount_minor) FROM work_receipts '
+          'WHERE work_entry_id = ?), 0) WHERE id = ?',
+          [entryId, entryId],
+        );
+      }
       await txn.delete(
         'transactions',
         where: 'category_id = ?',

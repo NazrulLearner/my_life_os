@@ -19,7 +19,7 @@ class BackupException implements Exception {
 ///   "app": "My Life OS",
 ///   "backup_format_version": 1,
 ///   "exported_at": "2026-12-20T06:30:00.000Z",
-///   "database_schema_version": 6,
+///   "database_schema_version": 7,
 ///   "tables": {
 ///     "accounts": [ {"id": 1, "name": "Cash", ...} ],
 ///     ...
@@ -86,6 +86,11 @@ class BackupFile {
     // Planner tasks link to nothing else. A backup made before schema
     // v6 has no tasks table and restores with this table empty.
     'tasks',
+    // Work entries, then their receipts (a receipt links to its entry
+    // and to its income transaction). A backup made before schema v7
+    // has neither table and restores with both empty.
+    'work_entries',
+    'work_receipts',
   ];
 
   /// Tables every real backup must contain. They have existed since
@@ -181,6 +186,32 @@ class BackupFile {
       'is_done',
       'completed_at',
       'reminder_minutes_before',
+      'created_at',
+      'updated_at',
+    ],
+    'work_entries': [
+      'id',
+      'kind',
+      'work_date',
+      'basic_minutes',
+      'overtime_minutes',
+      'title',
+      'person_name',
+      'promised_minor',
+      'received_minor',
+      'currency_code',
+      'note',
+      'created_at',
+      'updated_at',
+    ],
+    'work_receipts': [
+      'id',
+      'work_entry_id',
+      'amount_minor',
+      'received_on',
+      'account_id',
+      'transaction_id',
+      'note',
       'created_at',
       'updated_at',
     ],
@@ -315,6 +346,7 @@ class BackupFile {
       4: ['savings_goals', 'savings_allocations'],
       5: ['remittances'],
       6: ['tasks'],
+      7: ['work_entries', 'work_receipts'],
     };
     for (final entry in tablesBySchemaVersion.entries) {
       if (schemaVersion < entry.key) continue;
@@ -550,6 +582,47 @@ class BackupFile {
                 row['due_time'] == null)) {
           _damaged(table, 'reminder_minutes_before');
         }
+        _timestamps(table, row);
+      case 'work_entries':
+        final kind = _oneOf(table, row, 'kind', const {'duty', 'extra'});
+        _date(table, row, 'work_date');
+        _int(table, row, 'basic_minutes', min: 0);
+        _int(table, row, 'overtime_minutes', min: 0);
+        if ((row['basic_minutes'] as int) > 1440) {
+          _damaged(table, 'basic_minutes');
+        }
+        if ((row['overtime_minutes'] as int) > 1440) {
+          _damaged(table, 'overtime_minutes');
+        }
+        _optionalText(table, row, 'title');
+        _optionalText(table, row, 'person_name');
+        if (kind == 'extra' &&
+            ((row['title'] as String?)?.trim().isEmpty ?? true)) {
+          _damaged(table, 'title');
+        }
+        if (kind == 'extra' &&
+            ((row['person_name'] as String?)?.trim().isEmpty ?? true)) {
+          _damaged(table, 'person_name');
+        }
+        _optionalInt(table, row, 'promised_minor', min: 0);
+        final received = _int(table, row, 'received_minor', min: 0);
+        final promised = row['promised_minor'];
+        if (promised is int && received > promised) {
+          _damaged(table, 'received_minor');
+        }
+        if (row['currency_code'] != 'QAR') _damaged(table, 'currency_code');
+        _optionalText(table, row, 'note');
+        _timestamps(table, row);
+      case 'work_receipts':
+        _int(table, row, 'work_entry_id', min: 1);
+        _int(table, row, 'amount_minor', min: 1);
+        _date(table, row, 'received_on');
+        _optionalInt(table, row, 'account_id', min: 1);
+        _optionalInt(table, row, 'transaction_id', min: 1);
+        if ((row['account_id'] == null) != (row['transaction_id'] == null)) {
+          _damaged(table, 'account_id');
+        }
+        _optionalText(table, row, 'note');
         _timestamps(table, row);
     }
   }
