@@ -46,8 +46,8 @@ owner's approval.
       `flutter pub get` console output saved by accident; harmless).
 
 Follow-ups noted, not in this stage: share-sheet export and a file
-picker for restore (needs `share_plus` / `file_picker` plugins), app
-lock / PIN.
+picker for restore (built 2026-12-21, see Backup share + import
+below), app lock / PIN (built 2026-12-21).
 
 **Rule for every future migration:** when a new user-data table is
 added, add it to `BackupFile.tablesInRestoreOrder` and
@@ -411,19 +411,61 @@ now 29 items):
     month are back. Delete a test account/category used by a test
     rule: the dialog counts the recurring rule(s) too.
 
+## Backup share + import (2026-12-21)
+
+A backup that only lives on the same phone dies with the phone, so:
+
+- Share: after export, and from the share icon next to any backup
+  file, the Android share sheet sends the JSON
+  (`application/json`, so Drive/email/WhatsApp accept it as a
+  document) wherever the owner chooses. A warning dialog shows
+  first, every time: the file is all his money data, not
+  password-protected, share only to his own Drive/email/phone.
+- Import: "Import backup file" picks a `.json` from anywhere
+  (Drive, Downloads, WhatsApp files). The picked file is streamed
+  into the app cache with the 50 MB cap enforced from the reported
+  size first and again while streaming (never read whole into
+  memory), under a generated name (the picked name never becomes a
+  path), then runs the exact same preview -> confirm -> safety
+  backup -> restore flow as a folder file. The cache copy is
+  deleted afterwards, however the flow ends. Cancel, wrong type,
+  oversized, unreadable and newer-version files all get plain-words
+  messages and change nothing.
+- Plugins: `share_plus` ^13.3.1, `file_picker` ^13.6.3. Neither
+  adds any Android permission (checked their library manifests:
+  share_plus adds a non-exported FileProvider + receiver,
+  android_file_picker adds `<queries>` only). No INTERNET
+  permission in the main manifest (debug/profile manifests keep
+  Flutter's standard development-only one).
+
+Phone test additions (before app lock, lock stays last):
+
+27. Settings > Backup: Export, then "Share this backup": warning
+    dialog shows first; share to your own Google Drive (and try
+    WhatsApp to yourself / email). The file arrives with its
+    `my_life_os_backup_...json` name and can be downloaded back.
+    Share icon next to a listed backup file does the same.
+    Cancelling the share sheet changes nothing.
+28. "Import backup file": pick the backup you just shared (from
+    Drive/Downloads). It shows export date + record count, asks to
+    confirm, restores, and a safety backup appears in the list.
+    Pick a wrong file (a photo renamed, or any non-backup .json):
+    plain refusal, data unchanged. Cancel the picker: nothing
+    changes.
+
 ## App lock phone test additions (2026-12-21) — do these LAST
 
-Only after items 1-26, and export a fresh backup first (item 2):
+Only after items 1-28, and export a fresh backup first (item 2):
 
-27. Settings > App lock shows Off. Turn it on: read the warning,
+29. Settings > App lock shows Off. Turn it on: read the warning,
     choose a PIN you remember (try 1234 once: it must refuse),
     enter it twice. Lock now: PIN pad covers the app; wrong PIN is
     refused, right PIN opens. Fingerprint prompt appears / the
     fingerprint button works (if enrolled on the phone).
-28. Close the app fully and reopen: PIN/fingerprint asked before any
+30. Close the app fully and reopen: PIN/fingerprint asked before any
     data shows. Switch to another app and back within the chosen
     time: no PIN; wait past it (or set Immediately): PIN asked.
     Recent-apps preview shows a plain cover, not money data.
-29. Change PIN (old PIN asked first), lock and unlock with the new
+31. Change PIN (old PIN asked first), lock and unlock with the new
     PIN. Then turn app lock off (PIN asked) and confirm the app
     opens without a PIN again. Leave it on or off as you prefer.

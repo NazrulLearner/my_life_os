@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -18,15 +20,19 @@ import '../../../recurring/presentation/providers/recurring_provider.dart';
 import '../../../work/presentation/providers/work_provider.dart';
 import '../../../settings/presentation/providers/settings_provider.dart';
 import '../../data/backup_repository.dart';
+import '../../data/backup_transfer_service.dart';
 import '../../domain/backup_file.dart';
 import '../providers/backup_provider.dart';
 
 /// Settings > Backup.
 ///
-/// Export writes all data to one JSON file in the backup folder. To
-/// restore on another phone, copy a backup file into that phone's backup
-/// folder, then pick it here. Restoring replaces everything, so it asks
-/// first and only runs after a clear confirmation.
+/// Export writes all data to one JSON file in the backup folder. The
+/// file can be shared out (Google Drive, WhatsApp, email — his choice
+/// in the share sheet) so a copy survives losing this phone, and a
+/// backup picked from anywhere can be imported back. Folder restore
+/// and import run the exact same preview/confirm/restore flow.
+/// Restoring replaces everything, so it asks first and only runs
+/// after a clear confirmation.
 class BackupScreen extends ConsumerStatefulWidget {
   const BackupScreen({super.key});
 
@@ -36,14 +42,14 @@ class BackupScreen extends ConsumerStatefulWidget {
 
 class _BackupScreenState extends ConsumerState<BackupScreen> {
   bool _busy = false;
-  String? _lastExportPath;
+  ExportResult? _lastExport;
 
   Future<void> _export() async {
     setState(() => _busy = true);
     try {
       final result = await ref.read(backupRepositoryProvider).exportBackup();
       if (!mounted) return;
-      setState(() => _lastExportPath = result.file.path);
+      setState(() => _lastExport = result);
       ref.invalidate(backupFilesProvider);
       _showMessage(
         'Backup saved (${result.totalRows} records).\n${result.file.path}',
@@ -56,14 +62,15 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     }
   }
 
-  Future<void> _restore(BackupFileInfo info) async {
+  Future<void> _restore(BackupFileInfo info) =>
+      _restoreFile(info.file, info.name);
+
+  Future<void> _restoreFile(File file, String displayName) async {
     // Check the file and show what is inside BEFORE asking, so an old
     // or wrong file cannot hide behind a familiar name.
     final BackupData preview;
     try {
-      preview = await ref
-          .read(backupRepositoryProvider)
-          .previewBackup(info.file);
+      preview = await ref.read(backupRepositoryProvider).previewBackup(file);
     } catch (error) {
       if (!mounted) return;
       _showMessage(ErrorText.friendly(error, action: 'read this backup'));
@@ -76,7 +83,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
         title: const Text('Restore this backup?'),
         content: Text(
           'This will DELETE all data now in the app and replace it with '
-          'the data from:\n\n${info.name}\n'
+          'the data from:\n\n$displayName\n'
           'Exported: ${_dateLabel(preview.exportedAt.toLocal())}\n'
           'Records inside: ${preview.totalRows}\n\n'
           'A safety backup of your current data is saved first, so you '
@@ -104,7 +111,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     try {
       final backup = await ref
           .read(backupRepositoryProvider)
-          .restoreBackup(info.file);
+          .restoreBackup(file);
       if (!mounted) return;
       // Everything on screen may now be showing old data. Reload it all.
       ref.invalidate(accountsProvider);
@@ -142,6 +149,87 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     }
   }
 
+  /// Warn first, every time: the file is his whole money life in
+  /// plain text, and the share sheet makes sending it to the wrong
+  /// person one tap away.
+  Future<void> _share(File file) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Share this backup?'),
+        content: const Text(
+          'This file contains ALL your money data: accounts, expenses, '
+          'remittances, work and tasks. It is not locked with a '
+          'password — anyone who gets it can read everything.\n\n'
+          'Share it only to your own Google Drive, your own email, or '
+          'your own other phone. Never send it to another person.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Share'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      final outcome = await ref
+          .read(backupTransferServiceProvider)
+          .shareBackup(file);
+      if (!mounted) return;
+      _showMessage(switch (outcome) {
+        BackupShareOutcome.shared =>
+          'Backup shared. Check it arrived in your Drive/email.',
+        BackupShareOutcome.dismissed => 'Sharing cancelled.',
+        BackupShareOutcome.unavailable =>
+          'Sharing is not available on this phone. The backup file '
+              'is still in the backup folder below.',
+      });
+    } catch (error) {
+      if (!mounted) return;
+      _showMessage(ErrorText.friendly(error, action: 'share the backup'));
+    }
+  }
+
+  Future<void> _import() async {
+    setState(() => _busy = true);
+    ImportedBackupFile? imported;
+    try {
+      imported = await ref.read(backupTransferServiceProvider).pickBackupFile();
+    } catch (error) {
+      if (mounted) {
+        setState(() => _busy = false);
+        _showMessage(ErrorText.friendly(error, action: 'import that file'));
+      }
+      return;
+    }
+    if (imported == null) {
+      if (mounted) {
+        setState(() => _busy = false);
+        _showMessage('Import cancelled. Nothing changed.');
+      }
+      return;
+    }
+    // Stay busy through preview/confirm/restore so a second tap
+    // cannot start another import on top of this one. _restoreFile
+    // clears it when the restore itself finishes; clear it here for
+    // the cancel-at-confirm path too.
+    try {
+      // Same preview -> confirm -> safety backup -> restore flow as a
+      // file from the backup folder. No second restore path.
+      await _restoreFile(imported.file, imported.displayName);
+    } finally {
+      // The cache copy is plaintext personal data; do not leave it.
+      await imported.delete();
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   void _showMessage(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(message), duration: const Duration(seconds: 6)),
@@ -161,8 +249,8 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
         children: [
           Text(
             'Your data lives only on this phone. Export a backup file '
-            'regularly and keep a copy somewhere safe (computer, cloud '
-            'drive, or another phone).\n\n'
+            'regularly and share a copy to your own Google Drive or '
+            'email, so it survives losing this phone.\n\n'
             'Keep the backup file private: it is not locked with a '
             'password, so anyone who gets the file can read your '
             'accounts, expenses and remittances.',
@@ -174,15 +262,34 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
             icon: const Icon(Icons.file_download_outlined),
             label: const Text('Export backup now'),
           ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: _busy ? null : _import,
+            icon: const Icon(Icons.file_upload_outlined),
+            label: const Text('Import backup file'),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Import picks a backup from anywhere — Google Drive, '
+            'Downloads, WhatsApp files. You will see what is inside '
+            'before anything is replaced.',
+            style: theme.textTheme.bodySmall,
+          ),
           if (_busy) ...[
             const SizedBox(height: 12),
             const LinearProgressIndicator(),
           ],
-          if (_lastExportPath != null) ...[
+          if (_lastExport != null) ...[
             const SizedBox(height: 12),
             Text(
-              'Last export:\n$_lastExportPath',
+              'Last export:\n${_lastExport!.file.path}',
               style: theme.textTheme.bodySmall,
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: _busy ? null : () => _share(_lastExport!.file),
+              icon: const Icon(Icons.share_outlined),
+              label: const Text('Share this backup'),
             ),
           ],
           const SizedBox(height: 24),
@@ -202,8 +309,8 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
           ),
           const SizedBox(height: 8),
           Text(
-            'To restore on this phone, put a backup file in this folder, '
-            'then tap it below.',
+            'Or put a backup file in this folder and tap Restore '
+            'below. The Share button sends a copy out of this phone.',
             style: theme.textTheme.bodySmall,
           ),
           const SizedBox(height: 24),
@@ -250,9 +357,19 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                         '${_dateLabel(info.modifiedAt)} · '
                         '${_sizeLabel(info.sizeBytes)}',
                       ),
-                      trailing: TextButton(
-                        onPressed: _busy ? null : () => _restore(info),
-                        child: const Text('Restore'),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            tooltip: 'Share backup',
+                            onPressed: _busy ? null : () => _share(info.file),
+                            icon: const Icon(Icons.share_outlined),
+                          ),
+                          TextButton(
+                            onPressed: _busy ? null : () => _restore(info),
+                            child: const Text('Restore'),
+                          ),
+                        ],
                       ),
                     ),
                 ],

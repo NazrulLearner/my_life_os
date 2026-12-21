@@ -45,8 +45,9 @@ Built and working:
   expenses with a 6-month chart, spending by category, budget and
   savings progress, remittances sent home this month, and recent
   transactions — all visualized from real data
-- **Backup** — export all data to one JSON file and restore it back
-  (Settings > Backup)
+- **Backup** — export all data to one JSON file, share it to your
+  own Google Drive/email so it survives losing the phone, import a
+  backup picked from anywhere, and restore it back (Settings > Backup)
 - **App lock** — optional PIN (4-6 digits) + fingerprint unlock
   (Settings > App lock), off until you turn it on; auto-lock after
   0 / 1 / 5 minutes in the background, wrong-PIN waiting time, and
@@ -85,6 +86,14 @@ a copy somewhere safe.
   (`my_life_os_backup_YYYYMMDD_HHMMSS.json`) is written to the backup
   folder shown on that screen — on Android that is
   `Android/data/<app package>/files/backups`, visible in a file manager.
+- **Share:** after exporting, tap "Share this backup" (or the share
+  icon next to any backup file) and send it to your own Google Drive,
+  your own email, or your own other phone. The app warns first: the
+  file contains all your money data and is not password-protected, so
+  never send it to another person.
+- **Import:** Settings > Backup > "Import backup file" picks a backup
+  from anywhere (Google Drive, Downloads, WhatsApp files). It goes
+  through the same checks and confirmation as a folder restore.
 - **Restore:** copy a backup file into that folder on the phone, open
   Settings > Backup, tap Restore next to the file, and confirm.
   Restoring **replaces all current data** with the backup's data. It is

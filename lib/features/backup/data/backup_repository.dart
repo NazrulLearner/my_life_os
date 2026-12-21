@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
@@ -37,8 +38,10 @@ class ExportResult {
 /// Files live in a `backups` folder inside the app's external folder on
 /// Android (`Android/data/<app>/files/backups`), which the person can see
 /// with a file manager and copy to a computer or another phone. On other
-/// platforms the app documents folder is used. No new plugin is needed
-/// for this; a share button / file picker can come later.
+/// platforms the app documents folder is used. Sharing a file out and
+/// importing one picked from elsewhere live in
+/// `backup_transfer_service.dart`; both end up back here, so there is
+/// only one preview/restore path.
 class BackupRepository {
   BackupRepository(this._appDatabase);
 
@@ -152,14 +155,35 @@ class BackupRepository {
   /// screen can show what is inside (export date, record count) before
   /// the person confirms replacing their data.
   Future<BackupData> previewBackup(File file) async {
-    final size = await file.length();
+    final int size;
+    try {
+      size = await file.length();
+    } on FileSystemException {
+      throw const BackupException(
+        'That backup file could not be read. Nothing was restored.',
+      );
+    }
     if (size > BackupFile.maxBackupTextLength) {
       throw const BackupException(
         'This backup file is too large to be a My Life OS backup. '
         'Nothing was restored.',
       );
     }
-    final text = await file.readAsString();
+    final String text;
+    try {
+      // Decode explicitly: readAsString reports invalid UTF-8 as a
+      // FileSystemException, which would hide the real problem.
+      text = utf8.decode(await file.readAsBytes());
+    } on FileSystemException {
+      throw const BackupException(
+        'That backup file could not be read. Nothing was restored.',
+      );
+    } on FormatException {
+      // Not even text (a photo, a zip, ... renamed to .json).
+      throw const BackupException(
+        'This file is not a My Life OS backup. Nothing was restored.',
+      );
+    }
     return BackupFile.decode(text, appSchemaVersion: Migrations.latestVersion);
   }
 
