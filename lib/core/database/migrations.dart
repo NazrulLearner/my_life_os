@@ -23,7 +23,17 @@ class Migration {
 class Migrations {
   Migrations._();
 
-  static const List<Migration> all = [_v1, _v2, _v3, _v4, _v5, _v6, _v7, _v8];
+  static const List<Migration> all = [
+    _v1,
+    _v2,
+    _v3,
+    _v4,
+    _v5,
+    _v6,
+    _v7,
+    _v8,
+    _v9,
+  ];
 
   static int get latestVersion => all.last.version;
 
@@ -603,6 +613,82 @@ CREATE TABLE recurring_occurrences (
       'CREATE INDEX idx_recurring_occurrences_rule ON recurring_occurrences (rule_id)',
       'CREATE INDEX idx_recurring_occurrences_status_period '
           'ON recurring_occurrences (status, period)',
+    ],
+  );
+
+  // ---------------------------------------------------------------------
+  // Version 9: work job / company profiles (owner design 2026-12-22)
+  //
+  // work_jobs: one row = one job, entered ONCE when the work starts:
+  // company, site/workplace, who it came through (name + phone, global
+  // format), pay type (hourly / daily / monthly fixed) with its
+  // rate/amount in minor units, an optional overtime hourly rate, and
+  // when pay arrives (daily / weekly on pay_day weekday 1-7 / every
+  // 15 days anchored on start_date / monthly on pay_day 1-31, clamped
+  // to the month's last day). Only the company is required; rates are
+  // NULL when not known and are never assumed. is_active = 0 archives
+  // a finished job (kept visible, can be unarchived).
+  //
+  // work_entries gains job_id (nullable): daily duty entries link to
+  // the job so details are never re-typed. Old entries keep NULL and
+  // keep working. ON DELETE RESTRICT: a job with linked entries
+  // cannot be deleted (archive it instead); the repository explains.
+  //
+  // SAFETY: creates one table + index and adds one nullable column.
+  // Existing rows and data are not touched.
+  // ---------------------------------------------------------------------
+  static const Migration _v9 = Migration(
+    version: 9,
+    description: 'Work jobs: company profiles entered once, duty links to them',
+    statements: [
+      '''
+CREATE TABLE work_jobs (
+  id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+  company             TEXT    NOT NULL CHECK (length(trim(company)) > 0),
+  site                TEXT,
+  contact_name        TEXT,
+  contact_phone       TEXT,
+  pay_type            TEXT    NOT NULL DEFAULT 'hourly' CHECK (
+    pay_type IN ('hourly', 'daily', 'monthly')
+  ),
+  rate_minor          INTEGER CHECK (rate_minor IS NULL OR rate_minor > 0),
+  overtime_rate_minor INTEGER CHECK (
+    overtime_rate_minor IS NULL OR overtime_rate_minor > 0
+  ),
+  pay_schedule        TEXT    NOT NULL DEFAULT 'daily' CHECK (
+    pay_schedule IN ('daily', 'weekly', 'every_15_days', 'monthly_date')
+  ),
+  pay_day             INTEGER CHECK (
+    (pay_schedule = 'weekly'
+       AND (pay_day IS NULL OR (pay_day >= 1 AND pay_day <= 7)))
+    OR (pay_schedule = 'monthly_date'
+       AND (pay_day IS NULL OR (pay_day >= 1 AND pay_day <= 31)))
+    OR (pay_schedule IN ('daily', 'every_15_days') AND pay_day IS NULL)
+  ),
+  start_date          TEXT    NOT NULL CHECK (
+    start_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+    AND date(start_date) IS NOT NULL
+    AND date(start_date) = start_date
+  ),
+  end_date            TEXT    CHECK (
+    end_date IS NULL
+    OR (end_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+        AND date(end_date) IS NOT NULL
+        AND date(end_date) = end_date
+        AND end_date >= start_date)
+  ),
+  is_active           INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+  note                TEXT,
+  created_at          TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  updated_at          TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+)
+''',
+      'CREATE INDEX idx_work_jobs_active ON work_jobs (is_active)',
+      '''
+ALTER TABLE work_entries
+  ADD COLUMN job_id INTEGER REFERENCES work_jobs (id) ON DELETE RESTRICT
+''',
+      'CREATE INDEX idx_work_entries_job ON work_entries (job_id)',
     ],
   );
 }

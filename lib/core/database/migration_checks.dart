@@ -37,6 +37,7 @@ class MigrationChecks {
     6: _checkTasksV6,
     7: _checkWorkV7,
     8: _checkRecurringV8,
+    9: _checkWorkJobsV9,
   };
 
   /// Runs the check for [version] (if there is one).
@@ -241,6 +242,54 @@ class MigrationChecks {
         RegExp(r'DATE\s*\(\s*SNOOZED_UNTIL\s*\)\s+IS\s+NOT\s+NULL')
             .hasMatch(occurrences);
     return rulesOk && occurrencesOk;
+  }
+
+  /// Migration v9 promise (takes the two CREATE TABLE texts):
+  ///  - company cannot be empty; pay type/schedule only fixed codes,
+  ///  - rates may be NULL (unknown) but never zero/negative,
+  ///  - pay_day fits its schedule (weekday 1-7, month day 1-31,
+  ///    unused otherwise), start/end are real dates, end >= start,
+  ///  - work_entries links to work_jobs with ON DELETE RESTRICT.
+  static bool isWorkJobsV9Shape(String jobsSql, String entriesSql) {
+    String clean(String sql) =>
+        sql.toUpperCase().replaceAll(RegExp(r'\s+'), ' ');
+    final jobs = clean(jobsSql);
+    final entries = clean(entriesSql);
+    final jobsOk =
+        RegExp(r'LENGTH\s*\(\s*TRIM\s*\(\s*COMPANY\s*\)\s*\)\s*>\s*0')
+            .hasMatch(jobs) &&
+        jobs.contains("'HOURLY'") &&
+        jobs.contains("'MONTHLY'") &&
+        jobs.contains("'EVERY_15_DAYS'") &&
+        jobs.contains("'MONTHLY_DATE'") &&
+        RegExp(r'RATE_MINOR\s+IS\s+NULL\s+OR\s+RATE_MINOR\s*>\s*0')
+            .hasMatch(jobs) &&
+        RegExp(r'OVERTIME_RATE_MINOR\s*>\s*0').hasMatch(jobs) &&
+        RegExp(r'PAY_DAY\s*>=\s*1\s+AND\s+PAY_DAY\s*<=\s*7').hasMatch(jobs) &&
+        RegExp(r'PAY_DAY\s*>=\s*1\s+AND\s+PAY_DAY\s*<=\s*31').hasMatch(jobs) &&
+        RegExp(r'DATE\s*\(\s*START_DATE\s*\)\s*=\s*START_DATE')
+            .hasMatch(jobs) &&
+        RegExp(r'END_DATE\s*>=\s*START_DATE').hasMatch(jobs) &&
+        RegExp(r'IS_ACTIVE\s+IN\s*\(\s*0\s*,\s*1\s*\)').hasMatch(jobs);
+    final entriesOk = RegExp(
+      r'JOB_ID\s+INTEGER\s+REFERENCES\s+WORK_JOBS\s*\(\s*ID\s*\)'
+      r'\s+ON\s+DELETE\s+RESTRICT',
+    ).hasMatch(entries);
+    return jobsOk && entriesOk;
+  }
+
+  static Future<void> _checkWorkJobsV9(Database db) async {
+    final jobs = await _tableSql(db, 'work_jobs');
+    final entries = await _tableSql(db, 'work_entries');
+    if (jobs == null || entries == null) {
+      throw const MigrationCheckException(9, 'the work jobs table is missing');
+    }
+    if (!isWorkJobsV9Shape(jobs, entries)) {
+      throw const MigrationCheckException(
+        9,
+        'the work jobs table does not have the expected structure',
+      );
+    }
   }
 
   static Future<void> _checkRecurringV8(Database db) async {

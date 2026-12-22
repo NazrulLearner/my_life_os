@@ -9,6 +9,7 @@ import '../../../../routing/app_routes.dart';
 import '../../../finance/domain/budget_month.dart';
 import '../../../finance/presentation/widgets/dashboard/dashboard_section.dart';
 import '../../domain/work_entry.dart';
+import '../../domain/work_job.dart';
 import '../providers/work_provider.dart';
 import '../widgets/receipt_dialog.dart';
 
@@ -40,6 +41,16 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
           '${moved.year.toString().padLeft(4, '0')}-'
           '${moved.month.toString().padLeft(2, '0')}';
     });
+  }
+
+  Future<void> _openJobForm([WorkJob? job]) async {
+    await context.push(AppRoutes.workJobForm, extra: job);
+    if (mounted) refreshWorkData(ref);
+  }
+
+  Future<void> _openJob(WorkJob job) async {
+    await context.push(AppRoutes.workJobDetail, extra: job);
+    if (mounted) refreshWorkData(ref);
   }
 
   Future<void> _openForm({WorkEntry? entry, WorkKind? kind}) async {
@@ -106,6 +117,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
   @override
   Widget build(BuildContext context) {
     final entries = ref.watch(workEntriesProvider);
+    final jobs = ref.watch(workJobsProvider);
     final today = AppDates.today();
     final monthLabel = BudgetMonth.tryParse(_monthKey)!.label;
 
@@ -119,6 +131,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
       body: RefreshIndicator(
         onRefresh: () async {
           ref.invalidate(workEntriesProvider);
+          ref.invalidate(workJobsProvider);
           try {
             await ref.read(workEntriesProvider.future);
           } catch (_) {
@@ -155,6 +168,20 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
                           'Duty removed.',
                         ),
                         onAddExtra: () => _openForm(kind: WorkKind.extra),
+                      ),
+                      const SizedBox(height: 16),
+                      _JobsSection(
+                        jobs: jobs,
+                        entries: list,
+                        today: today,
+                        onAddJob: () => _openJobForm(),
+                        onOpenJob: _openJob,
+                        onUnarchive: (job) => _run(
+                          () => ref
+                              .read(workRepositoryProvider)
+                              .setJobActive(job.id, isActive: true),
+                          'Job is active again.',
+                        ),
                       ),
                       const SizedBox(height: 16),
                       _MonthCard(
@@ -291,6 +318,167 @@ class _TodayCard extends StatelessWidget {
               ),
             ],
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Job/company profiles entered once; daily duty links to them.
+class _JobsSection extends StatelessWidget {
+  const _JobsSection({
+    required this.jobs,
+    required this.entries,
+    required this.today,
+    required this.onAddJob,
+    required this.onOpenJob,
+    required this.onUnarchive,
+  });
+
+  final AsyncValue<List<WorkJob>> jobs;
+  final List<WorkEntry> entries;
+  final String today;
+  final VoidCallback onAddJob;
+  final ValueChanged<WorkJob> onOpenJob;
+  final ValueChanged<WorkJob> onUnarchive;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Jobs',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            TextButton.icon(
+              onPressed: onAddJob,
+              icon: const Icon(Icons.add),
+              label: const Text('Add job'),
+            ),
+          ],
+        ),
+        jobs.when(
+          loading: () => const LinearProgressIndicator(),
+          error: (error, _) =>
+              Text(ErrorText.friendly(error, action: 'load jobs')),
+          data: (list) {
+            final active = list.where((j) => j.isActive).toList();
+            final archived = list.where((j) => !j.isActive).toList();
+            if (list.isEmpty) {
+              return Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Text(
+                    'No job added yet. Add your company once — '
+                    'site, contact, rate and pay day — and daily '
+                    'duty will use it automatically.',
+                    style: theme.textTheme.bodyMedium,
+                  ),
+                ),
+              );
+            }
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final job in active) _jobCard(context, job),
+                if (archived.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    'Archived jobs',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  for (final job in archived)
+                    Card(
+                      child: ListTile(
+                        leading: const Icon(Icons.archive_outlined),
+                        title: Text(
+                          job.company,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        subtitle: Text(
+                          job.site ?? 'Finished job',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        trailing: TextButton(
+                          onPressed: () => onUnarchive(job),
+                          child: const Text('Unarchive'),
+                        ),
+                        onTap: () => onOpenJob(job),
+                      ),
+                    ),
+                ],
+              ],
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _jobCard(BuildContext context, WorkJob job) {
+    final theme = Theme.of(context);
+    final summary = WorkJobSummary.from(entries, job.id);
+    final nextPay = WorkJobMath.nextPayDate(job, today);
+    final payDue = WorkJobMath.isPayDue(
+      job,
+      today,
+      owedMinor: summary.owedMinor,
+    );
+    final rate = job.rateMinor == null
+        ? job.payType.label
+        : switch (job.payType) {
+            WorkPayType.hourly => '${Money.format(job.rateMinor!)}/hour',
+            WorkPayType.daily => '${Money.format(job.rateMinor!)}/day',
+            WorkPayType.monthly => '${Money.format(job.rateMinor!)}/month',
+          };
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Card(
+        child: ListTile(
+          leading: const Icon(Icons.business_outlined),
+          title: Text(
+            job.company,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          subtitle: Text(
+            [
+              if (job.site != null) job.site!,
+              rate,
+              'next pay ${AppDates.display(AppDates.fromDb(nextPay))}',
+              if (summary.owedMinor > 0)
+                'owed ${Money.format(summary.owedMinor)}',
+            ].join(' · '),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: payDue
+                ? TextStyle(
+                    color: theme.colorScheme.error,
+                    fontWeight: FontWeight.w700,
+                  )
+                : null,
+          ),
+          trailing: payDue
+              ? Icon(
+                  Icons.notifications_active_outlined,
+                  color: theme.colorScheme.error,
+                )
+              : const Icon(Icons.chevron_right),
+          onTap: () => onOpenJob(job),
         ),
       ),
     );

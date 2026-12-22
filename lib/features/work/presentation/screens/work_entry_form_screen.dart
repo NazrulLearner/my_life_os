@@ -6,6 +6,7 @@ import '../../../../core/utils/error_text.dart';
 import '../../../../core/utils/money.dart';
 import '../../../finance/presentation/providers/account_provider.dart';
 import '../../domain/work_entry.dart';
+import '../../domain/work_job.dart';
 import '../providers/work_provider.dart';
 import '../widgets/receipt_dialog.dart';
 
@@ -35,6 +36,12 @@ class _WorkEntryFormScreenState extends ConsumerState<WorkEntryFormScreen> {
   late final TextEditingController _receivedNow;
   late final TextEditingController _note;
   int? _receivedAccountId;
+  int? _jobId;
+  bool _jobDefaultApplied = false;
+  // True once the promised amount was typed by hand (or was already
+  // on the entry being edited): auto-fill must never overwrite it.
+  bool _promisedManual = false;
+  bool _settingAuto = false;
   bool _saving = false;
 
   bool get _isEditing => widget.entry != null;
@@ -58,6 +65,12 @@ class _WorkEntryFormScreenState extends ConsumerState<WorkEntryFormScreen> {
     );
     _receivedNow = TextEditingController();
     _note = TextEditingController(text: entry?.note ?? '');
+    _jobId = entry?.jobId;
+    _jobDefaultApplied = entry != null;
+    _promisedManual = entry?.promisedMinor != null;
+    _promised.addListener(() {
+      if (!_settingAuto) _promisedManual = true;
+    });
   }
 
   @override
@@ -73,6 +86,30 @@ class _WorkEntryFormScreenState extends ConsumerState<WorkEntryFormScreen> {
   int? get _promisedMinor {
     final text = _promised.text.trim();
     return text.isEmpty ? null : Money.parseToMinor(text);
+  }
+
+  WorkJob? _jobById(List<WorkJob> jobs, int? id) {
+    for (final job in jobs) {
+      if (job.id == id) return job;
+    }
+    return null;
+  }
+
+  /// Prefills the promised amount from the job rate (duty only).
+  /// Never touches an amount typed by hand.
+  void _applyAutoPromised(List<WorkJob> jobs) {
+    if (_promisedManual || _kind != WorkKind.duty) return;
+    final job = _jobById(jobs, _jobId);
+    final suggested = job == null
+        ? null
+        : WorkJobMath.suggestedPromisedMinor(
+            job,
+            basicMinutes: _basicMinutes,
+            overtimeMinutes: _overtimeMinutes,
+          );
+    _settingAuto = true;
+    _promised.text = suggested == null ? '' : Money.toPlainText(suggested);
+    _settingAuto = false;
   }
 
   Future<void> _save() async {
@@ -91,6 +128,7 @@ class _WorkEntryFormScreenState extends ConsumerState<WorkEntryFormScreen> {
           personName: _person.text,
           promisedMinor: _promisedMinor,
           note: _note.text,
+          jobId: _jobId,
           receivedNowMinor: _receivedNow.text.trim().isEmpty
               ? 0
               : Money.parseToMinor(_receivedNow.text)!,
@@ -107,6 +145,7 @@ class _WorkEntryFormScreenState extends ConsumerState<WorkEntryFormScreen> {
           personName: _person.text,
           promisedMinor: _promisedMinor,
           note: _note.text,
+          jobId: _jobId,
         );
       }
       refreshWorkData(ref);
@@ -169,6 +208,23 @@ class _WorkEntryFormScreenState extends ConsumerState<WorkEntryFormScreen> {
     }
   }
 
+  String _promisedHelper(AsyncValue<List<WorkJob>> jobs) {
+    final job = jobs.maybeWhen(
+      data: (list) => _jobById(list, _jobId),
+      orElse: () => null,
+    );
+    if (job != null &&
+        job.payType == WorkPayType.monthly &&
+        job.rateMinor != null) {
+      return 'Monthly pay ${Money.format(job.rateMinor!)} — '
+          'no per-day amount is auto-filled.';
+    }
+    if (job != null && !_promisedManual && _kind == WorkKind.duty) {
+      return 'Auto-filled from the job rate. You can change it.';
+    }
+    return 'Leave empty if the amount is not known yet.';
+  }
+
   Widget _stepper({
     required String label,
     required int minutes,
@@ -210,6 +266,7 @@ class _WorkEntryFormScreenState extends ConsumerState<WorkEntryFormScreen> {
     final isDuty = _kind == WorkKind.duty;
     final accounts = ref.watch(accountsProvider);
     final people = ref.watch(pastWorkPeopleProvider);
+    final jobs = ref.watch(workJobsProvider);
 
     return Scaffold(
       appBar: AppBar(
@@ -282,6 +339,66 @@ class _WorkEntryFormScreenState extends ConsumerState<WorkEntryFormScreen> {
                         if (picked != null) setState(() => _date = picked);
                       },
                     ),
+
+                    jobs.maybeWhen(
+                      data: (list) {
+                        // New duty defaults to the most recent active
+                        // job (list is active-first, newest first).
+                        if (!_jobDefaultApplied) {
+                          _jobDefaultApplied = true;
+                          if (_kind == WorkKind.duty) {
+                            final active = list
+                                .where((j) => j.isActive)
+                                .toList();
+                            if (active.isNotEmpty) {
+                              WidgetsBinding.instance.addPostFrameCallback((_) {
+                                if (!mounted) return;
+                                setState(() => _jobId = active.first.id);
+                                _applyAutoPromised(list);
+                              });
+                            }
+                          }
+                        }
+                        final selectable = list
+                            .where((j) => j.isActive || j.id == _jobId)
+                            .toList();
+                        if (selectable.isEmpty) {
+                          return const SizedBox.shrink();
+                        }
+                        return Padding(
+                          padding: const EdgeInsets.only(top: 12),
+                          child: DropdownButtonFormField<int?>(
+                            isExpanded: true,
+                            initialValue: _jobId,
+                            decoration: const InputDecoration(
+                              labelText: 'Job / company (optional)',
+                              prefixIcon: Icon(Icons.business_outlined),
+                            ),
+                            items: [
+                              const DropdownMenuItem<int?>(
+                                value: null,
+                                child: Text('No job'),
+                              ),
+                              for (final job in selectable)
+                                DropdownMenuItem<int?>(
+                                  value: job.id,
+                                  child: Text(
+                                    job.isActive
+                                        ? job.company
+                                        : '${job.company} (archived)',
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                            ],
+                            onChanged: (value) {
+                              setState(() => _jobId = value);
+                              _applyAutoPromised(list);
+                            },
+                          ),
+                        );
+                      },
+                      orElse: () => const SizedBox.shrink(),
+                    ),
                     if (!isDuty) ...[
                       const SizedBox(height: 8),
                       TextFormField(
@@ -331,15 +448,22 @@ class _WorkEntryFormScreenState extends ConsumerState<WorkEntryFormScreen> {
                     _stepper(
                       label: isDuty ? 'Basic hours' : 'Hours worked',
                       minutes: _basicMinutes,
-                      onChanged: (value) =>
-                          setState(() => _basicMinutes = value),
+                      onChanged: (value) {
+                        setState(() => _basicMinutes = value);
+                        jobs.maybeWhen(data: _applyAutoPromised, orElse: () {});
+                      },
                     ),
                     if (isDuty)
                       _stepper(
                         label: 'Overtime',
                         minutes: _overtimeMinutes,
-                        onChanged: (value) =>
-                            setState(() => _overtimeMinutes = value),
+                        onChanged: (value) {
+                          setState(() => _overtimeMinutes = value);
+                          jobs.maybeWhen(
+                            data: _applyAutoPromised,
+                            orElse: () {},
+                          );
+                        },
                       ),
                     const SizedBox(height: 12),
                     TextFormField(
@@ -347,11 +471,10 @@ class _WorkEntryFormScreenState extends ConsumerState<WorkEntryFormScreen> {
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         labelText: 'Promised amount (QAR, optional)',
                         prefixText: 'QAR ',
-                        helperText:
-                            'Leave empty if the amount is not known yet.',
+                        helperText: _promisedHelper(jobs),
                       ),
                       validator: (value) => Money.validateAmountText(
                         value,
@@ -380,6 +503,7 @@ class _WorkEntryFormScreenState extends ConsumerState<WorkEntryFormScreen> {
                           ErrorText.friendly(error, action: 'load accounts'),
                         ),
                         data: (list) => DropdownButtonFormField<int?>(
+                          isExpanded: true,
                           initialValue: _receivedAccountId,
                           decoration: const InputDecoration(
                             labelText: 'Add received money to account',

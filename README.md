@@ -38,6 +38,19 @@ Built and working:
   posted as income into an account (category "Work income") exactly
   once. Rates are never assumed — money totals only come from
   amounts you enter. Home dashboard and Finance link to it
+- **Job profiles** — add your company once when work starts (Work >
+  Add job): site/workplace, through whom (name + phone), pay type
+  (per hour / per day / monthly fixed) and rate, optional overtime
+  rate, and when pay arrives (daily / weekly / every 15 days /
+  monthly date). Only the company name is required. Daily duty
+  then just picks the job (the newest active one is pre-selected,
+  including the one-tap "Basic duty done") and the promised amount
+  is auto-filled from the rate — still editable, and a hand-typed
+  amount is never overwritten. Monthly pay never invents a per-day
+  amount. Each job shows its duty days, hours, promised / received
+  / still owed and next pay date; a red line warns when pay day is
+  reached and money is still owed. Finished jobs can be archived
+  (and unarchived); delete is only for jobs with no entries
 - **Monthly report** — the whole month in one place (Finance >
   Monthly, or tap the home This-month card): income / expense / net per
   currency (currencies are never added together), expense and income

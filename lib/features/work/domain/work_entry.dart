@@ -34,6 +34,7 @@ class WorkEntry {
     required this.receivedMinor,
     this.note,
     this.receiptCount = 0,
+    this.jobId,
   });
 
   final int id;
@@ -53,6 +54,10 @@ class WorkEntry {
   final int receivedMinor;
   final String? note;
   final int receiptCount;
+
+  /// Linked job/company profile (schema v9), or null for entries
+  /// recorded without one. Old entries keep working with null.
+  final int? jobId;
 
   bool get isDuty => kind == WorkKind.duty;
   bool get isFriday => WorkMath.isFriday(workDate);

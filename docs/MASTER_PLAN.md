@@ -493,20 +493,80 @@ list is now 33 items):
     notes readable, amounts are numbers, one row per transaction
     including transfers.
 
+## Work job profiles (2026-12-22, schema v9) — entered once
+
+Owner design: job/company details are entered ONCE when work
+starts; daily duty entry stays normal/simple. Migration v9 adds
+work_jobs (company required; site, contact name/phone in global
+format, pay_type hourly|daily|monthly, rate_minor,
+overtime_rate_minor, pay_schedule daily|weekly|every_15_days|
+monthly_date with pay_day weekday 1-7 / month day 1-31 clamped,
+start_date anchor, end_date, is_active, note — all else optional,
+rates NULL = unknown, never assumed) and work_entries.job_id
+(nullable FK ON DELETE RESTRICT; old entries keep NULL and work).
+
+- Work screen: Jobs section (icon + company, site, rate, next pay
+  date, owed; red pay-due line/icon when a pay date is reached and
+  owed > 0) + Add job; archived jobs listed with Unarchive.
+- Job form: only company required; segmented pay type, choice-chip
+  pay schedule, weekday / day-of-month pickers when relevant.
+- Job detail: details, contact phone tap-to-copy (no new
+  permission/dependency), totals of linked entries (duty days,
+  hours, overtime, extra jobs, promised / received / still owed),
+  next pay date, edit / archive-unarchive / delete (delete refused
+  with explanation when entries link; archive instead).
+- Duty entry: optional job selector defaulting to the most recent
+  active job; one-tap "Basic duty done" also links it. Promised
+  auto-filled (hourly: basic x rate + OT x overtime rate or plain
+  rate; daily: daily rate + OT x overtime rate if set; monthly:
+  never auto-filled, monthly amount shown as helper) and editable;
+  a hand-typed amount is never overwritten, including when
+  overtime changes on the one-tap card (recomputed only while the
+  stored amount still equals the old auto suggestion). Extra-work
+  entry also has the optional selector (no auto amount there).
+- Pay dates: daily = today; weekly = next chosen weekday (default
+  start weekday); every 15 days = start + 15k (first pay 15 days
+  after starting); monthly = chosen day clamped to month end.
+- Backup: work_jobs included (restores before work_entries),
+  validated (enums, ranges, pay_day vs schedule, dates, phone);
+  older backups restore with jobs empty and entries unlinked;
+  a v9 backup missing work_jobs is refused. Who-owes and the
+  Monthly report are unchanged.
+
+Phone test additions (before app lock; the merged list is now
+36 items, app lock renumbered 34-36 and stays LAST):
+
+31. Work > Add job: company only saves. Add a second job with
+    site, contact name + phone, per-day rate, weekly pay on
+    Friday: it appears in Jobs with site, rate and next pay date.
+    Edit it; archive it (moves to Archived jobs, duty no longer
+    offers it); unarchive it. Delete is refused while entries
+    link to it, with the archive explanation.
+32. Add duty: the newest active job is pre-selected and the
+    promised amount is auto-filled from the rate (change overtime:
+    it follows; type your own amount: it stays). One-tap "Basic
+    duty done" links the job too. A monthly-pay job shows the
+    monthly amount and does not auto-fill a per-day amount.
+33. Open the job: duty days / hours / promised / received / still
+    owed match its entries; contact phone tap copies it. When a
+    pay date is reached with money owed, the Jobs card and job
+    page show the red pay-due line. Backup export -> delete the
+    test job entries -> restore: job and links come back.
+
 ## App lock phone test additions (2026-12-21) — do these LAST
 
-Only after items 1-30, and export a fresh backup first (item 2):
+Only after items 1-33, and export a fresh backup first (item 2):
 
-31. Settings > App lock shows Off. Turn it on: read the warning,
+34. Settings > App lock shows Off. Turn it on: read the warning,
     choose a PIN you remember (try 1234 once: it must refuse),
     enter it twice. Lock now: PIN pad covers the app; wrong PIN is
     refused, right PIN opens. Fingerprint prompt appears / the
     fingerprint button works (if enrolled on the phone).
-32. Close the app fully and reopen: PIN/fingerprint asked before any
+35. Close the app fully and reopen: PIN/fingerprint asked before any
     data shows. Switch to another app and back within the chosen
     time: no PIN; wait past it (or set Immediately): PIN asked.
     Recent-apps preview shows a plain cover, not money data.
-33. Change PIN (old PIN asked first), lock and unlock with the new
+36. Change PIN (old PIN asked first), lock and unlock with the new
     PIN. Then turn app lock off (PIN asked) and confirm the app
     opens without a PIN again. Leave it on or off as you prefer.
 

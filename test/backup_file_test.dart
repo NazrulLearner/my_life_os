@@ -61,6 +61,7 @@ Map<String, List<Map<String, Object?>>> sampleTables() => {
       'updated_at': '2026-12-20',
     },
   ],
+  'work_jobs': [],
   'work_entries': [
     {
       'id': 1,
@@ -141,12 +142,12 @@ void main() {
     test('round-trips all tables and metadata', () {
       final text = BackupFile.encode(
         exportedAt: DateTime.utc(2026, 12, 20, 3, 30),
-        databaseSchemaVersion: 8,
+        databaseSchemaVersion: 9,
         tables: sampleTables(),
       );
-      final backup = BackupFile.decode(text, appSchemaVersion: 8);
+      final backup = BackupFile.decode(text, appSchemaVersion: 9);
 
-      expect(backup.databaseSchemaVersion, 8);
+      expect(backup.databaseSchemaVersion, 9);
       expect(backup.exportedAt, DateTime.utc(2026, 12, 20, 3, 30));
       expect(backup.tables.keys, containsAll(BackupFile.tablesInRestoreOrder));
       expect(backup.tables['accounts']!.single['name'], 'Cash');

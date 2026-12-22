@@ -4,6 +4,7 @@ import '../../../core/database/app_database.dart';
 import '../../../core/utils/app_dates.dart';
 import '../../finance/domain/category_name.dart';
 import '../domain/work_entry.dart';
+import '../domain/work_job.dart';
 
 /// A work change that is not allowed. [message] is safe to show.
 class InvalidWorkException implements Exception {
@@ -87,6 +88,7 @@ ORDER BY last_work DESC, person_name
       receivedMinor: row['received_minor'] as int,
       note: row['note'] as String?,
       receiptCount: (row['receipt_count'] as num?)?.toInt() ?? 0,
+      jobId: row['job_id'] as int?,
     );
   }
 
@@ -103,6 +105,254 @@ ORDER BY last_work DESC, person_name
     );
   }
 
+  // -------------------------------------------------------------------
+  // Job / company profiles (schema v9): entered once when work starts.
+  // -------------------------------------------------------------------
+
+  /// All jobs, active first, newest start first.
+  Future<List<WorkJob>> getJobs() async {
+    final db = await _appDatabase.database;
+    final rows = await db.query(
+      'work_jobs',
+      orderBy: 'is_active DESC, start_date DESC, id DESC',
+    );
+    return rows.map(_jobFromRow).toList();
+  }
+
+  WorkJob _jobFromRow(Map<String, Object?> row) => WorkJob(
+    id: row['id'] as int,
+    company: row['company'] as String,
+    site: row['site'] as String?,
+    contactName: row['contact_name'] as String?,
+    contactPhone: row['contact_phone'] as String?,
+    payType: WorkPayType.fromCode(row['pay_type'] as String),
+    rateMinor: row['rate_minor'] as int?,
+    overtimeRateMinor: row['overtime_rate_minor'] as int?,
+    paySchedule: WorkPaySchedule.fromCode(row['pay_schedule'] as String),
+    payDay: row['pay_day'] as int?,
+    startDate: row['start_date'] as String,
+    endDate: row['end_date'] as String?,
+    isActive: row['is_active'] == 1,
+    note: row['note'] as String?,
+  );
+
+  Map<String, Object?> _jobValues({
+    required String company,
+    String? site,
+    String? contactName,
+    String? contactPhone,
+    required WorkPayType payType,
+    int? rateMinor,
+    int? overtimeRateMinor,
+    required WorkPaySchedule paySchedule,
+    int? payDay,
+    required String startDate,
+    String? endDate,
+    String? note,
+  }) {
+    if (company.trim().isEmpty) {
+      throw const InvalidWorkException('Enter the company / job name.');
+    }
+    if (!AppDates.isValidDbDate(startDate)) {
+      throw const InvalidWorkException('The start date is not a real date.');
+    }
+    if (endDate != null &&
+        (!AppDates.isValidDbDate(endDate) ||
+            endDate.compareTo(startDate) < 0)) {
+      throw const InvalidWorkException(
+        'The end date cannot be before the start date.',
+      );
+    }
+    if ((rateMinor != null && rateMinor <= 0) ||
+        (overtimeRateMinor != null && overtimeRateMinor <= 0)) {
+      throw const InvalidWorkException('Rates must be greater than zero.');
+    }
+    final phone = _cleanText(contactPhone);
+    if (phone != null && !WorkJobMath.isValidPhone(phone)) {
+      throw const InvalidWorkException(
+        'That phone number does not look right. '
+        'Use the full number, for example +974 5555 1234.',
+      );
+    }
+    // pay_day only means something for weekly / monthly schedules.
+    final cleanPayDay = switch (paySchedule) {
+      WorkPaySchedule.weekly =>
+        (payDay == null || (payDay >= 1 && payDay <= 7)) ? payDay : null,
+      WorkPaySchedule.monthlyDate =>
+        (payDay == null || (payDay >= 1 && payDay <= 31)) ? payDay : null,
+      _ => null,
+    };
+    if (payDay != null &&
+        cleanPayDay == null &&
+        (paySchedule == WorkPaySchedule.weekly ||
+            paySchedule == WorkPaySchedule.monthlyDate)) {
+      throw const InvalidWorkException('That pay day is not valid.');
+    }
+    return {
+      'company': company.trim(),
+      'site': _cleanText(site),
+      'contact_name': _cleanText(contactName),
+      'contact_phone': phone,
+      'pay_type': payType.code,
+      'rate_minor': rateMinor,
+      'overtime_rate_minor': overtimeRateMinor,
+      'pay_schedule': paySchedule.code,
+      'pay_day': cleanPayDay,
+      'start_date': startDate,
+      'end_date': endDate,
+      'note': _cleanText(note),
+    };
+  }
+
+  Future<int> addJob({
+    required String company,
+    String? site,
+    String? contactName,
+    String? contactPhone,
+    WorkPayType payType = WorkPayType.hourly,
+    int? rateMinor,
+    int? overtimeRateMinor,
+    WorkPaySchedule paySchedule = WorkPaySchedule.daily,
+    int? payDay,
+    required String startDate,
+    String? endDate,
+    String? note,
+  }) async {
+    final values = _jobValues(
+      company: company,
+      site: site,
+      contactName: contactName,
+      contactPhone: contactPhone,
+      payType: payType,
+      rateMinor: rateMinor,
+      overtimeRateMinor: overtimeRateMinor,
+      paySchedule: paySchedule,
+      payDay: payDay,
+      startDate: startDate,
+      endDate: endDate,
+      note: note,
+    );
+    final db = await _appDatabase.database;
+    return db.insert('work_jobs', values);
+  }
+
+  Future<void> updateJob({
+    required int id,
+    required String company,
+    String? site,
+    String? contactName,
+    String? contactPhone,
+    WorkPayType payType = WorkPayType.hourly,
+    int? rateMinor,
+    int? overtimeRateMinor,
+    WorkPaySchedule paySchedule = WorkPaySchedule.daily,
+    int? payDay,
+    required String startDate,
+    String? endDate,
+    String? note,
+  }) async {
+    final values = _jobValues(
+      company: company,
+      site: site,
+      contactName: contactName,
+      contactPhone: contactPhone,
+      payType: payType,
+      rateMinor: rateMinor,
+      overtimeRateMinor: overtimeRateMinor,
+      paySchedule: paySchedule,
+      payDay: payDay,
+      startDate: startDate,
+      endDate: endDate,
+      note: note,
+    );
+    final db = await _appDatabase.database;
+    final count = await db.update(
+      'work_jobs',
+      {...values, 'updated_at': DateTime.now().toUtc().toIso8601String()},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+    if (count == 0) {
+      throw const InvalidWorkException(
+        'This job no longer exists. Refresh the list and try again.',
+      );
+    }
+  }
+
+  /// Archive (finished) or unarchive a job. Entries stay linked.
+  Future<void> setJobActive(int id, {required bool isActive}) async {
+    final db = await _appDatabase.database;
+    final count = await db.update(
+      'work_jobs',
+      {
+        'is_active': isActive ? 1 : 0,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      },
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+    if (count == 0) {
+      throw const InvalidWorkException(
+        'This job no longer exists. Refresh the list and try again.',
+      );
+    }
+  }
+
+  /// How many entries link to a job.
+  Future<int> jobEntryCount(int jobId) async {
+    final db = await _appDatabase.database;
+    final rows = await db.rawQuery(
+      'SELECT COUNT(*) AS c FROM work_entries WHERE job_id = ?',
+      [jobId],
+    );
+    return (rows.first['c'] as num).toInt();
+  }
+
+  /// Deletes a job ONLY when no entries link to it. With entries the
+  /// history must stay, so archive is the way (explained in message).
+  Future<void> deleteJob(int id) async {
+    final db = await _appDatabase.database;
+    await db.transaction((txn) async {
+      final linked = await txn.rawQuery(
+        'SELECT COUNT(*) AS c FROM work_entries WHERE job_id = ?',
+        [id],
+      );
+      final count = (linked.first['c'] as num).toInt();
+      if (count > 0) {
+        throw InvalidWorkException(
+          '$count ${count == 1 ? 'entry is' : 'entries are'} linked to '
+          'this job, so it cannot be deleted. Archive it instead — '
+          'the history stays and it leaves the active list.',
+        );
+      }
+      final deleted = await txn.delete(
+        'work_jobs',
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+      if (deleted == 0) {
+        throw const InvalidWorkException(
+          'This job no longer exists. Refresh the list and try again.',
+        );
+      }
+    });
+  }
+
+  Future<void> _validateJob(Transaction txn, int? jobId) async {
+    if (jobId == null) return;
+    final rows = await txn.query(
+      'work_jobs',
+      columns: ['id'],
+      where: 'id = ?',
+      whereArgs: [jobId],
+    );
+    if (rows.isEmpty) {
+      throw const InvalidWorkException(
+        'The chosen job no longer exists. Please choose another one.',
+      );
+    }
+  }
+
   /// One-tap duty for [date] ('YYYY-MM-DD', usually today): creates
   /// the duty entry (basic 10 hours) or updates its overtime. Any
   /// promised amount, note or receipts already on the day are kept.
@@ -115,26 +365,71 @@ ORDER BY last_work DESC, person_name
     await db.transaction((txn) async {
       final existing = await txn.query(
         'work_entries',
-        columns: ['id'],
         where: "kind = 'duty' AND work_date = ?",
         whereArgs: [date],
       );
       if (existing.isEmpty) {
+        // Link the most recent active job and prefill the promised
+        // amount from its rate, so the daily tap stays one tap.
+        final jobs = await txn.query(
+          'work_jobs',
+          where: 'is_active = 1',
+          orderBy: 'start_date DESC, id DESC',
+          limit: 1,
+        );
+        final job = jobs.isEmpty ? null : _jobFromRow(jobs.first);
         await txn.insert('work_entries', {
           'kind': 'duty',
           'work_date': date,
           'basic_minutes': WorkMath.basicDutyMinutes,
           'overtime_minutes': overtimeMinutes,
+          'job_id': job?.id,
+          'promised_minor': job == null
+              ? null
+              : WorkJobMath.suggestedPromisedMinor(
+                  job,
+                  basicMinutes: WorkMath.basicDutyMinutes,
+                  overtimeMinutes: overtimeMinutes,
+                ),
         });
       } else {
+        final row = existing.first;
+        final values = <String, Object?>{
+          'overtime_minutes': overtimeMinutes,
+          'updated_at': DateTime.now().toUtc().toIso8601String(),
+        };
+        // Keep an auto promised amount in step with overtime, but
+        // never overwrite one that was edited by hand: only when the
+        // stored amount still equals the old auto suggestion.
+        final jobId = row['job_id'] as int?;
+        if (jobId != null) {
+          final jobs = await txn.query(
+            'work_jobs',
+            where: 'id = ?',
+            whereArgs: [jobId],
+          );
+          if (jobs.isNotEmpty) {
+            final job = _jobFromRow(jobs.first);
+            final basic = row['basic_minutes'] as int;
+            final oldSuggested = WorkJobMath.suggestedPromisedMinor(
+              job,
+              basicMinutes: basic,
+              overtimeMinutes: row['overtime_minutes'] as int,
+            );
+            if (oldSuggested != null && row['promised_minor'] == oldSuggested) {
+              values['promised_minor'] = WorkJobMath.suggestedPromisedMinor(
+                job,
+                basicMinutes: basic,
+                overtimeMinutes: overtimeMinutes,
+              );
+            }
+          }
+        }
         await txn.update(
           'work_entries',
-          {
-            'overtime_minutes': overtimeMinutes,
-            'updated_at': DateTime.now().toUtc().toIso8601String(),
-          },
+          values,
           where: 'id = ?',
-          whereArgs: [existing.first['id']],
+          whereArgs: [row['id']],
         );
       }
     });
@@ -179,6 +474,7 @@ ORDER BY last_work DESC, person_name
     String? personName,
     int? promisedMinor,
     String? note,
+    int? jobId,
     int receivedNowMinor = 0,
     String? receivedOn,
     int? receivedAccountId,
@@ -209,6 +505,7 @@ ORDER BY last_work DESC, person_name
     final db = await _appDatabase.database;
     try {
       return await db.transaction((txn) async {
+        await _validateJob(txn, jobId);
         if (kind == WorkKind.duty) {
           await _ensureNoOtherDuty(txn, workDate, null);
         }
@@ -220,6 +517,7 @@ ORDER BY last_work DESC, person_name
           'title': clean.title,
           'person_name': clean.person,
           'promised_minor': promisedMinor,
+          'job_id': jobId,
           'received_minor': 0,
           'note': _cleanText(note),
         });
@@ -253,10 +551,12 @@ ORDER BY last_work DESC, person_name
     String? personName,
     int? promisedMinor,
     String? note,
+    int? jobId,
   }) async {
     final db = await _appDatabase.database;
     try {
       await db.transaction((txn) async {
+        await _validateJob(txn, jobId);
         final current = await txn.query(
           'work_entries',
           columns: ['kind', 'received_minor'],
@@ -297,6 +597,7 @@ ORDER BY last_work DESC, person_name
             'title': clean.title,
             'person_name': clean.person,
             'promised_minor': promisedMinor,
+            'job_id': jobId,
             'note': _cleanText(note),
             'updated_at': DateTime.now().toUtc().toIso8601String(),
           },

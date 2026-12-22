@@ -19,7 +19,7 @@ class BackupException implements Exception {
 ///   "app": "My Life OS",
 ///   "backup_format_version": 1,
 ///   "exported_at": "2026-12-20T06:30:00.000Z",
-///   "database_schema_version": 8,
+///   "database_schema_version": 9,
 ///   "tables": {
 ///     "accounts": [ {"id": 1, "name": "Cash", ...} ],
 ///     ...
@@ -86,9 +86,12 @@ class BackupFile {
     // Planner tasks link to nothing else. A backup made before schema
     // v6 has no tasks table and restores with this table empty.
     'tasks',
-    // Work entries, then their receipts (a receipt links to its entry
-    // and to its income transaction). A backup made before schema v7
-    // has neither table and restores with both empty.
+    // Job profiles first (schema v9; entries link to them), then
+    // work entries, then their receipts (a receipt links to its
+    // entry and to its income transaction). A backup made before
+    // schema v7 has no work tables; before v9 it has entries with
+    // no job link. Both restore with jobs empty.
+    'work_jobs',
     'work_entries',
     'work_receipts',
     // Recurring rules (link to an account and a category), then their
@@ -195,6 +198,24 @@ class BackupFile {
       'created_at',
       'updated_at',
     ],
+    'work_jobs': [
+      'id',
+      'company',
+      'site',
+      'contact_name',
+      'contact_phone',
+      'pay_type',
+      'rate_minor',
+      'overtime_rate_minor',
+      'pay_schedule',
+      'pay_day',
+      'start_date',
+      'end_date',
+      'is_active',
+      'note',
+      'created_at',
+      'updated_at',
+    ],
     'work_entries': [
       'id',
       'kind',
@@ -205,6 +226,7 @@ class BackupFile {
       'person_name',
       'promised_minor',
       'received_minor',
+      'job_id',
       'currency_code',
       'note',
       'created_at',
@@ -378,6 +400,7 @@ class BackupFile {
       6: ['tasks'],
       7: ['work_entries', 'work_receipts'],
       8: ['recurring_rules', 'recurring_occurrences'],
+      9: ['work_jobs'],
     };
     for (final entry in tablesBySchemaVersion.entries) {
       if (schemaVersion < entry.key) continue;
@@ -614,6 +637,45 @@ class BackupFile {
           _damaged(table, 'reminder_minutes_before');
         }
         _timestamps(table, row);
+      case 'work_jobs':
+        _text(table, row, 'company', nonEmpty: true);
+        _optionalText(table, row, 'site');
+        _optionalText(table, row, 'contact_name');
+        _optionalText(table, row, 'contact_phone');
+        final phone = row['contact_phone'];
+        if (phone is String &&
+            phone.trim().isNotEmpty &&
+            !RegExp(r'^\+?[0-9][0-9 ()-]{4,18}[0-9]$').hasMatch(phone.trim())) {
+          _damaged(table, 'contact_phone');
+        }
+        _oneOf(table, row, 'pay_type', const {'hourly', 'daily', 'monthly'});
+        _optionalInt(table, row, 'rate_minor', min: 1);
+        _optionalInt(table, row, 'overtime_rate_minor', min: 1);
+        final schedule = _oneOf(table, row, 'pay_schedule', const {
+          'daily',
+          'weekly',
+          'every_15_days',
+          'monthly_date',
+        });
+        final payDay = row['pay_day'];
+        if (payDay != null) {
+          final valid = switch (schedule) {
+            'weekly' => payDay is int && payDay >= 1 && payDay <= 7,
+            'monthly_date' => payDay is int && payDay >= 1 && payDay <= 31,
+            _ => false,
+          };
+          if (!valid) _damaged(table, 'pay_day');
+        }
+        _date(table, row, 'start_date');
+        _optionalDate(table, row, 'end_date');
+        final endDate = row['end_date'];
+        if (endDate is String &&
+            endDate.compareTo(row['start_date'] as String) < 0) {
+          _damaged(table, 'end_date');
+        }
+        _flag(table, row, 'is_active');
+        _optionalText(table, row, 'note');
+        _timestamps(table, row);
       case 'work_entries':
         final kind = _oneOf(table, row, 'kind', const {'duty', 'extra'});
         _date(table, row, 'work_date');
@@ -641,6 +703,10 @@ class BackupFile {
         if (promised is int && received > promised) {
           _damaged(table, 'received_minor');
         }
+        // Job link (schema v9). Older backups have no job_id column
+        // at all; the foreign-key check on restore proves the job
+        // exists when one is named.
+        _optionalInt(table, row, 'job_id', min: 1);
         if (row['currency_code'] != 'QAR') _damaged(table, 'currency_code');
         _optionalText(table, row, 'note');
         _timestamps(table, row);

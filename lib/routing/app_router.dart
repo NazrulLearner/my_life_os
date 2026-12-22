@@ -33,7 +33,10 @@ import '../features/planner/presentation/screens/planner_screen.dart';
 import '../features/planner/presentation/screens/task_form_screen.dart';
 import '../features/settings/presentation/screens/more_screen.dart';
 import '../features/work/domain/work_entry.dart';
+import '../features/work/domain/work_job.dart';
 import '../features/work/presentation/screens/work_entry_form_screen.dart';
+import '../features/work/presentation/screens/work_job_detail_screen.dart';
+import '../features/work/presentation/screens/work_job_form_screen.dart';
 import '../features/work/presentation/screens/work_screen.dart';
 import '../features/settings/presentation/screens/savings_reminder_settings_screen.dart';
 import '../features/settings/presentation/screens/settings_screen.dart';
@@ -197,6 +200,17 @@ final routerProvider = Provider<GoRouter>((ref) {
             initialKind: extra?.kind,
           );
         },
+      ),
+      GoRoute(
+        path: AppRoutes.workJobForm,
+        // `extra` is the job being edited (nothing = add a new one).
+        builder: (context, state) =>
+            WorkJobFormScreen(job: state.extra as WorkJob?),
+      ),
+      GoRoute(
+        path: AppRoutes.workJobDetail,
+        builder: (context, state) =>
+            WorkJobDetailScreen(job: state.extra as WorkJob),
       ),
       GoRoute(
         path: AppRoutes.transactionForm,

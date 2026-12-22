@@ -60,4 +60,8 @@ class AppRoutes {
   /// Opens on top of the bottom tabs (Dashboard and Finance link here).
   static const String work = '/work';
   static const String workEntryForm = '/work/entry-form';
+
+  /// Add / edit a job profile, and one job's detail/summary.
+  static const String workJobForm = '/work/job-form';
+  static const String workJobDetail = '/work/job';
 }
