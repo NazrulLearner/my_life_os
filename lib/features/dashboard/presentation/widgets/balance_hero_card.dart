@@ -4,7 +4,8 @@ import '../../../../core/utils/money.dart';
 import '../../domain/dashboard_stats.dart';
 
 /// The big card at the top of Home: total balance per currency (never
-/// mixed together) with a small per-account breakdown.
+/// mixed together). The per-account breakdown is folded away behind
+/// one tap so the big number is what the eye lands on.
 class BalanceHeroCard extends StatelessWidget {
   const BalanceHeroCard({
     super.key,
@@ -97,19 +98,30 @@ class BalanceHeroCard extends StatelessWidget {
   }
 }
 
-class _CurrencyBlock extends StatelessWidget {
+class _CurrencyBlock extends StatefulWidget {
   const _CurrencyBlock({required this.balance, required this.isPrimary});
 
   final CurrencyBalance balance;
   final bool isPrimary;
 
+  @override
+  State<_CurrencyBlock> createState() => _CurrencyBlockState();
+}
+
+class _CurrencyBlockState extends State<_CurrencyBlock> {
   static const int _maxAccountRows = 4;
+
+  // One account needs no folding; several start folded.
+  bool _expanded = false;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final on = theme.colorScheme.onPrimary;
+    final balance = widget.balance;
+    final isPrimary = widget.isPrimary;
     final accounts = balance.accounts;
+    final showAccounts = accounts.length <= 1 || _expanded;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -121,74 +133,110 @@ class _CurrencyBlock extends StatelessWidget {
             Money.format(balance.totalMinor, currency: balance.currency),
             style:
                 (isPrimary
-                        ? theme.textTheme.headlineMedium
-                        : theme.textTheme.headlineSmall)
+                        ? theme.textTheme.displaySmall
+                        : theme.textTheme.headlineMedium)
                     ?.copyWith(color: on, fontWeight: FontWeight.w800),
           ),
         ),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            _Pill(
-              label: 'Available',
-              value: Money.format(
-                balance.availableMinor,
-                currency: balance.currency,
-              ),
-              color: on,
-            ),
-            if (balance.setAsideMinor > 0)
+        if (balance.setAsideMinor > 0) ...[
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
               _Pill(
-                label: 'Set aside for savings',
+                label: 'Available',
+                value: Money.format(
+                  balance.availableMinor,
+                  currency: balance.currency,
+                ),
+                color: on,
+              ),
+              _Pill(
+                label: 'Set aside',
                 value: Money.format(
                   balance.setAsideMinor,
                   currency: balance.currency,
                 ),
                 color: on,
               ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        for (final item in accounts.take(_maxAccountRows))
-          Padding(
-            padding: const EdgeInsets.only(bottom: 4),
-            child: Row(
-              children: [
-                Icon(
-                  item.account.type.icon,
-                  size: 16,
-                  color: on.withValues(alpha: 0.85),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    item.account.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: on.withValues(alpha: 0.92),
+            ],
+          ),
+        ],
+        const SizedBox(height: 4),
+        if (accounts.length > 1)
+          InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: () => setState(() => _expanded = !_expanded),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.account_balance_wallet_outlined,
+                    size: 18,
+                    color: on.withValues(alpha: 0.9),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      '${accounts.length} accounts',
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        color: on,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
-                ),
-                Text(
-                  Money.format(item.balanceMinor, currency: balance.currency),
-                  style: theme.textTheme.bodyMedium?.copyWith(
+                  Icon(
+                    _expanded
+                        ? Icons.keyboard_arrow_up
+                        : Icons.keyboard_arrow_down,
                     color: on,
-                    fontWeight: FontWeight.w700,
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
-        if (accounts.length > _maxAccountRows)
-          Text(
-            '+ ${accounts.length - _maxAccountRows} more accounts',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: on.withValues(alpha: 0.85),
+        if (showAccounts) ...[
+          for (final item in accounts.take(_maxAccountRows))
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Row(
+                children: [
+                  Icon(
+                    item.account.type.icon,
+                    size: 16,
+                    color: on.withValues(alpha: 0.85),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      item.account.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: on.withValues(alpha: 0.92),
+                      ),
+                    ),
+                  ),
+                  Text(
+                    Money.format(item.balanceMinor, currency: balance.currency),
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: on,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
+          if (accounts.length > _maxAccountRows)
+            Text(
+              '+ ${accounts.length - _maxAccountRows} more accounts',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: on.withValues(alpha: 0.85),
+              ),
+            ),
+        ],
       ],
     );
   }

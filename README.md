@@ -21,7 +21,8 @@ Built and working:
   remittance records one linked expense (sent + fee) so balances and
   reports stay correct with no double entry
 - **Recurring (ask first)** — monthly income/expense the app asks
-  about before posting anything (Finance > Recurring, home card).
+  about before posting anything (Finance > Recurring, home Today
+  card and Recurring tile).
   Salary can be flexible: amount and day unknown, the app asks
   "Salary expected this month — received?" and you enter the real
   amount and date when it arrives. Room rent can be fixed: due on
@@ -38,7 +39,7 @@ Built and working:
   once. Rates are never assumed — money totals only come from
   amounts you enter. Home dashboard and Finance link to it
 - **Monthly report** — the whole month in one place (Finance >
-  Monthly, or the home month card): income / expense / net per
+  Monthly, or tap the home This-month card): income / expense / net per
   currency (currencies are never added together), expense and income
   by category with % share, work (duty days, overtime, extra jobs,
   promised / received / still owed), remittance sent home, Food
@@ -50,11 +51,16 @@ Built and working:
 - **Planner** — tasks grouped Overdue / Today / Upcoming / No date /
   Done, quick-add for today, due date + time, priority, and reminder
   notifications (at the time / 15 min / 1 hour / 1 day before)
-- **Home dashboard** — greeting and date, total balance with account
-  breakdown, quick actions, today's tasks, this month's income vs
-  expenses with a 6-month chart, spending by category, budget and
-  savings progress, remittances sent home this month, and recent
-  transactions — all visualized from real data
+- **Home dashboard** — calm and visual: greeting and date, big
+  total balance (account breakdown folds away), four quick actions
+  (Expense / Income / Task / Remittance), one Today card (only what
+  needs attention), one This-month card (income vs expense bars +
+  big net, tap for the Monthly report), a "More" tile grid (Work,
+  Remittance, Recurring, Monthly, Planner, Backup — each with one
+  short live line), and the latest three transactions. Category,
+  budget and savings detail lives in Finance / Monthly, one tap away
+- **Finance** — balance, shortcuts grouped Money / Daily life /
+  Reports, this month's summary and the latest three transactions
 - **Backup** — export all data to one JSON file, share it to your
   own Google Drive/email so it survives losing the phone, import a
   backup picked from anywhere, and restore it back (Settings > Backup)

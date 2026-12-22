@@ -509,3 +509,53 @@ Only after items 1-30, and export a fresh backup first (item 2):
 33. Change PIN (old PIN asked first), lock and unlock with the new
     PIN. Then turn app lock off (PIN asked) and confirm the app
     opens without a PIN again. Leave it on or off as you prefer.
+
+
+## UI simplification (2026-12-22) — calmer Home and Finance
+
+Owner feedback after the app first ran on his phone: the UI felt
+heavy and clumped, too much text, too little visualization, hard
+to understand. Same features and data, calmer screens; nothing
+removed, no logic/schema/backup change.
+
+- Home: greeting/date, big balance hero (per currency; account
+  breakdown folded behind "N accounts", Available/Set-aside pills
+  only when savings are set aside), four large quick actions
+  (Expense, Income, Task, Remittance — Backup moved to the tile
+  grid), ONE Today card (tasks due/overdue, recurring waiting such
+  as rent due/overdue, today's duty if recorded; otherwise one
+  calm "All clear today" line), ONE This-month card (income vs
+  expense bars + big net; tap opens Monthly Report; the 6-month
+  chart and category bars moved off Home — they live in Finance
+  Reports / Monthly), a 2-column "More" tile grid (Work,
+  Remittance, Recurring, Monthly, Planner, Backup; icon + one
+  short live line, plain descriptor when empty), and the latest
+  three transactions. The old stack of Work / Recurring /
+  Remittance / Budget / Savings / Category cards is gone from
+  Home; those screens are unchanged, one tap away.
+- Finance: balance card, then shortcuts grouped Money (Accounts,
+  Transactions, Budgets, Savings) / Daily life (Work, Remittance,
+  Recurring) / Reports (Monthly, Reports) as icon tiles, this
+  month's summary, latest three transactions. Income-sources,
+  budget, savings and insights cards moved off the Finance home;
+  detail is in Budgets / Savings / Monthly / Reports.
+- Short labels only, bigger key numbers, green income / red
+  expense colour coding kept, no explanatory paragraphs on the
+  two home screens. Dark mode + large font checked in widget
+  tests (360px wide, 1.6x text).
+
+Checklist items that touch the old layout and need rewording in
+the 33-item sheet (numbers unchanged, app lock still last):
+7 and 9 (home "Today" card now shows one summary line, not the
+task list), 12 (account rows are folded behind "N accounts"),
+13 (no 6-month chart / category bars on Home; This-month card
+tap opens Monthly), 14 (four quick actions; Backup is a More
+tile), 15 (budget/savings/remittance cards are now More tiles;
+recent = latest three), 19 (Work opens from the More tile),
+23-26 (Recurring opens from the More tile / Today line; no home
+badge — the tile line and Today line carry the status; food
+budget bar is on the Recurring screen), 29 (home This-month
+card tap, not a "Reports" link). New checks worth adding when
+the sheet is next revised: Today card calm/attention states,
+tile summaries match their screens, Finance three groups open
+the right screens, dark mode + largest font on Home/Finance.

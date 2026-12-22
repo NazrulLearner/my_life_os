@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/theme/finance_colors.dart';
 import '../../../../core/utils/app_dates.dart';
 import '../../../../routing/app_routes.dart';
 import '../../../finance/domain/budget_month.dart';
@@ -10,32 +11,24 @@ import '../../../finance/domain/finance_insights.dart';
 import '../../../finance/domain/finance_transaction.dart';
 import '../../../finance/domain/transaction_type.dart';
 import '../../../finance/presentation/providers/account_provider.dart';
-import '../../../finance/presentation/providers/budget_provider.dart';
 import '../../../finance/presentation/providers/remittance_provider.dart';
-import '../../../finance/presentation/providers/savings_provider.dart';
 import '../../../finance/presentation/providers/transaction_provider.dart';
 import '../../../finance/presentation/widgets/dashboard/dashboard_section.dart';
-import '../../../finance/presentation/widgets/dashboard/recent_transactions_card.dart';
-import '../../../finance/presentation/widgets/dashboard/shortcut_row.dart';
 import '../../../planner/presentation/providers/task_provider.dart';
-import '../../../recurring/domain/recurring.dart';
 import '../../../recurring/presentation/providers/recurring_provider.dart';
 import '../../../work/domain/work_entry.dart';
 import '../../../work/presentation/providers/work_provider.dart';
 import '../../domain/dashboard_stats.dart';
+import '../../domain/home_summary.dart';
 import '../widgets/balance_hero_card.dart';
-import '../widgets/home_recurring_card.dart';
-import '../widgets/home_work_card.dart';
+import '../widgets/home_simple_widgets.dart';
 import '../widgets/month_overview_card.dart';
-import '../widgets/progress_cards.dart';
-import '../widgets/today_tasks_card.dart';
 
-/// Home: the main data of daily life on one scrollable screen —
-/// balance, quick actions, today's tasks, this month's money in/out
-/// with a 6-month chart, spending by category, budgets and savings
-/// progress (when they exist), remittances sent home, and recent
-/// transactions. Every number is real data from the existing
-/// providers; nothing is stored here.
+/// Home, simplified (2026-12-22): greeting, big balance, four quick
+/// actions, one Today card, one This-month visual card, a "More"
+/// tile grid and three recent rows. Every number is real data from
+/// the existing providers; detail lives one tap away on the existing
+/// screens (Monthly Report, Finance, Work, Recurring, ...).
 class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
 
@@ -69,8 +62,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
   void _invalidateAll() {
     ref.invalidate(accountsProvider);
     ref.invalidate(transactionsProvider);
-    ref.invalidate(budgetSummaryProvider);
-    ref.invalidate(savingsGoalsProvider);
     ref.invalidate(remittancesProvider);
     ref.invalidate(tasksProvider);
     ref.invalidate(workEntriesProvider);
@@ -98,6 +89,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final colors = FinanceColors.of(context);
     final now = DateTime.now();
     final today = AppDates.today();
     final monthKey = today.substring(0, 7);
@@ -105,13 +98,12 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
 
     final accounts = ref.watch(accountsProvider);
     final transactions = ref.watch(transactionsProvider);
-    final budget = ref.watch(budgetSummaryProvider(BudgetMonth.fromDate(now)));
-    final goals = ref.watch(savingsGoalsProvider);
     final remittances = ref.watch(remittancesProvider);
+    final tasks = ref.watch(tasksProvider);
     final workEntries = ref.watch(workEntriesProvider);
     final recurring = ref.watch(recurringOverviewProvider);
 
-    const gap = SizedBox(height: 16);
+    const gap = SizedBox(height: 20);
 
     final hero = AsyncBody(
       value: accounts,
@@ -124,37 +116,55 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
       ),
     );
 
-    final quickActions = ShortcutRow(
+    final quickActions = HomeQuickActions(
       items: [
-        DashboardShortcut(
+        HomeQuickAction(
           Icons.arrow_upward,
           'Expense',
+          colors.expense,
           () =>
               _open(AppRoutes.transactionForm, extra: TransactionType.expense),
         ),
-        DashboardShortcut(
+        HomeQuickAction(
           Icons.arrow_downward,
           'Income',
+          colors.income,
           () => _open(AppRoutes.transactionForm, extra: TransactionType.income),
         ),
-        DashboardShortcut(
+        HomeQuickAction(
           Icons.add_task_outlined,
           'Task',
+          scheme.primary,
           () => _open(AppRoutes.taskForm),
         ),
-        DashboardShortcut(
+        HomeQuickAction(
           Icons.send_outlined,
           'Remittance',
+          colors.transfer,
           () => _open(AppRoutes.remittanceForm),
-        ),
-        DashboardShortcut(
-          Icons.backup_outlined,
-          'Backup',
-          () => _open(AppRoutes.backup),
         ),
       ],
     );
 
+    final todayLines = HomeSummary.todayLines(
+      tasks: tasks.value ?? const [],
+      recurring: recurring.value,
+      workEntries: workEntries.value ?? const [],
+      today: today,
+    );
+    final todayCard = HomeTodayCard(
+      lines: todayLines,
+      hasError: tasks.hasError || recurring.hasError || workEntries.hasError,
+      onOpen: (kind) => switch (kind) {
+        TodayKind.task => context.go(AppRoutes.planner),
+        TodayKind.recurring => _open(AppRoutes.recurring),
+        TodayKind.duty => _open(AppRoutes.work),
+      },
+    );
+
+    final monthTotals = transactions.value == null
+        ? const MonthTotals(incomeMinor: 0, expenseMinor: 0)
+        : DashboardStats.monthTotals(transactions.value!, monthKey, today);
     final monthCard = AsyncBody(
       value: transactions,
       action: 'load this month',
@@ -162,107 +172,75 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
       builder: (list) => MonthOverviewCard(
         monthLabel: monthLabel,
         totals: DashboardStats.monthTotals(list, monthKey, today),
-        series: DashboardStats.monthlySeries(list, today),
-        // The month card opens the month-end report (whole month,
-        // share + CSV); the category card keeps Finance reports.
         onOpenReports: () => _open(AppRoutes.monthlyReport),
       ),
     );
 
-    final categoryCard = AsyncBody(
-      value: transactions,
-      action: 'load spending by category',
-      onRetry: () => ref.invalidate(transactionsProvider),
-      builder: (list) => SpendingByCategoryCard(
-        shares: DashboardStats.categoryShares(list, monthKey, today),
-        onOpenReports: () => _open(AppRoutes.financeReports),
-      ),
-    );
-
-    // Budgets and savings appear only when they exist, so a new user
-    // is not greeted by empty cards.
-    final showBudget = budget.value == null || budget.value!.budgets.isNotEmpty;
-    final budgetCard = AsyncBody(
-      value: budget,
-      action: 'load budgets',
-      onRetry: () => ref.invalidate(budgetSummaryProvider),
-      builder: (summary) => summary.budgets.isEmpty
-          ? const SizedBox.shrink()
-          : HomeBudgetsCard(
-              summary: summary,
-              onOpen: () => _open(AppRoutes.budgets),
+    final workList = workEntries.value ?? const <WorkEntry>[];
+    final tiles = HomeMoreTiles(
+      tiles: [
+        HomeTile(
+          icon: Icons.work_outline,
+          label: 'Work',
+          summary: HomeSummary.workTileLine(
+            month: WorkMonthSummary.from(workList, monthKey),
+            totalOwedMinor: WorkMonthSummary.totalOwed(workList),
+          ),
+          color: scheme.primary,
+          onTap: () => _open(AppRoutes.work),
+        ),
+        HomeTile(
+          icon: Icons.send_outlined,
+          label: 'Remittance',
+          summary: HomeSummary.remittanceTileLine(
+            DashboardStats.remittanceMonth(
+              remittances.value ?? const [],
+              monthKey,
+              today,
             ),
+          ),
+          color: colors.transfer,
+          onTap: () => _open(AppRoutes.remittances),
+        ),
+        HomeTile(
+          icon: Icons.repeat_outlined,
+          label: 'Recurring',
+          summary: HomeSummary.recurringTileLine(recurring.value),
+          color: colors.upcoming,
+          onTap: () => _open(AppRoutes.recurring),
+        ),
+        HomeTile(
+          icon: Icons.calendar_month_outlined,
+          label: 'Monthly',
+          summary: HomeSummary.monthlyTileLine(monthTotals),
+          color: scheme.tertiary,
+          onTap: () => _open(AppRoutes.monthlyReport),
+        ),
+        HomeTile(
+          icon: Icons.checklist_outlined,
+          label: 'Planner',
+          summary: HomeSummary.plannerTileLine(tasks.value ?? const [], today),
+          color: scheme.primary,
+          onTap: () => context.go(AppRoutes.planner),
+        ),
+        HomeTile(
+          icon: Icons.backup_outlined,
+          label: 'Backup',
+          summary: 'Save a copy',
+          color: scheme.secondary,
+          onTap: () => _open(AppRoutes.backup),
+        ),
+      ],
     );
 
-    final showSavings =
-        goals.value == null || DashboardStats.topGoals(goals.value!).isNotEmpty;
-    final savingsCard = AsyncBody(
-      value: goals,
-      action: 'load savings goals',
-      onRetry: () => ref.invalidate(savingsGoalsProvider),
-      builder: (list) {
-        final top = DashboardStats.topGoals(list);
-        return top.isEmpty
-            ? const SizedBox.shrink()
-            : HomeSavingsCard(
-                goals: top,
-                onOpen: () => _open(AppRoutes.savingsGoals),
-              );
-      },
-    );
-
-    final remittanceCard = AsyncBody(
-      value: remittances,
-      action: 'load remittances',
-      onRetry: () => ref.invalidate(remittancesProvider),
-      builder: (list) => HomeRemittanceCard(
-        monthLabel: monthLabel,
-        month: DashboardStats.remittanceMonth(list, monthKey, today),
-        onOpen: () => _open(AppRoutes.remittances),
-        onAdd: () => _open(AppRoutes.remittanceForm),
-      ),
-    );
-
-    final workCard = AsyncBody(
-      value: workEntries,
-      action: 'load your work',
-      onRetry: () => ref.invalidate(workEntriesProvider),
-      builder: (list) => HomeWorkCard(
-        monthLabel: monthLabel,
-        summary: WorkMonthSummary.from(list, monthKey),
-        totalOwedMinor: WorkMonthSummary.totalOwed(list),
-        onOpen: () => _open(AppRoutes.work),
-      ),
-    );
-
-    final recurringCard = AsyncBody(
-      value: recurring,
-      action: 'load recurring',
-      onRetry: () => ref.invalidate(recurringOverviewProvider),
-      builder: (overview) => HomeRecurringCard(
-        overview: overview,
-        foodBudget: budget.value == null
-            ? null
-            : RecurringMath.foodBudget(budget.value!.budgets),
-        onOpen: () => _open(AppRoutes.recurring),
-      ),
-    );
-
-    final recentCard = AsyncBody(
-      value: transactions,
-      action: 'load transactions',
-      onRetry: () => ref.invalidate(transactionsProvider),
-      builder: (list) {
-        final recent = FinanceInsights.recent(list, today);
-        return RecentTransactionsCard(
-          recent: recent.recent,
-          upcomingCount: recent.upcomingCount,
-          onOpenAll: () => _open(AppRoutes.transactions),
-          onOpenTransaction: (FinanceTransaction item) =>
-              _open(AppRoutes.transactionForm, extra: item),
-          onAdd: () => _open(AppRoutes.transactionForm),
-        );
-      },
+    final recent = transactions.value == null
+        ? const <FinanceTransaction>[]
+        : FinanceInsights.recent(transactions.value!, today, limit: 3).recent;
+    final recentRows = HomeRecentRows(
+      recent: recent,
+      onOpenAll: () => _open(AppRoutes.transactions),
+      onOpenTransaction: (item) =>
+          _open(AppRoutes.transactionForm, extra: item),
     );
 
     return Scaffold(
@@ -289,29 +267,21 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                     Text(
                       DashboardStats.headerDate(now),
                       style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+                        color: scheme.onSurfaceVariant,
                       ),
                     ),
                     gap,
                     hero,
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 8),
                     quickActions,
                     gap,
-                    const TodayTasksCard(),
-                    gap,
-                    recurringCard,
-                    gap,
-                    workCard,
+                    todayCard,
                     gap,
                     monthCard,
                     gap,
-                    categoryCard,
-                    if (showBudget) ...[gap, budgetCard],
-                    if (showSavings) ...[gap, savingsCard],
+                    tiles,
                     gap,
-                    remittanceCard,
-                    gap,
-                    recentCard,
+                    recentRows,
                   ],
                 ),
               ),
