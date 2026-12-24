@@ -38,6 +38,7 @@ class MigrationChecks {
     7: _checkWorkV7,
     8: _checkRecurringV8,
     9: _checkWorkJobsV9,
+    10: _checkTaskRepeatV10,
   };
 
   /// Runs the check for [version] (if there is one).
@@ -402,6 +403,35 @@ class MigrationChecks {
       throw const MigrationCheckException(
         2,
         'the accounts table does not have the expected structure',
+      );
+    }
+  }
+
+  /// Migration v10 promise (takes the tasks CREATE TABLE text; added
+  /// columns appear in it after ALTER TABLE): repeat kinds are the
+  /// fixed list, interval/anchor/occurrence ranges hold, the until
+  /// date is a real date, reminder_daily is a 0/1 flag.
+  static bool isTaskRepeatV10Shape(String tasksSql) {
+    final sql = tasksSql.toUpperCase().replaceAll(RegExp(r'\s+'), ' ');
+    return sql.contains("'DAILY'") &&
+        sql.contains("'WEEKLY'") &&
+        sql.contains("'MONTHLY'") &&
+        sql.contains("'YEARLY'") &&
+        RegExp(r'REPEAT_INTERVAL\s*>=\s*1').hasMatch(sql) &&
+        RegExp(r'DATE\s*\(\s*REPEAT_UNTIL_DATE\s*\)\s*=\s*REPEAT_UNTIL_DATE')
+            .hasMatch(sql) &&
+        RegExp(r'REPEAT_MAX_COUNT\s*>=\s*1').hasMatch(sql) &&
+        RegExp(r'REPEAT_ANCHOR_DAY\s*<=\s*31').hasMatch(sql) &&
+        RegExp(r'OCCURRENCE_NUMBER\s*>=\s*1').hasMatch(sql) &&
+        RegExp(r'REMINDER_DAILY\s+IN\s*\(\s*0\s*,\s*1\s*\)').hasMatch(sql);
+  }
+
+  static Future<void> _checkTaskRepeatV10(Database db) async {
+    final sql = await _tableSql(db, 'tasks');
+    if (sql == null || !isTaskRepeatV10Shape(sql)) {
+      throw const MigrationCheckException(
+        10,
+        'the tasks table does not have the repeat structure',
       );
     }
   }

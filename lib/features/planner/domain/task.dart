@@ -25,6 +25,28 @@ enum TaskPriority {
   }
 }
 
+/// How a task repeats. Fixed list; the database only allows these codes.
+enum TaskRepeat {
+  none('none', 'No repeat', ''),
+  daily('daily', 'Daily', 'days'),
+  weekly('weekly', 'Weekly', 'weeks'),
+  monthly('monthly', 'Monthly', 'months'),
+  yearly('yearly', 'Yearly', 'years');
+
+  const TaskRepeat(this.code, this.label, this.unitPlural);
+
+  final String code;
+  final String label;
+  final String unitPlural;
+
+  static TaskRepeat fromCode(String? code) {
+    return TaskRepeat.values.firstWhere(
+      (repeat) => repeat.code == code,
+      orElse: () => TaskRepeat.none,
+    );
+  }
+}
+
 /// One task in the Planner: a thing to do, for today or another day.
 ///
 /// The due date is text 'YYYY-MM-DD' and the due time is text 'HH:MM'
@@ -42,6 +64,14 @@ class PlannerTask {
     this.dueTime,
     this.reminderMinutesBefore,
     this.completedAt,
+    this.reminderDaily = false,
+    this.repeat = TaskRepeat.none,
+    this.repeatInterval = 1,
+    this.repeatUntilDate,
+    this.repeatMaxCount,
+    this.repeatAnchorDay,
+    this.seriesId,
+    this.occurrenceNumber = 1,
   });
 
   final int id;
@@ -63,6 +93,34 @@ class PlannerTask {
 
   /// ISO-8601 moment the task was finished, or null while it is open.
   final String? completedAt;
+
+  /// "Every day until done": remind at the due time every day from the
+  /// due date until the task is completed. Mutually exclusive with
+  /// [reminderMinutesBefore] in the form.
+  final bool reminderDaily;
+
+  final TaskRepeat repeat;
+
+  /// Every N days/weeks/months/years (1 = every one).
+  final int repeatInterval;
+
+  /// Repeat end: last allowed due date ('YYYY-MM-DD'), or null.
+  final String? repeatUntilDate;
+
+  /// Repeat end: total occurrences allowed, or null. Both end fields
+  /// null means the series never ends (e.g. Somity work).
+  final int? repeatMaxCount;
+
+  /// Original day-of-month for monthly/yearly repeats, so a clamped
+  /// 31 Jan -> 28 Feb returns to 31 Mar.
+  final int? repeatAnchorDay;
+
+  /// Id of the first occurrence of this series (its own id for the
+  /// first), or null for a task that does not repeat.
+  final int? seriesId;
+
+  /// 1 for the first occurrence, 2 for the next, and so on.
+  final int occurrenceNumber;
 
   bool get isOpen => !isDone;
 }

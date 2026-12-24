@@ -33,6 +33,13 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
   TimeOfDay? _dueTime;
   TaskPriority _priority = TaskPriority.normal;
   int? _reminderMinutesBefore;
+  bool _reminderDaily = false;
+  TaskRepeat _repeat = TaskRepeat.none;
+  int _repeatInterval = 1;
+  // 'never' | 'date' | 'count'
+  String _repeatEnd = 'never';
+  DateTime? _repeatUntil;
+  final _repeatCountController = TextEditingController(text: '10');
   bool _isSaving = false;
 
   bool get _isEditing => widget.task != null;
@@ -55,6 +62,16 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
             );
       _priority = task.priority;
       _reminderMinutesBefore = task.reminderMinutesBefore;
+      _reminderDaily = task.reminderDaily;
+      _repeat = task.repeat;
+      _repeatInterval = task.repeatInterval;
+      if (task.repeatUntilDate != null) {
+        _repeatEnd = 'date';
+        _repeatUntil = AppDates.fromDb(task.repeatUntilDate!);
+      } else if (task.repeatMaxCount != null) {
+        _repeatEnd = 'count';
+        _repeatCountController.text = '${task.repeatMaxCount}';
+      }
     }
   }
 
@@ -62,6 +79,7 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
   void dispose() {
     _titleController.dispose();
     _noteController.dispose();
+    _repeatCountController.dispose();
     super.dispose();
   }
 
@@ -97,6 +115,8 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
     setState(() {
       _dueDate = null;
       _reminderMinutesBefore = null;
+      _reminderDaily = false;
+      _repeat = TaskRepeat.none;
     });
   }
 
@@ -104,7 +124,24 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
     setState(() {
       _dueTime = null;
       _reminderMinutesBefore = null;
+      _reminderDaily = false;
     });
+  }
+
+  Future<void> _pickRepeatUntil() async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final initial = (_repeatUntil == null || _repeatUntil!.isBefore(today))
+        ? (_dueDate != null && _dueDate!.isAfter(today) ? _dueDate! : today)
+        : _repeatUntil!;
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: DateTime(2000, 1, 1),
+      lastDate: DateTime(2100, 12, 31),
+      helpText: 'Repeat until this date',
+    );
+    if (picked != null) setState(() => _repeatUntil = picked);
   }
 
   Future<void> _save() async {
@@ -128,6 +165,15 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
           dueTime: dueTime,
           priority: _priority,
           reminderMinutesBefore: _reminderMinutesBefore,
+          reminderDaily: _reminderDaily,
+          repeat: _repeat,
+          repeatInterval: _repeatInterval,
+          repeatUntilDate: _repeat != TaskRepeat.none && _repeatEnd == 'date'
+              ? (_repeatUntil == null ? null : AppDates.toDb(_repeatUntil!))
+              : null,
+          repeatMaxCount: _repeat != TaskRepeat.none && _repeatEnd == 'count'
+              ? int.tryParse(_repeatCountController.text.trim())
+              : null,
         );
       } else {
         await repository.update(
@@ -138,13 +184,22 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
           dueTime: dueTime,
           priority: _priority,
           reminderMinutesBefore: _reminderMinutesBefore,
+          reminderDaily: _reminderDaily,
+          repeat: _repeat,
+          repeatInterval: _repeatInterval,
+          repeatUntilDate: _repeat != TaskRepeat.none && _repeatEnd == 'date'
+              ? (_repeatUntil == null ? null : AppDates.toDb(_repeatUntil!))
+              : null,
+          repeatMaxCount: _repeat != TaskRepeat.none && _repeatEnd == 'count'
+              ? int.tryParse(_repeatCountController.text.trim())
+              : null,
         );
       }
 
       // Saving a task WITH a reminder is the moment to ask the phone
       // for notification permission, if it has not been granted yet.
       var reminderBlocked = false;
-      if (_reminderMinutesBefore != null) {
+      if (_reminderMinutesBefore != null || _reminderDaily) {
         final permission = await ref
             .read(taskReminderServiceProvider)
             .requestPermission();
@@ -182,9 +237,14 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text('Delete "${task.title}"?'),
-        content: const Text(
-          'This permanently deletes the task. This cannot be undone. '
-          'Tip: export a backup first (Settings > Backup).',
+        content: Text(
+          task.repeat == TaskRepeat.none
+              ? 'This permanently deletes the task. This cannot be '
+                    'undone. Tip: export a backup first '
+                    '(Settings > Backup).'
+              : 'This permanently deletes this occurrence only. '
+                    'No next one will be created from it. This cannot '
+                    'be undone.',
         ),
         actions: [
           TextButton(
@@ -361,10 +421,23 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
                 children: [
                   ChoiceChip(
                     label: const Text('No reminder'),
-                    selected: _reminderMinutesBefore == null,
+                    selected: _reminderMinutesBefore == null && !_reminderDaily,
                     onSelected: _isSaving
                         ? null
-                        : (_) => setState(() => _reminderMinutesBefore = null),
+                        : (_) => setState(() {
+                            _reminderMinutesBefore = null;
+                            _reminderDaily = false;
+                          }),
+                  ),
+                  ChoiceChip(
+                    label: const Text('Every day until done'),
+                    selected: _reminderDaily,
+                    onSelected: (_isSaving || !_canRemind)
+                        ? null
+                        : (_) => setState(() {
+                            _reminderDaily = true;
+                            _reminderMinutesBefore = null;
+                          }),
                   ),
                   for (final minutes in TaskReminderOptions.minutes)
                     ChoiceChip(
@@ -372,12 +445,148 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
                       selected: _reminderMinutesBefore == minutes,
                       onSelected: (_isSaving || !_canRemind)
                           ? null
-                          : (_) => setState(
-                              () => _reminderMinutesBefore = minutes,
-                            ),
+                          : (_) => setState(() {
+                              _reminderMinutesBefore = minutes;
+                              _reminderDaily = false;
+                            }),
                     ),
                 ],
               ),
+              const SizedBox(height: 16),
+              Text('Repeat', style: theme.textTheme.titleSmall),
+              const SizedBox(height: 8),
+              if (_dueDate == null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    'Choose a due date first: that is the first day '
+                    'the task happens, then it can repeat.',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final repeat in TaskRepeat.values)
+                    ChoiceChip(
+                      label: Text(repeat.label),
+                      selected: _repeat == repeat,
+                      onSelected:
+                          (_isSaving ||
+                              (repeat != TaskRepeat.none && _dueDate == null))
+                          ? null
+                          : (_) => setState(() => _repeat = repeat),
+                    ),
+                ],
+              ),
+              if (_repeat != TaskRepeat.none) ...[
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    const Text('Every'),
+                    IconButton(
+                      icon: const Icon(Icons.remove_circle_outline),
+                      tooltip: 'Less often',
+                      onPressed: _isSaving || _repeatInterval <= 1
+                          ? null
+                          : () => setState(() => _repeatInterval--),
+                    ),
+                    Text(
+                      '$_repeatInterval',
+                      style: theme.textTheme.titleMedium,
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.add_circle_outline),
+                      tooltip: 'More often',
+                      onPressed: _isSaving || _repeatInterval >= 365
+                          ? null
+                          : () => setState(() => _repeatInterval++),
+                    ),
+                    Text(
+                      _repeatInterval == 1
+                          ? _repeat.unitPlural.substring(
+                              0,
+                              _repeat.unitPlural.length - 1,
+                            )
+                          : _repeat.unitPlural,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text('Ends', style: theme.textTheme.titleSmall),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    ChoiceChip(
+                      label: const Text('Never ends'),
+                      selected: _repeatEnd == 'never',
+                      onSelected: _isSaving
+                          ? null
+                          : (_) => setState(() => _repeatEnd = 'never'),
+                    ),
+                    ChoiceChip(
+                      label: const Text('On a date'),
+                      selected: _repeatEnd == 'date',
+                      onSelected: _isSaving
+                          ? null
+                          : (_) => setState(() => _repeatEnd = 'date'),
+                    ),
+                    ChoiceChip(
+                      label: const Text('After times'),
+                      selected: _repeatEnd == 'count',
+                      onSelected: _isSaving
+                          ? null
+                          : (_) => setState(() => _repeatEnd = 'count'),
+                    ),
+                  ],
+                ),
+                if (_repeatEnd == 'date') ...[
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: _isSaving ? null : _pickRepeatUntil,
+                    icon: const Icon(Icons.event_outlined),
+                    label: Text(
+                      _repeatUntil == null
+                          ? 'Choose end date'
+                          : 'Until ${AppDates.display(_repeatUntil!)}',
+                    ),
+                  ),
+                ],
+                if (_repeatEnd == 'count') ...[
+                  const SizedBox(height: 8),
+                  TextFormField(
+                    controller: _repeatCountController,
+                    enabled: !_isSaving,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'How many times in total?',
+                      border: OutlineInputBorder(),
+                    ),
+                    validator: (value) {
+                      if (_repeat == TaskRepeat.none || _repeatEnd != 'count') {
+                        return null;
+                      }
+                      final count = int.tryParse((value ?? '').trim());
+                      return (count == null || count < 1)
+                          ? 'Enter 1 or more'
+                          : null;
+                    },
+                  ),
+                ],
+                const SizedBox(height: 8),
+                Text(
+                  'Ticking this task done creates the next one. '
+                  'Editing changes this one only.',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
               const SizedBox(height: 24),
               FilledButton(
                 onPressed: _isSaving ? null : _save,

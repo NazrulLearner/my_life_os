@@ -164,6 +164,39 @@ class TaskReminderPlanner {
     for (var i = 0; i < maxScheduled; i++) baseId + i,
   ];
 
+  /// How many future days of "every day until done" reminders are
+  /// scheduled at once. Every app open / task change re-plans, so the
+  /// window keeps rolling forward; 14 days covers a phone left alone.
+  static const int dailyReminderDays = 14;
+
+  /// The next [dailyReminderDays] reminder moments for an
+  /// every-day-until-done task: at the due time, starting on the due
+  /// date (never before it), skipping moments already past. Empty
+  /// when the task is done or has no due date/time.
+  static List<DateTime> dailyReminderAts(PlannerTask task, DateTime now) {
+    final dueDate = task.dueDate;
+    final dueTime = task.dueTime;
+    if (task.isDone ||
+        !task.reminderDaily ||
+        dueDate == null ||
+        dueTime == null) {
+      return const [];
+    }
+    final hour = int.parse(dueTime.substring(0, 2));
+    final minute = int.parse(dueTime.substring(3, 5));
+    final dueDay = AppDates.fromDb(dueDate);
+    var day = DateTime(dueDay.year, dueDay.month, dueDay.day);
+    final today = DateTime(now.year, now.month, now.day);
+    if (day.isBefore(today)) day = today;
+    final result = <DateTime>[];
+    while (result.length < dailyReminderDays) {
+      final at = DateTime(day.year, day.month, day.day, hour, minute);
+      if (at.isAfter(now)) result.add(at);
+      day = DateTime(day.year, day.month, day.day + 1);
+    }
+    return result;
+  }
+
   /// The notifications to schedule for [tasks] as of [now]. Past
   /// reminders are never scheduled.
   static List<ReminderRequest> plan({
@@ -172,6 +205,12 @@ class TaskReminderPlanner {
   }) {
     final upcoming = <({PlannerTask task, DateTime at})>[];
     for (final task in tasks) {
+      if (task.reminderDaily) {
+        for (final at in dailyReminderAts(task, now)) {
+          upcoming.add((task: task, at: at));
+        }
+        continue;
+      }
       final at = TaskPlan.reminderAt(task);
       if (at == null || !at.isAfter(now)) continue;
       upcoming.add((task: task, at: at));

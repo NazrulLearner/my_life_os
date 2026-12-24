@@ -588,20 +588,56 @@ Phone test additions (before app lock):
     the name is remembered. Try All work and a previous month:
     preview and totals follow.
 
+## Task repeat + daily reminder (2026-12-24, schema v10)
+
+- Repeat: none/daily/weekly/monthly/yearly, every N (stepper), ends
+  never / on a date / after N times. Due date = first occurrence.
+  Ticking done creates the next occurrence in the same transaction;
+  late completion skips missed slots (next is the first slot after
+  the completion day, skipped slots count toward "after N times").
+  Monthly/yearly keep the anchor day (31 Jan -> 28/29 Feb -> 31 Mar;
+  29 Feb -> 28 Feb -> 29 Feb in leap years). Un-ticking removes the
+  auto-created next only if still open and untouched; an edited next
+  is kept and re-ticking creates no duplicate. Editing changes this
+  occurrence only; deleting an occurrence ends its chain (no next
+  is created from it).
+- Reminder adds "Every day until done": at the due time every day
+  from the due date until completed; 14 future days are scheduled
+  at once and re-planned on app open and every task change.
+- Schema v10 additive columns on tasks; backup includes them,
+  older backups restore with no repeat, poisoned rows refused.
+
+Phone test additions (before app lock):
+
+37. Planner > Add task: title, due date today, time a few minutes
+    ahead, Repeat Daily, Ends Never, Reminder "Every day until
+    done". Save: list shows the repeat label; the reminder arrives
+    at the time. Tick it done: tomorrow's copy appears by itself.
+    Un-tick: tomorrow's copy goes away.
+38. Add a monthly task due 31 Jan (or edit a test one): tick done,
+    next is 28/29 Feb; tick that, next returns to 31 Mar. Add a
+    weekly task ending after 2 times: after the 2nd tick, no new
+    copy appears.
+39. Leave an every-day-reminder task open past its time: it reminds
+    again next day at the same time; tick it done and the daily
+    reminders stop. Export a backup, delete the test tasks,
+    restore: repeat tasks come back with their repeat settings.
+
+
 ## App lock phone test additions (2026-12-21) — do these LAST
 
-Only after items 1-36, and export a fresh backup first (item 2):
+Only after items 1-39, and export a fresh backup first (item 2):
 
-37. Settings > App lock shows Off. Turn it on: read the warning,
+40. Settings > App lock shows Off. Turn it on: read the warning,
     choose a PIN you remember (try 1234 once: it must refuse),
     enter it twice. Lock now: PIN pad covers the app; wrong PIN is
     refused, right PIN opens. Fingerprint prompt appears / the
     fingerprint button works (if enrolled on the phone).
-38. Close the app fully and reopen: PIN/fingerprint asked before any
+41. Close the app fully and reopen: PIN/fingerprint asked before any
     data shows. Switch to another app and back within the chosen
     time: no PIN; wait past it (or set Immediately): PIN asked.
     Recent-apps preview shows a plain cover, not money data.
-39. Change PIN (old PIN asked first), lock and unlock with the new
+42. Change PIN (old PIN asked first), lock and unlock with the new
     PIN. Then turn app lock off (PIN asked) and confirm the app
     opens without a PIN again. Leave it on or off as you prefer.
 

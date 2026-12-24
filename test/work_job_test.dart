@@ -184,7 +184,7 @@ void main() {
   });
 
   test('migration v9 shape check accepts the real SQL, refuses broken', () {
-    final v9 = Migrations.all.last;
+    final v9 = Migrations.all.firstWhere((m) => m.version == 9);
     expect(v9.version, 9);
     final jobsSql = v9.statements.first;
     const entriesSql =

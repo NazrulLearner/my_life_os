@@ -73,8 +73,12 @@ Built and working:
   (Bangla text opens correctly). Transfers and future-dated entries
   are not counted; money sent home counts once
 - **Planner** — tasks grouped Overdue / Today / Upcoming / No date /
-  Done, quick-add for today, due date + time, priority, and reminder
-  notifications (at the time / 15 min / 1 hour / 1 day before)
+  Done, quick-add for today, due date + time, priority, reminder
+  notifications (at the time / 15 min / 1 hour / 1 day before, or
+  every day until done), and repeating tasks (daily / weekly /
+  monthly / yearly, every N, ending never / on a date / after N
+  times; ticking one done creates the next, late completion skips
+  missed slots, monthly 31st clamps to Feb then returns)
 - **Home dashboard** — calm and visual: greeting and date, big
   total balance (account breakdown folds away), four quick actions
   (Expense / Income / Task / Remittance), one Today card (only what

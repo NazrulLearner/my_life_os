@@ -195,6 +195,16 @@ class BackupFile {
       'is_done',
       'completed_at',
       'reminder_minutes_before',
+      // Schema v10 repeat columns. A backup made before v10 simply
+      // has none of these; restore fills the defaults.
+      'reminder_daily',
+      'repeat_kind',
+      'repeat_interval',
+      'repeat_until_date',
+      'repeat_max_count',
+      'repeat_anchor_day',
+      'series_id',
+      'occurrence_number',
       'created_at',
       'updated_at',
     ],
@@ -635,6 +645,49 @@ class BackupFile {
                 row['due_date'] == null ||
                 row['due_time'] == null)) {
           _damaged(table, 'reminder_minutes_before');
+        }
+        // Repeat fields (v10): absent in older backups = no repeat.
+        final repeatKind = row['repeat_kind'];
+        if (repeatKind != null &&
+            (repeatKind is! String ||
+                !const {
+                  'none',
+                  'daily',
+                  'weekly',
+                  'monthly',
+                  'yearly',
+                }.contains(repeatKind))) {
+          _damaged(table, 'repeat_kind');
+        }
+        final repeats = repeatKind != null && repeatKind != 'none';
+        if (repeats && row['due_date'] == null) {
+          _damaged(table, 'repeat_kind');
+        }
+        _optionalInt(table, row, 'repeat_interval', min: 1);
+        final interval = row['repeat_interval'];
+        if (interval is int && interval > 365) {
+          _damaged(table, 'repeat_interval');
+        }
+        _optionalDate(table, row, 'repeat_until_date');
+        _optionalInt(table, row, 'repeat_max_count', min: 1);
+        if (row['repeat_until_date'] != null &&
+            row['repeat_max_count'] != null) {
+          _damaged(table, 'repeat_max_count');
+        }
+        _optionalInt(table, row, 'repeat_anchor_day', min: 1);
+        final anchor = row['repeat_anchor_day'];
+        if (anchor is int && anchor > 31) {
+          _damaged(table, 'repeat_anchor_day');
+        }
+        _optionalInt(table, row, 'series_id', min: 1);
+        _optionalInt(table, row, 'occurrence_number', min: 1);
+        final daily = row['reminder_daily'];
+        if (daily != null && daily != 0 && daily != 1) {
+          _damaged(table, 'reminder_daily');
+        }
+        if (daily == 1 &&
+            (row['due_date'] == null || row['due_time'] == null)) {
+          _damaged(table, 'reminder_daily');
         }
         _timestamps(table, row);
       case 'work_jobs':

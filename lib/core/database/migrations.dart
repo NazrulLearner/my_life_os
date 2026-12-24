@@ -33,6 +33,7 @@ class Migrations {
     _v7,
     _v8,
     _v9,
+    _v10,
   ];
 
   static int get latestVersion => all.last.version;
@@ -689,6 +690,63 @@ ALTER TABLE work_entries
   ADD COLUMN job_id INTEGER REFERENCES work_jobs (id) ON DELETE RESTRICT
 ''',
       'CREATE INDEX idx_work_entries_job ON work_entries (job_id)',
+    ],
+  );
+
+  // ---------------------------------------------------------------------
+  // Version 10: planner task repeat + daily reminder
+  //
+  // Additive columns on tasks only. repeat_kind none/daily/weekly/
+  // monthly/yearly with an interval (every N), an end (until date OR
+  // max occurrences OR neither = never ends), the anchor day so
+  // 31 Jan -> 28 Feb -> 31 Mar, a series id (first occurrence's id)
+  // and the occurrence number. reminder_daily = "every day until
+  // done" at the due time. Existing rows get none/1/never defaults
+  // and keep working unchanged.
+  //
+  // SAFETY: only ADD COLUMN with defaults; no data is touched.
+  // ---------------------------------------------------------------------
+  static const Migration _v10 = Migration(
+    version: 10,
+    description:
+        'Planner: task repeat (daily/weekly/monthly/yearly) '
+        'and every-day-until-done reminder',
+    statements: [
+      '''
+ALTER TABLE tasks ADD COLUMN repeat_kind TEXT NOT NULL DEFAULT 'none'
+  CHECK (repeat_kind IN ('none', 'daily', 'weekly', 'monthly', 'yearly'))
+''',
+      '''
+ALTER TABLE tasks ADD COLUMN repeat_interval INTEGER NOT NULL DEFAULT 1
+  CHECK (repeat_interval >= 1 AND repeat_interval <= 365)
+''',
+      '''
+ALTER TABLE tasks ADD COLUMN repeat_until_date TEXT CHECK (
+  repeat_until_date IS NULL
+  OR (repeat_until_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+      AND date(repeat_until_date) IS NOT NULL
+      AND date(repeat_until_date) = repeat_until_date)
+)
+''',
+      '''
+ALTER TABLE tasks ADD COLUMN repeat_max_count INTEGER
+  CHECK (repeat_max_count IS NULL OR repeat_max_count >= 1)
+''',
+      '''
+ALTER TABLE tasks ADD COLUMN repeat_anchor_day INTEGER
+  CHECK (repeat_anchor_day IS NULL
+         OR (repeat_anchor_day >= 1 AND repeat_anchor_day <= 31))
+''',
+      'ALTER TABLE tasks ADD COLUMN series_id INTEGER',
+      '''
+ALTER TABLE tasks ADD COLUMN occurrence_number INTEGER NOT NULL DEFAULT 1
+  CHECK (occurrence_number >= 1)
+''',
+      '''
+ALTER TABLE tasks ADD COLUMN reminder_daily INTEGER NOT NULL DEFAULT 0
+  CHECK (reminder_daily IN (0, 1))
+''',
+      'CREATE INDEX idx_tasks_series ON tasks (series_id)',
     ],
   );
 }

@@ -8,6 +8,7 @@ import '../../../../routing/app_routes.dart';
 import '../../data/task_repository.dart';
 import '../../domain/task.dart';
 import '../../domain/task_plan.dart';
+import '../../domain/task_repeat.dart';
 import '../providers/task_provider.dart';
 
 /// The Planner tab: everything to do, grouped Overdue / Today /
@@ -79,9 +80,14 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text('Delete "${task.title}"?'),
-        content: const Text(
-          'This permanently deletes the task. This cannot be undone. '
-          'Tip: export a backup first (Settings > Backup).',
+        content: Text(
+          task.repeat == TaskRepeat.none
+              ? 'This permanently deletes the task. This cannot be '
+                    'undone. Tip: export a backup first '
+                    '(Settings > Backup).'
+              : 'This permanently deletes this occurrence only. '
+                    'No next one will be created from it. This cannot '
+                    'be undone.',
         ),
         actions: [
           TextButton(
@@ -249,9 +255,13 @@ class _TaskTile extends StatelessWidget {
     final theme = Theme.of(context);
     final dueLabel = TaskPlan.dueLabel(task, today);
     final note = task.note;
+    final repeatLabel = TaskRepeatPlan.label(task);
     final subtitleParts = <String>[
       ?dueLabel,
-      if (task.reminderMinutesBefore != null)
+      if (repeatLabel != null) '↻ $repeatLabel',
+      if (task.reminderDaily)
+        'Reminder: every day until done'
+      else if (task.reminderMinutesBefore != null)
         'Reminder: ${TaskReminderOptions.label(task.reminderMinutesBefore)}',
       if (note != null && note.isNotEmpty) note,
     ];
