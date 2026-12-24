@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:my_life_os/features/backup/domain/backup_file.dart';
+import 'package:my_life_os/features/settings/domain/savings_reminder_settings.dart';
 
 Map<String, List<Map<String, Object?>>> sampleTables() => {
   'app_settings': [
@@ -331,6 +332,64 @@ void main() {
         ),
         throwsA(isA<BackupException>()),
         reason: missing,
+      );
+    }
+  });
+
+  // Regression 2026-12-24: duty_slip_employee_name was written to
+  // app_settings but missing from the backup validator, so a real
+  // backup exported on the phone could not be restored.
+  test('every app_settings key the app writes round-trips', () {
+    final tables = sampleTables();
+    tables['app_settings'] = [
+      {'key': SettingKeys.currency, 'value': 'QAR'},
+      {'key': SettingKeys.savingsRemindersEnabled, 'value': '1'},
+      {'key': SettingKeys.savingsReminderTime, 'value': '09:00'},
+      {'key': SettingKeys.dutySlipEmployeeName, 'value': 'Nazrul'},
+    ];
+    // Guard: this test must cover every known key, so a future key
+    // added to SettingKeys.all fails here until it is exercised.
+    expect(
+      tables['app_settings']!.map((row) => row['key']).toSet(),
+      SettingKeys.all,
+    );
+    final text = BackupFile.encode(
+      exportedAt: DateTime.utc(2026, 12, 24, 19, 27),
+      databaseSchemaVersion: 10,
+      tables: tables,
+    );
+    final backup = BackupFile.decode(text, appSchemaVersion: 10);
+    expect(backup.tables['app_settings'], hasLength(4));
+    expect(backup.tables['app_settings']!.last['value'], 'Nazrul');
+  });
+
+  test('refuses unknown or poisoned app_settings values', () {
+    final cases = <String, Map<String, Object?>>{
+      'unknown key': {'key': 'evil_key', 'value': 'x'},
+      'bad currency': {'key': SettingKeys.currency, 'value': 'QATAR!'},
+      'bad enabled flag': {
+        'key': SettingKeys.savingsRemindersEnabled,
+        'value': 'yes',
+      },
+      'bad reminder time': {
+        'key': SettingKeys.savingsReminderTime,
+        'value': '24:00',
+      },
+      'name too long': {
+        'key': SettingKeys.dutySlipEmployeeName,
+        'value': 'x' * 201,
+      },
+    };
+    for (final entry in cases.entries) {
+      final tables = sampleTables();
+      tables['app_settings'] = [entry.value];
+      expect(
+        () => BackupFile.decode(
+          sampleBackup(schemaVersion: 10, tables: tables),
+          appSchemaVersion: 10,
+        ),
+        throwsA(isA<BackupException>()),
+        reason: entry.key,
       );
     }
   });

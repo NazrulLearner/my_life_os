@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import '../../settings/domain/savings_reminder_settings.dart';
+
 /// A backup file could not be used. The message is safe to show to the
 /// person: it explains the problem in plain words.
 class BackupException implements Exception {
@@ -519,16 +521,26 @@ class BackupFile {
     // Identity: every table except app_settings is keyed by a positive
     // whole-number id, and links between rows depend on it.
     if (table == 'app_settings') {
-      const knownKeys = {
-        'currency',
-        'savings_reminders_enabled',
-        'savings_reminder_time',
-      };
+      // Exactly the keys the app writes (SettingKeys.all). An unknown
+      // key means the file was not written by this app.
       final key = row['key'];
-      if (key is! String || !knownKeys.contains(key)) {
+      if (key is! String || !SettingKeys.all.contains(key)) {
         _damaged(table, 'key');
       }
-      if (row['value'] is! String) _damaged(table, 'value');
+      final value = row['value'];
+      if (value is! String) _damaged(table, 'value');
+      // Each known key has one shape; anything else is poisoned.
+      final validValue = switch (key) {
+        SettingKeys.currency => RegExp(r'^[A-Za-z]{3}$').hasMatch(value),
+        SettingKeys.savingsRemindersEnabled => value == '0' || value == '1',
+        SettingKeys.savingsReminderTime => RegExp(
+          r'^([01]\d|2[0-3]):[0-5]\d$',
+        ).hasMatch(value),
+        // A person's name as typed (may be empty = use the default).
+        SettingKeys.dutySlipEmployeeName => value.length <= 200,
+        _ => false,
+      };
+      if (!validValue) _damaged(table, 'value');
       _optionalTimestamp(table, row, 'updated_at');
       return;
     }
