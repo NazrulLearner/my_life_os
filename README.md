@@ -51,6 +51,17 @@ Built and working:
   / still owed and next pay date; a red line warns when pay day is
   reached and money is still owed. Finished jobs can be archived
   (and unarchived); delete is only for jobs with no entries
+- **Duty-slip export** — Work > Export slip (or the slip icon on a
+  job): choose job / all work / no job, month, and a named format —
+  Format 1 Monthly Duty Slip (full month in two columns: 31 days =
+  16+15, 30 = 15+15, 29 = 15+14, 28 = 15+13), Format 2 Salary
+  Card, Format 3 Work Summary — preview it, then share as PDF or
+  Excel (CSV). Formats live in a registry
+  (lib/features/work/domain/slip_formats.dart): adding a Format 4
+  later is one registry entry + one preview builder + one PDF
+  builder. Status is never invented: duty entry = Present, Friday
+  with no entry = Holiday, other days = —. Your name on the slip
+  is editable and remembered
 - **Monthly report** — the whole month in one place (Finance >
   Monthly, or tap the home This-month card): income / expense / net per
   currency (currencies are never added together), expense and income

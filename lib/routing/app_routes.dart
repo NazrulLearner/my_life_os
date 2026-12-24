@@ -64,4 +64,7 @@ class AppRoutes {
   /// Add / edit a job profile, and one job's detail/summary.
   static const String workJobForm = '/work/job-form';
   static const String workJobDetail = '/work/job';
+
+  /// Duty-slip export: choose job, month and a named format.
+  static const String workSlipExport = '/work/slip-export';
 }

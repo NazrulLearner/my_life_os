@@ -122,7 +122,16 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
     final monthLabel = BudgetMonth.tryParse(_monthKey)!.label;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Work')),
+      appBar: AppBar(
+        title: const Text('Work'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.receipt_long),
+            tooltip: 'Export slip',
+            onPressed: () => context.push(AppRoutes.workSlipExport),
+          ),
+        ],
+      ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _openForm(kind: WorkKind.extra),
         icon: const Icon(Icons.add),

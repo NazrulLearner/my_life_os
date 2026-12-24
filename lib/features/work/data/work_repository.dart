@@ -105,6 +105,29 @@ ORDER BY last_work DESC, person_name
     );
   }
 
+  /// Employee name printed on duty slips (app_settings, so it is
+  /// included in backups). Defaults to 'Nazrul'.
+  Future<String> getSlipEmployeeName() async {
+    final db = await _appDatabase.database;
+    final rows = await db.query(
+      'app_settings',
+      where: 'key = ?',
+      whereArgs: ['duty_slip_employee_name'],
+      limit: 1,
+    );
+    if (rows.isEmpty) return 'Nazrul';
+    final value = (rows.first['value'] as String?)?.trim() ?? '';
+    return value.isEmpty ? 'Nazrul' : value;
+  }
+
+  Future<void> setSlipEmployeeName(String name) async {
+    final db = await _appDatabase.database;
+    await db.insert('app_settings', {
+      'key': 'duty_slip_employee_name',
+      'value': name.trim(),
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
   // -------------------------------------------------------------------
   // Job / company profiles (schema v9): entered once when work starts.
   // -------------------------------------------------------------------

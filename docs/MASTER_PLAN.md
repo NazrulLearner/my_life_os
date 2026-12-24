@@ -534,7 +534,7 @@ rates NULL = unknown, never assumed) and work_entries.job_id
   Monthly report are unchanged.
 
 Phone test additions (before app lock; the merged list is now
-36 items, app lock renumbered 34-36 and stays LAST):
+39 items, app lock renumbered 37-39 and stays LAST):
 
 31. Work > Add job: company only saves. Add a second job with
     site, contact name + phone, per-day rate, weekly pay on
@@ -553,20 +553,55 @@ Phone test additions (before app lock; the merged list is now
     page show the red pay-due line. Backup export -> delete the
     test job entries -> restore: job and links come back.
 
+## Duty-slip export (2026-12-24) — named format registry
+
+- Format registry (domain/slip_formats.dart): id + number + name +
+  description per format; export screen lists formats from it, so
+  adding Format 4 later = one registry entry + one preview builder
+  (widgets/slip_preview.dart) + one PDF builder
+  (data/duty_slip_pdf.dart). Shipped: Format 1 Monthly Duty Slip
+  (maroon, English only, two day columns; split 31=16+15, 30=15+15,
+  29=15+14, 28=15+13), Format 2 Salary Card (navy/gold),
+  Format 3 Work Summary (green, big numbers).
+- Export flow: Work app-bar slip icon (or job detail) > name
+  (editable, remembered in app_settings, default Nazrul), job /
+  all work / no job, month prev/next, format picker, live preview,
+  Share PDF (A4 one page, pdf package, cache file via share_plus,
+  duty-slip_YYYY-MM_formatN.pdf) or Share Excel (CSV with BOM,
+  duty-slip_YYYY-MM_formatN.csv). No new Android permission, still
+  no INTERNET permission.
+- Data honesty: Present only from a real duty entry, Friday with
+  no entry = Holiday, other no-entry days = —; amount = promised,
+  falling back to the job rate calculation; paid/due from receipts.
+
+Phone test additions (before app lock):
+
+34. Work > Export slip: pick your job and this month. Format 1
+    preview shows the month in two columns (31-day month: 16 left,
+    15 right), Present only on duty days, Holiday on Fridays with
+    no duty, — elsewhere; totals match the Work screen.
+35. Switch Format 2 and Format 3: preview changes, numbers stay
+    the same. Share PDF to your own WhatsApp/Drive: file opens,
+    one page, same design. Share Excel (CSV): opens in Excel with
+    day rows and totals.
+36. Change the name on the slip, share once, leave and come back:
+    the name is remembered. Try All work and a previous month:
+    preview and totals follow.
+
 ## App lock phone test additions (2026-12-21) — do these LAST
 
-Only after items 1-33, and export a fresh backup first (item 2):
+Only after items 1-36, and export a fresh backup first (item 2):
 
-34. Settings > App lock shows Off. Turn it on: read the warning,
+37. Settings > App lock shows Off. Turn it on: read the warning,
     choose a PIN you remember (try 1234 once: it must refuse),
     enter it twice. Lock now: PIN pad covers the app; wrong PIN is
     refused, right PIN opens. Fingerprint prompt appears / the
     fingerprint button works (if enrolled on the phone).
-35. Close the app fully and reopen: PIN/fingerprint asked before any
+38. Close the app fully and reopen: PIN/fingerprint asked before any
     data shows. Switch to another app and back within the chosen
     time: no PIN; wait past it (or set Immediately): PIN asked.
     Recent-apps preview shows a plain cover, not money data.
-36. Change PIN (old PIN asked first), lock and unlock with the new
+39. Change PIN (old PIN asked first), lock and unlock with the new
     PIN. Then turn app lock off (PIN asked) and confirm the app
     opens without a PIN again. Leave it on or off as you prefer.
 

@@ -34,7 +34,17 @@ class WorkJobDetailScreen extends ConsumerWidget {
       orElse: () => job,
     );
     return Scaffold(
-      appBar: AppBar(title: Text(current.company)),
+      appBar: AppBar(
+        title: Text(current.company),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.receipt_long),
+            tooltip: 'Export slip',
+            onPressed: () =>
+                context.push(AppRoutes.workSlipExport, extra: current),
+          ),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
