@@ -229,7 +229,12 @@ class HomeMoreTiles extends StatelessWidget {
         const SizedBox(height: 12),
         LayoutBuilder(
           builder: (context, box) {
-            final tileWidth = (box.maxWidth - 12) / 2;
+            // At startup the viewport can report width 0 for a frame;
+            // never hand SizedBox a negative width.
+            final tileWidth = ((box.maxWidth - 12) / 2).clamp(
+              0.0,
+              double.infinity,
+            );
             return Wrap(
               spacing: 12,
               runSpacing: 12,
