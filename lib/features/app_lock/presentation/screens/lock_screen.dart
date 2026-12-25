@@ -127,10 +127,16 @@ class _LockScreenState extends ConsumerState<LockScreen> {
                   onChanged: (pin) => setState(() => _pin = pin),
                   onSubmit: _submit,
                   extraKey: state.settings.biometricEnabled
-                      ? IconButton(
-                          tooltip: 'Unlock with fingerprint',
-                          onPressed: _busy ? null : _tryBiometric,
-                          icon: const Icon(Icons.fingerprint, size: 36),
+                      // No tooltip: this screen sits above the
+                      // Navigator with no Overlay ancestor (see
+                      // PinPad), and Tooltip would throw.
+                      ? Semantics(
+                          button: true,
+                          label: 'Unlock with fingerprint',
+                          child: IconButton(
+                            onPressed: _busy ? null : _tryBiometric,
+                            icon: const Icon(Icons.fingerprint, size: 36),
+                          ),
                         )
                       : null,
                 ),

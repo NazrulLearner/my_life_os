@@ -84,10 +84,17 @@ class PinPad extends StatelessWidget {
             SizedBox(
               width: 84,
               height: 72,
-              child: IconButton(
-                tooltip: 'Delete digit',
-                onPressed: enabled && pin.isNotEmpty ? _backspace : null,
-                icon: const Icon(Icons.backspace_outlined, size: 28),
+              // No tooltip: the lock screen is drawn above the
+              // Navigator (MaterialApp.builder), where there is no
+              // Overlay ancestor and Tooltip throws "No Overlay
+              // widget found", painting a red error box here.
+              child: Semantics(
+                button: true,
+                label: 'Delete digit',
+                child: IconButton(
+                  onPressed: enabled && pin.isNotEmpty ? _backspace : null,
+                  icon: const Icon(Icons.backspace_outlined, size: 28),
+                ),
               ),
             ),
           ],
