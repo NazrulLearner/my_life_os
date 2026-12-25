@@ -690,3 +690,42 @@ card tap, not a "Reports" link). New checks worth adding when
 the sheet is next revised: Today card calm/attention states,
 tile summaries match their screens, Finance three groups open
 the right screens, dark mode + largest font on Home/Finance.
+
+## Identity batch (2026-12-25)
+
+- Application ID + namespace changed from the template
+  `com.example.my_life_os` to **`app.nazrul.mylifeos`** (owner's
+  choice); `MainActivity.kt` moved to
+  `android/app/src/main/kotlin/app/nazrul/mylifeos/`. Android treats
+  this as a new app, so it is done before real data: uninstall the
+  old test install, install fresh, restore a backup if needed.
+  Backup folder is now
+  `Android/data/app.nazrul.mylifeos/files/backups`.
+- Release signing wired in `android/app/build.gradle.kts`: reads
+  `android/key.properties` (`storeFile`/`storePassword`/`keyAlias`/
+  `keyPassword`) when present, otherwise falls back to the debug key
+  for testing only. `key.properties`, `*.jks`, `*.keystore` are
+  git-ignored (root + `android/.gitignore`) — the key is created
+  once by the owner with `keytool` (steps in README), kept safe
+  outside the repo, never committed. Losing it blocks updates.
+- `pubspec.yaml` description replaced with a proper one; version
+  stays `1.0.0+1`.
+
+## Old Finance Reports removed (2026-12-25)
+
+- The old Finance Reports screen summed every currency together and
+  labelled the total QAR, so any BDT figures made its totals wrong.
+  Owner chose removal over fixing it: Monthly Report (per-currency)
+  is now the only report.
+- Removed: Finance Reports shortcut tile, Accounts app-bar icon,
+  `/finance/reports` route, `finance_reports_screen.dart`, and the
+  now-unused `finance_report_repository.dart`,
+  `finance_report_provider.dart`, `finance_report.dart`,
+  `finance_dashboard_provider.dart`, `income_sources_card.dart`,
+  `insights_card.dart`, plus `FinanceInsights.build` and its tests.
+- The Finance tab's this-month card now reads Monthly Report totals
+  and shows income / expense / net per currency, never summed.
+  Monthly Report itself is unchanged.
+
+## Cleanup (2026-12-25)
+Removed unreferenced widgets (old home cards, progress/status/today-tasks cards, finance budget/savings dashboard cards, ComingSoon screen), stray root file `5.0.0`, and unused direct dependencies `cupertino_icons` + `intl` (intl remains transitive via other packages). No logic/design/UI change; analyze 0 errors/warnings, 362 tests pass.

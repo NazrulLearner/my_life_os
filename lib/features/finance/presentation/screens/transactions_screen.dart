@@ -11,7 +11,7 @@ import '../../data/transaction_repository.dart';
 import '../../domain/finance_transaction.dart';
 import '../../domain/transaction_type.dart';
 import '../providers/account_provider.dart';
-import '../providers/finance_report_provider.dart';
+import '../providers/monthly_report_provider.dart';
 import '../providers/transaction_provider.dart';
 import '../widgets/transaction_tile.dart';
 
@@ -125,7 +125,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
       await context.push(AppRoutes.transactionForm, extra: item);
       if (mounted) {
         ref.invalidate(transactionsProvider);
-        ref.invalidate(financeReportProvider);
+        ref.invalidate(monthlyReportProvider);
       }
     } else if (action == 'delete') {
       await _confirmDelete(item);
@@ -162,7 +162,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
       await ref.read(transactionRepositoryProvider).delete(item.id);
       ref.invalidate(transactionsProvider);
       ref.invalidate(accountsProvider);
-      ref.invalidate(financeReportProvider);
+      ref.invalidate(monthlyReportProvider);
       if (!mounted) return;
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text('Transaction deleted')));

@@ -7,6 +7,7 @@ import 'package:sqflite/sqflite.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/database/migrations.dart';
+import '../domain/backup_encryption.dart';
 import '../domain/backup_file.dart';
 
 /// One backup file found in the backup folder.
@@ -15,11 +16,22 @@ class BackupFileInfo {
     required this.file,
     required this.modifiedAt,
     required this.sizeBytes,
+    this.recordCount,
+    this.isPasswordProtected = false,
   });
 
   final File file;
   final DateTime modifiedAt;
   final int sizeBytes;
+
+  /// Records inside, when the file could be read; null for a damaged
+  /// or unreadable file (the row then shows date and size only).
+  final int? recordCount;
+
+  /// True when the file is an encrypted envelope; the row then shows
+  /// "Password protected" instead of a record count (the count is
+  /// inside the encryption and cannot be read without the password).
+  final bool isPasswordProtected;
 
   String get name => p.basename(file.path);
 }
@@ -27,10 +39,15 @@ class BackupFileInfo {
 /// What an export produced, so the screen can tell the person where the
 /// file went and how much data is in it.
 class ExportResult {
-  const ExportResult({required this.file, required this.totalRows});
+  const ExportResult({
+    required this.file,
+    required this.totalRows,
+    this.isPasswordProtected = false,
+  });
 
   final File file;
   final int totalRows;
+  final bool isPasswordProtected;
 }
 
 /// Exports all user data to a JSON file and restores it back.
@@ -43,11 +60,24 @@ class ExportResult {
 /// `backup_transfer_service.dart`; both end up back here, so there is
 /// only one preview/restore path.
 class BackupRepository {
-  BackupRepository(this._appDatabase);
+  BackupRepository(this._appDatabase, {Future<Directory> Function()? folder})
+    : _folderOverride = folder;
 
   final AppDatabase _appDatabase;
 
+  /// Test seam: where the backup folder is. Null on the phone, where
+  /// the folder comes from path_provider below.
+  final Future<Directory> Function()? _folderOverride;
+
   Future<Directory> backupFolder() async {
+    final override = _folderOverride;
+    if (override != null) {
+      final folder = await override();
+      if (!await folder.exists()) {
+        await folder.create(recursive: true);
+      }
+      return folder;
+    }
     Directory base;
     try {
       // Android only; throws on other platforms.
@@ -65,7 +95,12 @@ class BackupRepository {
   }
 
   /// Writes every user-data table to one JSON backup file.
-  Future<ExportResult> exportBackup({DateTime? now}) async {
+  ///
+  /// With a non-empty [password] the file is encrypted (see
+  /// [BackupEncryption]); without one it is the plain JSON backup,
+  /// exactly as before. The password is used once, here, and never
+  /// stored.
+  Future<ExportResult> exportBackup({DateTime? now, String? password}) async {
     final moment = now ?? DateTime.now();
     final db = await _appDatabase.database;
 
@@ -86,11 +121,15 @@ class BackupRepository {
       }
     });
 
-    final text = BackupFile.encode(
+    final plainText = BackupFile.encode(
       exportedAt: moment,
       databaseSchemaVersion: schemaVersion,
       tables: tables,
     );
+    final protected = password != null && password.isNotEmpty;
+    final text = protected
+        ? await BackupEncryption.encrypt(plainText, password)
+        : plainText;
 
     final folder = await backupFolder();
     var file = File(p.join(folder.path, BackupFile.fileNameFor(moment)));
@@ -109,7 +148,11 @@ class BackupRepository {
     await tempFile.writeAsString(text, flush: true);
     await tempFile.rename(file.path);
 
-    return ExportResult(file: file, totalRows: totalRows);
+    return ExportResult(
+      file: file,
+      totalRows: totalRows,
+      isPasswordProtected: protected,
+    );
   }
 
   /// Backup files in the backup folder, newest first.
@@ -131,16 +174,118 @@ class BackupRepository {
       }
       if (!BackupFile.isBackupFileName(p.basename(entity.path))) continue;
       final stat = await entity.stat();
+      final inspected = await _inspect(entity, stat.size);
       infos.add(
         BackupFileInfo(
           file: entity,
           modifiedAt: stat.modified,
           sizeBytes: stat.size,
+          recordCount: inspected.recordCount,
+          isPasswordProtected: inspected.isPasswordProtected,
         ),
       );
     }
     infos.sort((a, b) => b.modifiedAt.compareTo(a.modifiedAt));
     return infos;
+  }
+
+  /// Best-effort look inside a backup for the list row: record count
+  /// for a plain backup, "password protected" for an encrypted one.
+  /// Any problem reading the file means "unknown", never a failed
+  /// listing.
+  Future<({int? recordCount, bool isPasswordProtected})> _inspect(
+    File file,
+    int sizeBytes,
+  ) async {
+    const unknown = (recordCount: null, isPasswordProtected: false);
+    if (sizeBytes > BackupFile.maxBackupTextLength) return unknown;
+    try {
+      final text = utf8.decode(await file.readAsBytes());
+      if (BackupEncryption.isEncrypted(text)) {
+        return (recordCount: null, isPasswordProtected: true);
+      }
+      return (
+        recordCount: BackupFile.tryRecordCount(text),
+        isPasswordProtected: false,
+      );
+    } on FileSystemException {
+      return unknown;
+    } on FormatException {
+      return unknown;
+    }
+  }
+
+  /// Deletes one backup file from the backup folder, permanently.
+  ///
+  /// Only a real backup file sitting directly in the backup folder
+  /// can be deleted this way: anything else (a path outside the
+  /// folder, a subfolder file, a non-backup name, a link pointing
+  /// elsewhere) is refused and nothing is touched. The caller is
+  /// responsible for asking the person first.
+  Future<void> deleteBackup(File file) async {
+    final folder = await backupFolder();
+    final target = await _checkedBackupFile(folder, file);
+    try {
+      await target.delete();
+    } on FileSystemException {
+      throw const BackupException(
+        'That backup file could not be deleted. It is still in the '
+        'backup folder.',
+      );
+    }
+  }
+
+  /// Deletes every backup except the [keepLatest] newest (by
+  /// modified time). Returns the files that were deleted, so the
+  /// screen can clear any state pointing at one of them.
+  ///
+  /// Stops at the first file that cannot be deleted and says how
+  /// many were already removed, instead of pretending all went.
+  Future<List<File>> deleteOldBackups({int keepLatest = 3}) async {
+    final backups = await listBackups();
+    if (backups.length <= keepLatest) return const [];
+    final deleted = <File>[];
+    for (final info in backups.skip(keepLatest)) {
+      try {
+        await deleteBackup(info.file);
+      } on BackupException {
+        throw BackupException(
+          'Deleted ${deleted.length} old backup(s), then one could '
+          'not be deleted. The rest are still in the backup folder.',
+        );
+      }
+      deleted.add(info.file);
+    }
+    return deleted;
+  }
+
+  /// The safety check behind [deleteBackup]: resolves links and
+  /// `..` segments, then requires the result to be a backup-named
+  /// file directly inside [folder].
+  Future<File> _checkedBackupFile(Directory folder, File file) async {
+    const refused = BackupException(
+      'That file is not a backup in the backup folder, so it was '
+      'not deleted.',
+    );
+    if (!BackupFile.isBackupFileName(p.basename(file.path))) {
+      throw refused;
+    }
+    final String folderPath;
+    final String filePath;
+    try {
+      folderPath = await folder.resolveSymbolicLinks();
+      filePath = await file.resolveSymbolicLinks();
+    } on FileSystemException {
+      throw const BackupException(
+        'That backup file could not be found. It may already be '
+        'deleted.',
+      );
+    }
+    if (p.dirname(filePath) != folderPath ||
+        !BackupFile.isBackupFileName(p.basename(filePath))) {
+      throw refused;
+    }
+    return File(filePath);
   }
 
   /// Replaces ALL current user data with the contents of [file].
@@ -154,7 +299,7 @@ class BackupRepository {
   /// Reads and fully checks a backup file WITHOUT restoring it, so the
   /// screen can show what is inside (export date, record count) before
   /// the person confirms replacing their data.
-  Future<BackupData> previewBackup(File file) async {
+  Future<BackupData> previewBackup(File file, {String? password}) async {
     final int size;
     try {
       size = await file.length();
@@ -184,15 +329,29 @@ class BackupRepository {
         'This file is not a My Life OS backup. Nothing was restored.',
       );
     }
-    return BackupFile.decode(text, appSchemaVersion: Migrations.latestVersion);
+    var plainText = text;
+    if (BackupEncryption.isEncrypted(text)) {
+      if (password == null || password.isEmpty) {
+        // Not an error to show: the screen asks for the password
+        // and calls again with it.
+        throw const BackupPasswordRequiredException();
+      }
+      plainText = await BackupEncryption.decrypt(text, password);
+    }
+    return BackupFile.decode(
+      plainText,
+      appSchemaVersion: Migrations.latestVersion,
+    );
   }
 
-  Future<BackupData> restoreBackup(File file) async {
-    final backup = await previewBackup(file);
+  Future<BackupData> restoreBackup(File file, {String? password}) async {
+    final backup = await previewBackup(file, password: password);
 
     // Safety snapshot: export the current data first, so even a wrong
     // restore can be undone by restoring this snapshot. If the
     // snapshot cannot be written, do not touch the data at all.
+    // The snapshot is plain (no password): it stays in the app's own
+    // backup folder and must be restorable without asking again.
     await exportBackup();
 
     final db = await _appDatabase.database;

@@ -5,12 +5,12 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/theme/finance_colors.dart';
 import '../../../../core/utils/app_dates.dart';
 import '../../../../routing/app_routes.dart';
+import '../../domain/budget_month.dart';
 import '../../domain/finance_insights.dart';
 import '../../domain/finance_transaction.dart';
 import '../../domain/transaction_type.dart';
 import '../providers/account_provider.dart';
-import '../providers/finance_dashboard_provider.dart';
-import '../providers/finance_report_provider.dart';
+import '../providers/monthly_report_provider.dart';
 import '../providers/transaction_provider.dart';
 import '../widgets/dashboard/balance_card.dart';
 import '../widgets/dashboard/dashboard_section.dart';
@@ -20,9 +20,10 @@ import '../widgets/dashboard/shortcut_row.dart';
 
 /// The Finance tab, simplified (2026-12-22): balance, shortcuts
 /// grouped as Money / Daily life / Reports, this month's summary
-/// and the latest three transactions. Budgets, savings, income
-/// sources and insights detail live one tap away (their own
-/// screens, Monthly and Reports). It only READS existing providers.
+/// and the latest three transactions. Budgets and savings detail
+/// live one tap away (their own screens and Monthly). The old
+/// cross-currency Finance Reports screen was removed 2026-12-25;
+/// Monthly Report is the only report. It only READS providers.
 class FinanceDashboardScreen extends ConsumerStatefulWidget {
   const FinanceDashboardScreen({super.key});
 
@@ -57,7 +58,7 @@ class _FinanceDashboardScreenState extends ConsumerState<FinanceDashboardScreen>
   void _invalidateAll() {
     ref.invalidate(accountsProvider);
     ref.invalidate(transactionsProvider);
-    ref.invalidate(financeReportProvider);
+    ref.invalidate(monthlyReportProvider);
   }
 
   Future<void> _refresh() async {
@@ -82,9 +83,9 @@ class _FinanceDashboardScreenState extends ConsumerState<FinanceDashboardScreen>
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final colors = FinanceColors.of(context);
-    final period = DashboardPeriod.at(DateTime.now());
+    final period = BudgetMonth.fromDate(DateTime.now());
     final accounts = ref.watch(accountsProvider);
-    final report = ref.watch(financeReportProvider(period.thisMonth));
+    final report = ref.watch(monthlyReportProvider(period));
     final transactions = ref.watch(transactionsProvider);
 
     const gap = SizedBox(height: 20);
@@ -165,23 +166,17 @@ class _FinanceDashboardScreenState extends ConsumerState<FinanceDashboardScreen>
           () => _open(AppRoutes.monthlyReport),
           color: scheme.tertiary,
         ),
-        DashboardShortcut(
-          Icons.bar_chart_outlined,
-          'Reports',
-          () => _open(AppRoutes.financeReports),
-          color: scheme.secondary,
-        ),
       ],
     );
 
     final monthCard = AsyncBody(
       value: report,
       action: 'load this month',
-      onRetry: () => ref.invalidate(financeReportProvider),
+      onRetry: () => ref.invalidate(monthlyReportProvider),
       builder: (data) => MonthSummaryCard(
         monthLabel: period.label,
-        report: data,
-        onOpenReports: () => _open(AppRoutes.monthlyReport),
+        totals: data.totals,
+        onOpenMonthly: () => _open(AppRoutes.monthlyReport),
       ),
     );
 

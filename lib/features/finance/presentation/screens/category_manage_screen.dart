@@ -7,7 +7,7 @@ import '../../domain/category.dart';
 import '../../domain/transaction_type.dart';
 import '../providers/budget_provider.dart';
 import '../providers/category_provider.dart';
-import '../providers/finance_report_provider.dart';
+import '../providers/monthly_report_provider.dart';
 import '../providers/finance_refresh.dart';
 import '../providers/transaction_provider.dart';
 import '../widgets/finance_delete_actions.dart';
@@ -285,5 +285,5 @@ void refreshCategoryData(WidgetRef ref) {
   ref.invalidate(archivedCategoriesProvider);
   ref.invalidate(transactionsProvider);
   ref.invalidate(budgetSummaryProvider);
-  ref.invalidate(financeReportProvider);
+  ref.invalidate(monthlyReportProvider);
 }

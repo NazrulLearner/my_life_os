@@ -1,4 +1,4 @@
-package com.example.my_life_os
+package app.nazrul.mylifeos
 
 import io.flutter.embedding.android.FlutterFragmentActivity
 

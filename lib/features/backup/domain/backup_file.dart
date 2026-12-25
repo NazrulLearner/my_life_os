@@ -294,6 +294,28 @@ class BackupFile {
   static bool isBackupFileName(String name) =>
       name.startsWith('my_life_os_backup_') && name.endsWith('.json');
 
+  /// Record count for showing in the backup list, or null when the
+  /// text cannot be read as a backup. This is display only: it does
+  /// NOT validate the contents (that is [decode], run before any
+  /// restore), so a damaged file simply shows no count.
+  static int? tryRecordCount(String text) {
+    if (text.length > maxBackupTextLength) return null;
+    try {
+      final root = jsonDecode(text);
+      if (root is! Map || root['app'] != appName) return null;
+      final tables = root['tables'];
+      if (tables is! Map) return null;
+      var total = 0;
+      for (final rows in tables.values) {
+        if (rows is! List) return null;
+        total += rows.length;
+      }
+      return total;
+    } on FormatException {
+      return null;
+    }
+  }
+
   /// Turns the current data into the backup JSON text.
   static String encode({
     required DateTime exportedAt,

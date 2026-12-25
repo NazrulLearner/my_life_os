@@ -15,7 +15,6 @@ class AppRoutes {
 
   /// Transaction list and the add-transaction form (also on top of the tabs).
   static const String transactions = '/finance/transactions';
-  static const String financeReports = '/finance/reports';
 
   /// Month-end report: the whole month in one place, share + CSV.
   static const String monthlyReport = '/finance/monthly-report';

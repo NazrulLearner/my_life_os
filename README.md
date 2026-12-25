@@ -88,7 +88,9 @@ Built and working:
   short live line), and the latest three transactions. Category,
   budget and savings detail lives in Finance / Monthly, one tap away
 - **Finance** — balance, shortcuts grouped Money / Daily life /
-  Reports, this month's summary and the latest three transactions
+  Reports (Monthly only; the old cross-currency Finance Reports
+  screen was removed 2026-12-25), this month's per-currency
+  summary and the latest three transactions
 - **Backup** — export all data to one JSON file, share it to your
   own Google Drive/email so it survives losing the phone, import a
   backup picked from anywhere, and restore it back (Settings > Backup)
@@ -164,6 +166,37 @@ backup file, so restoring a backup never changes your lock or PIN.
 working, the only way back in is to clear the app data (or reinstall)
 and restore a backup. Export a backup before turning the lock on, and
 choose a PIN you will remember.
+
+## App identity & release signing
+
+- **Application ID:** `app.nazrul.mylifeos` (chosen 2026-12-25; this is
+  permanent — changing it makes Android treat the app as a different
+  app, with separate data). Backups live under
+  `Android/data/app.nazrul.mylifeos/files/backups`.
+- **Release signing key:** create your own keystore **once**, keep it
+  and its passwords somewhere safe (not only on the laptop), and
+  **never commit the keystore or `key.properties` to git** (both are
+  git-ignored). Losing the key means updates can no longer install
+  over the installed app.
+
+  ```powershell
+  keytool -genkey -v -keystore C:\Users\nazru\keys\my-life-os-release.jks -storetype JKS -keyalg RSA -keysize 2048 -validity 10000 -alias mylifeos
+  ```
+
+  Then create `android/key.properties` (this file stays on your
+  laptop only):
+
+  ```properties
+  storeFile=C:/Users/nazru/keys/my-life-os-release.jks
+  storePassword=<keystore password>
+  keyAlias=mylifeos
+  keyPassword=<key password>
+  ```
+
+  With that file present, `flutter build apk --release` signs with
+  your key. Without it, release builds fall back to the debug key for
+  testing only — do not treat a debug-signed APK as the final
+  install.
 
 ## Roadmap
 

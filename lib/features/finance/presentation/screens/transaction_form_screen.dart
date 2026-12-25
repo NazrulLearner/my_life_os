@@ -15,7 +15,7 @@ import '../../domain/category.dart';
 import '../../domain/finance_transaction.dart';
 import '../../domain/transaction_type.dart';
 import '../providers/account_provider.dart';
-import '../providers/finance_report_provider.dart';
+import '../providers/monthly_report_provider.dart';
 import '../providers/category_provider.dart';
 import '../providers/transaction_provider.dart';
 import 'category_manage_screen.dart';
@@ -178,7 +178,7 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
       // Refresh the list, the account balances and the Finance total.
       ref.invalidate(transactionsProvider);
       ref.invalidate(accountsProvider);
-      ref.invalidate(financeReportProvider);
+      ref.invalidate(monthlyReportProvider);
       if (!mounted) return;
       context.pop();
     } on InvalidTransactionException catch (error) {

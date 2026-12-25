@@ -36,11 +36,6 @@ class AccountsScreen extends ConsumerWidget {
             onPressed: () => context.push(AppRoutes.budgets),
           ),
           IconButton(
-            icon: const Icon(Icons.bar_chart_outlined),
-            tooltip: 'Finance reports',
-            onPressed: () => context.push(AppRoutes.financeReports),
-          ),
-          IconButton(
             icon: const Icon(Icons.receipt_long_outlined),
             tooltip: 'Transactions',
             onPressed: () => context.push(AppRoutes.transactions),

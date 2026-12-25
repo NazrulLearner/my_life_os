@@ -12,7 +12,7 @@ import '../../../finance/presentation/providers/account_provider.dart';
 import '../../../finance/presentation/providers/remittance_provider.dart';
 import '../../../finance/presentation/providers/budget_provider.dart';
 import '../../../finance/presentation/providers/category_provider.dart';
-import '../../../finance/presentation/providers/finance_report_provider.dart';
+import '../../../finance/presentation/providers/monthly_report_provider.dart';
 import '../../../finance/presentation/providers/savings_provider.dart';
 import '../../../finance/presentation/providers/transaction_provider.dart';
 import '../../../planner/presentation/providers/task_provider.dart';
@@ -21,8 +21,10 @@ import '../../../work/presentation/providers/work_provider.dart';
 import '../../../settings/presentation/providers/settings_provider.dart';
 import '../../data/backup_repository.dart';
 import '../../data/backup_transfer_service.dart';
+import '../../domain/backup_encryption.dart';
 import '../../domain/backup_file.dart';
 import '../providers/backup_provider.dart';
+import '../widgets/password_text_field.dart';
 
 /// Settings > Backup.
 ///
@@ -45,14 +47,20 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
   ExportResult? _lastExport;
 
   Future<void> _export() async {
+    // Password is optional: empty fields = plain backup, as before.
+    final password = await _askExportPassword();
+    if (password == null || !mounted) return; // Cancelled.
     setState(() => _busy = true);
     try {
-      final result = await ref.read(backupRepositoryProvider).exportBackup();
+      final result = await ref
+          .read(backupRepositoryProvider)
+          .exportBackup(password: password.isEmpty ? null : password);
       if (!mounted) return;
       setState(() => _lastExport = result);
       ref.invalidate(backupFilesProvider);
       _showMessage(
-        'Backup saved (${result.totalRows} records). '
+        'Backup saved (${result.totalRows} records'
+        '${result.isPasswordProtected ? ', password protected' : ''}). '
         'Tap "Share this backup" below to send a copy to your Drive.',
       );
     } catch (error) {
@@ -63,19 +71,180 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     }
   }
 
+  /// Optional-password dialog for export. Returns the password
+  /// ('' = no password, plain backup), or null when cancelled.
+  Future<String?> _askExportPassword() {
+    final passwordController = TextEditingController();
+    final confirmController = TextEditingController();
+    String? error;
+    return showDialog<String>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: const Text('Export backup'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Password is optional. Leave both fields empty for a '
+                  'plain backup, or set a password to lock the file so '
+                  'only you can open it.\n\n'
+                  'If you set a password, keep it safe: without it the '
+                  'backup cannot be restored, and there is no reset.',
+                ),
+                const SizedBox(height: 12),
+                PasswordTextField(
+                  controller: passwordController,
+                  autofillHints: const [AutofillHints.newPassword],
+                  labelText: 'Password (optional)',
+                  helperText: 'At least $backupPasswordMinLength characters',
+                ),
+                const SizedBox(height: 12),
+                PasswordTextField(
+                  controller: confirmController,
+                  autofillHints: const [AutofillHints.newPassword],
+                  labelText: 'Type the password again',
+                ),
+                if (error != null) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    error!,
+                    style: TextStyle(
+                      color: Theme.of(dialogContext).colorScheme.error,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final password = passwordController.text;
+                if (password.isEmpty && confirmController.text.isEmpty) {
+                  Navigator.of(dialogContext).pop('');
+                } else if (password.length < backupPasswordMinLength) {
+                  setDialogState(
+                    () => error =
+                        'Use at least $backupPasswordMinLength characters, or leave both '
+                        'fields empty for no password.',
+                  );
+                } else if (password != confirmController.text) {
+                  setDialogState(
+                    () => error = 'The two passwords do not match.',
+                  );
+                } else {
+                  Navigator.of(dialogContext).pop(password);
+                }
+              },
+              child: const Text('Export'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Password prompt for a locked backup. Returns null on cancel.
+  Future<String?> _askRestorePassword(String? error) {
+    final controller = TextEditingController();
+    return showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('This backup is locked'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Type the password you set when you exported this backup.',
+            ),
+            const SizedBox(height: 12),
+            PasswordTextField(
+              controller: controller,
+              autofocus: true,
+              autofillHints: const [AutofillHints.password],
+              labelText: 'Backup password',
+              onSubmitted: (value) {
+                if (value.isNotEmpty) Navigator.of(dialogContext).pop(value);
+              },
+            ),
+            if (error != null) ...[
+              const SizedBox(height: 12),
+              Text(
+                error,
+                style: TextStyle(
+                  color: Theme.of(dialogContext).colorScheme.error,
+                ),
+              ),
+            ],
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (controller.text.isNotEmpty) {
+                Navigator.of(dialogContext).pop(controller.text);
+              }
+            },
+            child: const Text('Unlock'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _restore(BackupFileInfo info) =>
       _restoreFile(info.file, info.name);
 
   Future<void> _restoreFile(File file, String displayName) async {
     // Check the file and show what is inside BEFORE asking, so an old
     // or wrong file cannot hide behind a familiar name.
-    final BackupData preview;
+    late final BackupData preview;
+    String? password;
+    // Unlocking takes a moment on purpose (slow password check);
+    // show progress instead of a frozen-looking screen.
+    setState(() => _busy = true);
     try {
-      preview = await ref.read(backupRepositoryProvider).previewBackup(file);
+      // A locked backup asks for its password here; a wrong one
+      // re-asks with the reason shown, until cancel. Nothing is
+      // restored until the password opens the file.
+      String? passwordError;
+      while (true) {
+        try {
+          preview = await ref
+              .read(backupRepositoryProvider)
+              .previewBackup(file, password: password);
+          break;
+        } on BackupPasswordRequiredException {
+          if (!mounted) return;
+          password = await _askRestorePassword(passwordError);
+          if (password == null || !mounted) return;
+        } on BackupException catch (error) {
+          if (password == null) rethrow;
+          passwordError = error.message;
+          password = null;
+          if (!mounted) return;
+          password = await _askRestorePassword(passwordError);
+          if (password == null || !mounted) return;
+        }
+      }
     } catch (error) {
       if (!mounted) return;
       _showMessage(ErrorText.friendly(error, action: 'read this backup'));
       return;
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
     if (!mounted) return;
     final confirmed = await showDialog<bool>(
@@ -112,7 +281,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     try {
       final backup = await ref
           .read(backupRepositoryProvider)
-          .restoreBackup(file);
+          .restoreBackup(file, password: password);
       if (!mounted) return;
       // Everything on screen may now be showing old data. Reload it all.
       ref.invalidate(accountsProvider);
@@ -121,7 +290,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
       ref.invalidate(budgetSummaryProvider);
       ref.invalidate(savingsGoalsProvider);
       ref.invalidate(savingsGoalDetailProvider);
-      ref.invalidate(financeReportProvider);
+      ref.invalidate(monthlyReportProvider);
       ref.invalidate(remittancesProvider);
       ref.invalidate(pastReceiversProvider);
       ref.invalidate(databaseStatusProvider);
@@ -153,17 +322,27 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
   /// Warn first, every time: the file is his whole money life in
   /// plain text, and the share sheet makes sending it to the wrong
   /// person one tap away.
-  Future<void> _share(File file) async {
+  Future<void> _share(File file, {bool isPasswordProtected = false}) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Share this backup?'),
-        content: const Text(
-          'This file contains ALL your money data: accounts, expenses, '
-          'remittances, work and tasks. It is not locked with a '
-          'password — anyone who gets it can read everything.\n\n'
-          'Share it only to your own Google Drive, your own email, or '
-          'your own other phone. Never send it to another person.',
+        content: Text(
+          isPasswordProtected
+              ? 'This file contains ALL your money data: accounts, '
+                    'expenses, remittances, work and tasks. It is '
+                    'locked with your password, so nobody can read it '
+                    'without the password — keep the password to '
+                    'yourself and never send it with the file.\n\n'
+                    'Share it only to your own Google Drive, your own '
+                    'email, or your own other phone.'
+              : 'This file contains ALL your money data: accounts, '
+                    'expenses, remittances, work and tasks. It is not '
+                    'locked with a password — anyone who gets it can '
+                    'read everything.\n\n'
+                    'Share it only to your own Google Drive, your own '
+                    'email, or your own other phone. Never send it to '
+                    'another person.',
         ),
         actions: [
           TextButton(
@@ -231,6 +410,132 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     }
   }
 
+  /// Delete one old backup from the folder. The file is the only
+  /// copy unless he shared it out, so the dialog says plainly that
+  /// this cannot be undone — and warns extra when it is the newest.
+  Future<void> _deleteBackup(
+    BackupFileInfo info, {
+    required bool isLatest,
+  }) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete this backup?'),
+        content: Text(
+          '${info.name}\n'
+          'Saved: ${_dateLabel(info.modifiedAt)} · '
+          '${_sizeLabel(info.sizeBytes)}'
+          '${info.isPasswordProtected
+              ? ' · Password protected'
+              : info.recordCount == null
+              ? ''
+              : ' · ${info.recordCount} records'}'
+          '\n\n'
+          '${isLatest ? 'This is your NEWEST backup. ' : ''}'
+          'Deleting is permanent and cannot be undone. '
+          'Keep at least your latest backup, and keep a shared copy '
+          'in your Drive or email.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(dialogContext).colorScheme.error,
+              foregroundColor: Theme.of(dialogContext).colorScheme.onError,
+            ),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await ref.read(backupRepositoryProvider).deleteBackup(info.file);
+      if (!mounted) return;
+      _clearLastExportIfDeleted({info.file.path});
+      ref.invalidate(backupFilesProvider);
+      _showMessage('Backup deleted: ${info.name}');
+    } catch (error) {
+      if (!mounted) return;
+      ref.invalidate(backupFilesProvider);
+      _showMessage(ErrorText.friendly(error, action: 'delete the backup'));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// Bulk cleanup for a long list: keep the newest 3, delete the
+  /// rest. Only offered when there are more than 5, so it never
+  /// tempts deleting a short, healthy list.
+  Future<void> _deleteOldBackups(List<BackupFileInfo> files) async {
+    const keepLatest = 3;
+    final deleteCount = files.length - keepLatest;
+    if (deleteCount <= 0) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete old backups?'),
+        content: Text(
+          'You have ${files.length} backups in the folder.\n\n'
+          'This keeps the latest $keepLatest '
+          '(newest: ${_dateLabel(files.first.modifiedAt)}) and '
+          'permanently deletes the other $deleteCount older '
+          'backup(s). This cannot be undone.\n\n'
+          'Make sure a recent backup is also shared to your Drive '
+          'or email.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(dialogContext).colorScheme.error,
+              foregroundColor: Theme.of(dialogContext).colorScheme.onError,
+            ),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Delete older backups'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      final deleted = await ref
+          .read(backupRepositoryProvider)
+          .deleteOldBackups(keepLatest: keepLatest);
+      if (!mounted) return;
+      _clearLastExportIfDeleted(deleted.map((file) => file.path).toSet());
+      ref.invalidate(backupFilesProvider);
+      _showMessage(
+        'Deleted ${deleted.length} old backup(s). '
+        'The latest $keepLatest are kept.',
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ref.invalidate(backupFilesProvider);
+      _showMessage(ErrorText.friendly(error, action: 'delete the old backups'));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// The "Last export / Share this backup" block must not point at
+  /// a file that was just deleted.
+  void _clearLastExportIfDeleted(Set<String> deletedPaths) {
+    final lastExport = _lastExport;
+    if (lastExport != null && deletedPaths.contains(lastExport.file.path)) {
+      setState(() => _lastExport = null);
+    }
+  }
+
   void _showMessage(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(message), duration: const Duration(seconds: 6)),
@@ -252,9 +557,10 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
             'Your data lives only on this phone. Export a backup file '
             'regularly and share a copy to your own Google Drive or '
             'email, so it survives losing this phone.\n\n'
-            'Keep the backup file private: it is not locked with a '
-            'password, so anyone who gets the file can read your '
-            'accounts, expenses and remittances.',
+            'Keep the backup file private. You can lock it with a '
+            'password when you export; without a password, anyone '
+            'who gets the file can read your accounts, expenses and '
+            'remittances.',
             style: theme.textTheme.bodyMedium,
           ),
           const SizedBox(height: 16),
@@ -285,12 +591,18 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
             Text(
               'Last export: ${_lastExport!.file.path.split('/').last}\n'
               'Saved in the backup folder below '
-              '(${_lastExport!.totalRows} records).',
+              '(${_lastExport!.totalRows} records'
+              '${_lastExport!.isPasswordProtected ? ', password protected' : ''}).',
               style: theme.textTheme.bodySmall,
             ),
             const SizedBox(height: 8),
             FilledButton.icon(
-              onPressed: _busy ? null : () => _share(_lastExport!.file),
+              onPressed: _busy
+                  ? null
+                  : () => _share(
+                      _lastExport!.file,
+                      isPasswordProtected: _lastExport!.isPasswordProtected,
+                    ),
               icon: const Icon(Icons.share_outlined),
               label: const Text('Share this backup'),
             ),
@@ -306,7 +618,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
           const SizedBox(height: 4),
           Text(
             'In your file manager: Android > data > '
-            'com.example.my_life_os > files > backups',
+            'app.nazrul.mylifeos > files > backups',
             style: theme.textTheme.bodySmall,
           ),
           const SizedBox(height: 4),
@@ -354,30 +666,72 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                 );
               }
               return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  for (final info in files)
+                  if (files.length > 5) ...[
+                    OutlinedButton.icon(
+                      onPressed: _busy ? null : () => _deleteOldBackups(files),
+                      icon: const Icon(Icons.delete_sweep_outlined),
+                      label: Text(
+                        'Keep latest 3, delete ${files.length - 3} older',
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                  for (var index = 0; index < files.length; index++)
                     ListTile(
                       contentPadding: EdgeInsets.zero,
-                      leading: const Icon(Icons.description_outlined),
+                      leading: Icon(
+                        files[index].isPasswordProtected
+                            ? Icons.lock_outlined
+                            : Icons.description_outlined,
+                      ),
                       title: Text(
-                        info.name,
+                        files[index].name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
                       subtitle: Text(
-                        '${_dateLabel(info.modifiedAt)} · '
-                        '${_sizeLabel(info.sizeBytes)}',
+                        '${_dateLabel(files[index].modifiedAt)} · '
+                        '${_sizeLabel(files[index].sizeBytes)}'
+                        '${files[index].isPasswordProtected
+                            ? ' · Password protected'
+                            : files[index].recordCount == null
+                            ? ''
+                            : ' · ${files[index].recordCount} records'}'
+                        '${index == 0 ? ' · Latest' : ''}',
                       ),
                       trailing: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           IconButton(
                             tooltip: 'Share backup',
-                            onPressed: _busy ? null : () => _share(info.file),
+                            onPressed: _busy
+                                ? null
+                                : () => _share(
+                                    files[index].file,
+                                    isPasswordProtected:
+                                        files[index].isPasswordProtected,
+                                  ),
                             icon: const Icon(Icons.share_outlined),
                           ),
+                          IconButton(
+                            tooltip: 'Delete backup',
+                            onPressed: _busy
+                                ? null
+                                : () => _deleteBackup(
+                                    files[index],
+                                    isLatest: index == 0,
+                                  ),
+                            icon: Icon(
+                              Icons.delete_outline,
+                              color: theme.colorScheme.error,
+                            ),
+                          ),
                           TextButton(
-                            onPressed: _busy ? null : () => _restore(info),
+                            onPressed: _busy
+                                ? null
+                                : () => _restore(files[index]),
                             child: const Text('Restore'),
                           ),
                         ],
