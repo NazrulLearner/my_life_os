@@ -3,6 +3,7 @@ import 'package:sqflite/sqflite.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/utils/app_dates.dart';
 import '../../finance/domain/category_name.dart';
+import '../../settings/domain/savings_reminder_settings.dart';
 import '../domain/work_entry.dart';
 import '../domain/work_job.dart';
 
@@ -112,7 +113,7 @@ ORDER BY last_work DESC, person_name
     final rows = await db.query(
       'app_settings',
       where: 'key = ?',
-      whereArgs: ['duty_slip_employee_name'],
+      whereArgs: [SettingKeys.dutySlipEmployeeName],
       limit: 1,
     );
     if (rows.isEmpty) return 'Nazrul';
@@ -123,7 +124,7 @@ ORDER BY last_work DESC, person_name
   Future<void> setSlipEmployeeName(String name) async {
     final db = await _appDatabase.database;
     await db.insert('app_settings', {
-      'key': 'duty_slip_employee_name',
+      'key': SettingKeys.dutySlipEmployeeName,
       'value': name.trim(),
     }, conflictAlgorithm: ConflictAlgorithm.replace);
   }

@@ -1,9 +1,23 @@
 /// Names of the settings saved in the app_settings table.
+///
+/// EVERY key the app writes must be listed here, and the backup
+/// validator (BackupFile) allows exactly these keys. Adding a setting
+/// without adding it here once made real backups unrestorable
+/// (duty_slip_employee_name, 2026-12-24).
 class SettingKeys {
   SettingKeys._();
 
+  static const String currency = 'currency';
   static const String savingsRemindersEnabled = 'savings_reminders_enabled';
   static const String savingsReminderTime = 'savings_reminder_time';
+  static const String dutySlipEmployeeName = 'duty_slip_employee_name';
+
+  static const Set<String> all = {
+    currency,
+    savingsRemindersEnabled,
+    savingsReminderTime,
+    dutySlipEmployeeName,
+  };
 }
 
 /// The person's choices for the daily savings reminder.
@@ -44,7 +58,10 @@ class SavingsReminderSettings {
     if (text == null) return null;
     final match = RegExp(r'^([01]\d|2[0-3]):([0-5]\d)$').firstMatch(text);
     if (match == null) return null;
-    return (hour: int.parse(match.group(1)!), minute: int.parse(match.group(2)!));
+    return (
+      hour: int.parse(match.group(1)!),
+      minute: int.parse(match.group(2)!),
+    );
   }
 
   /// 9, 0 -> '9:00 AM'; 0, 5 -> '12:05 AM'; 13, 30 -> '1:30 PM'.

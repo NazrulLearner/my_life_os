@@ -52,7 +52,8 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
       setState(() => _lastExport = result);
       ref.invalidate(backupFilesProvider);
       _showMessage(
-        'Backup saved (${result.totalRows} records).\n${result.file.path}',
+        'Backup saved (${result.totalRows} records). '
+        'Tap "Share this backup" below to send a copy to your Drive.',
       );
     } catch (error) {
       if (!mounted) return;
@@ -282,11 +283,13 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
           if (_lastExport != null) ...[
             const SizedBox(height: 12),
             Text(
-              'Last export:\n${_lastExport!.file.path}',
+              'Last export: ${_lastExport!.file.path.split('/').last}\n'
+              'Saved in the backup folder below '
+              '(${_lastExport!.totalRows} records).',
               style: theme.textTheme.bodySmall,
             ),
             const SizedBox(height: 8),
-            OutlinedButton.icon(
+            FilledButton.icon(
               onPressed: _busy ? null : () => _share(_lastExport!.file),
               icon: const Icon(Icons.share_outlined),
               label: const Text('Share this backup'),
@@ -301,6 +304,12 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
             ),
           ),
           const SizedBox(height: 4),
+          Text(
+            'In your file manager: Android > data > '
+            'com.example.my_life_os > files > backups',
+            style: theme.textTheme.bodySmall,
+          ),
+          const SizedBox(height: 4),
           folderPath.when(
             data: (path) =>
                 SelectableText(path, style: theme.textTheme.bodySmall),
@@ -309,8 +318,10 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
           ),
           const SizedBox(height: 8),
           Text(
-            'Or put a backup file in this folder and tap Restore '
-            'below. The Share button sends a copy out of this phone.',
+            'You do not need to find this folder yourself: backups '
+            'saved here are listed below, and Share sends a copy to '
+            'your Drive or email. Or put a backup file in this folder '
+            'and tap Restore below.',
             style: theme.textTheme.bodySmall,
           ),
           const SizedBox(height: 24),
