@@ -200,21 +200,46 @@ choose a PIN you will remember.
 
 ## Updating the app on your phone (IMPORTANT)
 
-**NEVER use `flutter install` to update.** It uninstalls the app
-first, which deletes all app data AND the backups stored inside the
-app folder (this happened on 2026-12-28).
+Follow these steps every time. Your data stays safe.
 
-Safe update, data kept:
+1. **Backup first.** In the app: Settings > Backup > Export backup.
+   When the app asks, tap **Save to Downloads**. (You can also share
+   the backup to your own Google Drive.) A backup kept only inside
+   the app is deleted if the app is ever uninstalled, so always keep
+   this outside copy.
+2. **Build the new app.** On the laptop, in the project folder:
 
-```powershell
-flutter build apk --release
-adb install -r build\app\outputs\flutter-apk\app-release.apk
-```
+   ```powershell
+   flutter build apk --release
+   ```
 
-`-r` means replace/update in place. Or copy the APK to the phone and
-tap it, then choose **Update**. Before every update, export a backup
-and use **Save copy to Downloads** (or share to Drive) — backups kept
-only inside the app are deleted if the app is ever uninstalled.
+3. **Install it over the old app.** Connect the phone with USB, then:
+
+   ```powershell
+   & "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" install -r build\app\outputs\flutter-apk\app-release.apk
+   ```
+
+   The long path is needed because `adb` alone may not be found.
+   `-r` means **replace**: the new app is installed over the old
+   one and **all your data is kept**. When you see `Success`, the
+   update is done.
+
+**NEVER use `flutter install` to update.** It uninstalls the old
+app first, which deletes all app data AND the backups stored
+inside the app folder. This happened on 2026-12-28 — do not repeat
+it.
+
+**Another way:** copy `app-release.apk` to the phone, tap the file,
+and choose **Update**. This also keeps your data.
+
+4. **After updating,** open the app and check your data is there.
+   Then commit and push the code changes from the laptop:
+
+   ```powershell
+   git add .
+   git commit -m "describe the change"
+   git push
+   ```
 
 ## Roadmap
 
