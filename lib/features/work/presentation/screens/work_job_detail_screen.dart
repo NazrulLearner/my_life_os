@@ -39,8 +39,8 @@ class WorkJobDetailScreen extends ConsumerWidget {
         title: Text(current.company),
         actions: [
           IconButton(
-            icon: const Icon(Icons.receipt_long),
-            tooltip: context.tr('Export slip', 'স্লিপ এক্সপোর্ট'),
+            icon: const Icon(Icons.ios_share),
+            tooltip: context.tr('Export duty slip', 'ডিউটি স্লিপ এক্সপোর্ট'),
             onPressed: () =>
                 context.push(AppRoutes.workSlipExport, extra: current),
           ),

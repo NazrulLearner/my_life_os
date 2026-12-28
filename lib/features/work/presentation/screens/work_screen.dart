@@ -143,8 +143,8 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
         title: Text(context.tr('Work', 'কাজ')),
         actions: [
           IconButton(
-            icon: const Icon(Icons.receipt_long),
-            tooltip: context.tr('Export slip', 'স্লিপ এক্সপোর্ট'),
+            icon: const Icon(Icons.ios_share),
+            tooltip: context.tr('Export duty slip', 'ডিউটি স্লিপ এক্সপোর্ট'),
             onPressed: () => context.push(AppRoutes.workSlipExport),
           ),
         ],
@@ -294,9 +294,11 @@ class _SalarySlipsTile extends ConsumerWidget {
     );
     return Card(
       child: ListTile(
-        leading: const CircleAvatar(child: Icon(Icons.receipt_long_outlined)),
+        leading: const CircleAvatar(child: Icon(Icons.payments_outlined)),
         title: Text(context.tr('Salary slips', 'বেতনের স্লিপ')),
-        subtitle: Text(subtitle),
+        subtitle: Text(
+          '${context.tr('Expected vs actually received, with deductions', 'প্রত্যাশিত বনাম আসলে পাওয়া, কাটাসহ')}\n$subtitle',
+        ),
         trailing: const Icon(Icons.chevron_right),
         onTap: () async {
           await context.push(AppRoutes.salarySlips);

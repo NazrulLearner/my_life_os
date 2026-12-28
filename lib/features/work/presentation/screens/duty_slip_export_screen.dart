@@ -129,7 +129,9 @@ class _DutySlipExportScreenState extends ConsumerState<DutySlipExportScreen> {
     final entries = ref.watch(workEntriesProvider);
     final jobs = ref.watch(workJobsProvider);
     return Scaffold(
-      appBar: AppBar(title: Text(context.tr('Export slip', 'স্লিপ এক্সপোর্ট'))),
+      appBar: AppBar(
+        title: Text(context.tr('Export duty slip', 'ডিউটি স্লিপ এক্সপোর্ট')),
+      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
@@ -139,6 +141,18 @@ class _DutySlipExportScreenState extends ConsumerState<DutySlipExportScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  Text(
+                    context.tr(
+                      'Duty days and overtime calculation for one month — '
+                          'share it as PDF or Excel (CSV). This is not a '
+                          'record of salary received; that is in Salary slips.',
+                      'এক মাসের ডিউটি ও ওভারটাইমের হিসাব — PDF বা Excel '
+                          '(CSV) হিসেবে শেয়ার করুন। এটি বেতন পাওয়ার রেকর্ড '
+                          'নয়; সেটি Salary slips-এ আছে।',
+                    ),
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 16),
                   TextField(
                     controller: _nameController,
                     decoration: InputDecoration(

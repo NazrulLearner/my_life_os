@@ -339,7 +339,7 @@ class _MarkSalaryReceivedSheetState
                         ? linkedCandidate
                         : null;
                     return DropdownButtonFormField<int?>(
-                      key: ValueKey(_accountId),
+                      key: ValueKey('salary-received-account-$_accountId'),
                       initialValue: _accountId,
                       isExpanded: true,
                       decoration: InputDecoration(

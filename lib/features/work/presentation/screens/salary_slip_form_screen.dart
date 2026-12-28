@@ -379,7 +379,7 @@ class _SalarySlipFormScreenState extends ConsumerState<SalarySlipFormScreen> {
                           });
                         }
                         return DropdownButtonFormField<int?>(
-                          key: ValueKey(_jobId),
+                          key: ValueKey('salary-job-$_jobId'),
                           initialValue: _jobId,
                           isExpanded: true,
                           decoration: InputDecoration(
@@ -771,7 +771,7 @@ class _SalarySlipFormScreenState extends ConsumerState<SalarySlipFormScreen> {
                             _accountId == null ||
                             qar.any((a) => a.account.id == _accountId);
                         return DropdownButtonFormField<int?>(
-                          key: ValueKey(_accountId),
+                          key: ValueKey('salary-account-$_accountId'),
                           initialValue: selectedKnown ? _accountId : null,
                           isExpanded: true,
                           decoration: InputDecoration(

@@ -240,7 +240,7 @@ class _ConfirmSheetState extends ConsumerState<_ConfirmSheet> {
                     });
                   }
                   return DropdownButtonFormField<int>(
-                    key: ValueKey(effective),
+                    key: ValueKey('recurring-account-$effective'),
                     initialValue: effective,
                     decoration: InputDecoration(
                       labelText: _isIncome

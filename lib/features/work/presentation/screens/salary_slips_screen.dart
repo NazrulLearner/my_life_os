@@ -122,6 +122,18 @@ class _SalarySlipsScreenState extends ConsumerState<SalarySlipsScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        Text(
+                          context.tr(
+                            'Salary history: expected vs actually received, '
+                                'with deductions. (Duty calculation export '
+                                'is the share icon on the Work screen.)',
+                            'বেতনের ইতিহাস: প্রত্যাশিত বনাম আসলে পাওয়া, '
+                                'কাটাসহ। (ডিউটি হিসাব এক্সপোর্ট Work '
+                                'স্ক্রিনের শেয়ার আইকনে।)',
+                          ),
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                        const SizedBox(height: 16),
                         SingleChildScrollView(
                           scrollDirection: Axis.horizontal,
                           child: Row(
