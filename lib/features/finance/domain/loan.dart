@@ -80,6 +80,10 @@ class Loan {
 
   bool get hasPayments => paymentCount > 0;
 
+  /// 'YYYY-MM-DD' this loan was settled: the last payment day,
+  /// falling back to the loan day when no payment date is recorded.
+  String get settledOn => lastPaymentOn ?? occurredOn;
+
   /// Past the due date and still not settled. [today] is 'YYYY-MM-DD'.
   bool isOverdue(String today) =>
       !isSettled && dueOn != null && dueOn!.compareTo(today) < 0;
@@ -93,29 +97,97 @@ class Loan {
       amountMinor <= 0 ? 1 : (paidMinor / amountMinor).clamp(0, 1);
 }
 
-/// Open (unsettled) loans, in the order given. These are the
-/// Active tab and the Add Payment picker on the Dena-Paona screen:
-/// only an open loan can receive a payment.
+/// Open (unsettled) loans, in the order given. These are the main
+/// Dena-Paona screen: only an open loan can receive a payment.
 List<Loan> openLoans(List<Loan> loans) => [
   for (final loan in loans)
     if (!loan.isSettled) loan,
 ];
 
-/// Settled loans, most recently settled first (by last payment
-/// date, falling back to the loan date). These are the Settled tab.
+/// Open loans in the order the Add Payment dropdown offers them:
+/// most overdue first, then the nearest due date, then loans with
+/// no due date, then by person name. The first one is preselected,
+/// so the payment that is most urgent is one tap away.
+List<Loan> openLoansForPayment(List<Loan> loans, String today) {
+  final open = openLoans(loans);
+  open.sort((a, b) {
+    final overdue = b.overdueDays(today).compareTo(a.overdueDays(today));
+    if (overdue != 0) return overdue;
+    if (a.dueOn == null && b.dueOn != null) return 1;
+    if (a.dueOn != null && b.dueOn == null) return -1;
+    if (a.dueOn != null && b.dueOn != null) {
+      final byDue = a.dueOn!.compareTo(b.dueOn!);
+      if (byDue != 0) return byDue;
+    }
+    final byPerson = a.personName.toLowerCase().compareTo(
+      b.personName.toLowerCase(),
+    );
+    if (byPerson != 0) return byPerson;
+    return a.id.compareTo(b.id);
+  });
+  return open;
+}
+
+/// Settled loans, most recently settled first. These live on the
+/// separate Settled screen, so the main screen stays fresh.
 List<Loan> settledLoans(List<Loan> loans) {
   final settled = [
     for (final loan in loans)
       if (loan.isSettled) loan,
   ];
   settled.sort((a, b) {
-    final bySettledOn = (b.lastPaymentOn ?? b.occurredOn).compareTo(
-      a.lastPaymentOn ?? a.occurredOn,
-    );
+    final bySettledOn = b.settledOn.compareTo(a.settledOn);
     if (bySettledOn != 0) return bySettledOn;
     return b.id.compareTo(a.id);
   });
   return settled;
+}
+
+/// Date choices on the Settled screen, matched against the day
+/// each loan was settled ([Loan.settledOn]).
+enum SettledDateFilter { allTime, thisMonth, lastMonth, custom }
+
+/// Settled loans matching the Settled screen's filters, most
+/// recently settled first.
+///
+/// [query] matches part of the person name, ignoring upper/lower
+/// case and surrounding spaces. [kind] keeps only paona or dena.
+/// [dateFilter] keeps loans settled this month, last month, or in
+/// the inclusive [customStart]..[customEnd] range ('YYYY-MM-DD';
+/// a missing end means that side is open). [today] is 'YYYY-MM-DD'.
+List<Loan> filterSettledLoans(
+  List<Loan> loans, {
+  String query = '',
+  LoanKind? kind,
+  SettledDateFilter dateFilter = SettledDateFilter.allTime,
+  required String today,
+  String? customStart,
+  String? customEnd,
+}) {
+  final needle = query.trim().toLowerCase();
+  // 'YYYY-MM' prefixes: string compare is date compare here.
+  final thisMonth = today.substring(0, 7);
+  final year = int.parse(today.substring(0, 4));
+  final month = int.parse(today.substring(5, 7));
+  final lastMonthDate = DateTime(year, month - 1);
+  final lastMonth =
+      '${lastMonthDate.year.toString().padLeft(4, '0')}-'
+      '${lastMonthDate.month.toString().padLeft(2, '0')}';
+  bool dateMatches(Loan loan) => switch (dateFilter) {
+    SettledDateFilter.allTime => true,
+    SettledDateFilter.thisMonth => loan.settledOn.startsWith(thisMonth),
+    SettledDateFilter.lastMonth => loan.settledOn.startsWith(lastMonth),
+    SettledDateFilter.custom =>
+      (customStart == null || loan.settledOn.compareTo(customStart) >= 0) &&
+          (customEnd == null || loan.settledOn.compareTo(customEnd) <= 0),
+  };
+  return [
+    for (final loan in settledLoans(loans))
+      if ((kind == null || loan.kind == kind) &&
+          (needle.isEmpty || loan.personName.toLowerCase().contains(needle)) &&
+          dateMatches(loan))
+        loan,
+  ];
 }
 
 /// One part payment against a loan. Its transaction moves the money

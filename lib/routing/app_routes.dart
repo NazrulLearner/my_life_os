@@ -48,6 +48,10 @@ class AppRoutes {
   /// Dena-Paona: loans given/taken, one loan's detail with its
   /// payments, and the add / edit loan form.
   static const String loans = '/finance/dena-paona';
+
+  /// Settled (finished) loans, behind the check icon on the
+  /// Dena-Paona page, with name/date filters.
+  static const String settledLoans = '/finance/dena-paona/settled';
   static const String loanDetail = '/finance/dena-paona/loan';
   static const String loanForm = '/finance/dena-paona/form';
 

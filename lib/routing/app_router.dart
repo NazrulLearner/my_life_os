@@ -25,6 +25,7 @@ import '../features/finance/presentation/screens/monthly_report_screen.dart';
 import '../features/finance/presentation/screens/loan_detail_screen.dart';
 import '../features/finance/presentation/screens/loan_form_screen.dart';
 import '../features/finance/presentation/screens/loans_screen.dart';
+import '../features/finance/presentation/screens/settled_loans_screen.dart';
 import '../features/finance/presentation/screens/remittance_form_screen.dart';
 import '../features/finance/presentation/screens/remittances_screen.dart';
 import '../features/finance/presentation/screens/transactions_screen.dart';
@@ -173,6 +174,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.loans,
         builder: (context, state) => const LoansScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.settledLoans,
+        builder: (context, state) => const SettledLoansScreen(),
       ),
       GoRoute(
         path: AppRoutes.loanDetail,

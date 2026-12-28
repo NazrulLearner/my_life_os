@@ -370,7 +370,7 @@ void main() {
       );
     });
   });
-  group('active / settled tabs and payment picker', () {
+  group('open list, settled screen and payment dropdown', () {
     test('openLoans keeps only unsettled, in order', () {
       final loans = [
         loan(id: 1),
@@ -407,7 +407,7 @@ void main() {
       expect(settledLoans(loans).map((l) => l.id), [3, 4, 2]);
     });
 
-    test('every loan is in exactly one tab', () {
+    test('every loan is open or settled, never both', () {
       final loans = [
         loan(id: 1),
         loan(id: 2, paidMinor: 100000, paymentCount: 1),
@@ -420,6 +420,174 @@ void main() {
       expect(ids, [1, 2, 3]);
       expect(openLoans(const []), isEmpty);
       expect(settledLoans(const []), isEmpty);
+    });
+
+    // Settled loans for the filter tests: settled in Dec 2026
+    // (this month), Nov 2026 (last month) and Oct 2026, plus one
+    // still open that must never appear.
+    List<Loan> settledFixture() => [
+      loan(
+        id: 1,
+        person: 'Rahim Uddin',
+        paidMinor: 100000,
+        paymentCount: 2,
+        lastPaymentOn: '2026-12-20',
+      ),
+      loan(
+        id: 2,
+        person: 'karim',
+        kind: LoanKind.took,
+        paidMinor: 100000,
+        paymentCount: 1,
+        lastPaymentOn: '2026-12-05',
+      ),
+      loan(
+        id: 3,
+        person: 'Rahima',
+        paidMinor: 100000,
+        paymentCount: 1,
+        lastPaymentOn: '2026-11-15',
+      ),
+      loan(
+        id: 4,
+        person: 'Sakib',
+        kind: LoanKind.took,
+        paidMinor: 100000,
+        paymentCount: 3,
+        lastPaymentOn: '2026-10-31',
+      ),
+      loan(id: 5, person: 'Rahim Open'),
+    ];
+
+    test('settled name search is partial and case-insensitive', () {
+      final loans = settledFixture();
+      expect(
+        filterSettledLoans(
+          loans,
+          query: 'rahim',
+          today: '2026-12-28',
+        ).map((l) => l.id),
+        [1, 3],
+      );
+      expect(
+        filterSettledLoans(
+          loans,
+          query: '  KAR ',
+          today: '2026-12-28',
+        ).map((l) => l.id),
+        [2],
+      );
+      expect(
+        filterSettledLoans(loans, query: 'nobody', today: '2026-12-28'),
+        isEmpty,
+      );
+      // No query: every settled loan, newest first, open excluded.
+      expect(filterSettledLoans(loans, today: '2026-12-28').map((l) => l.id), [
+        1,
+        2,
+        3,
+        4,
+      ]);
+    });
+
+    test('settled date presets use the settled day', () {
+      final loans = settledFixture();
+      expect(
+        filterSettledLoans(
+          loans,
+          dateFilter: SettledDateFilter.thisMonth,
+          today: '2026-12-28',
+        ).map((l) => l.id),
+        [1, 2],
+      );
+      expect(
+        filterSettledLoans(
+          loans,
+          dateFilter: SettledDateFilter.lastMonth,
+          today: '2026-12-28',
+        ).map((l) => l.id),
+        [3],
+      );
+      // January: last month is December of the year before.
+      expect(
+        filterSettledLoans(
+          loans,
+          dateFilter: SettledDateFilter.lastMonth,
+          today: '2027-01-10',
+        ).map((l) => l.id),
+        [1, 2],
+      );
+    });
+
+    test('settled custom range is inclusive on both ends', () {
+      final loans = settledFixture();
+      expect(
+        filterSettledLoans(
+          loans,
+          dateFilter: SettledDateFilter.custom,
+          today: '2026-12-28',
+          customStart: '2026-11-15',
+          customEnd: '2026-12-05',
+        ).map((l) => l.id),
+        [2, 3],
+      );
+      // Open-ended custom range.
+      expect(
+        filterSettledLoans(
+          loans,
+          dateFilter: SettledDateFilter.custom,
+          today: '2026-12-28',
+          customStart: '2026-12-06',
+        ).map((l) => l.id),
+        [1],
+      );
+    });
+
+    test('settled name, kind and date filters combine', () {
+      final loans = settledFixture();
+      expect(
+        filterSettledLoans(
+          loans,
+          query: 'rahim',
+          kind: LoanKind.gave,
+          dateFilter: SettledDateFilter.thisMonth,
+          today: '2026-12-28',
+        ).map((l) => l.id),
+        [1],
+      );
+      expect(
+        filterSettledLoans(
+          loans,
+          kind: LoanKind.took,
+          today: '2026-12-28',
+        ).map((l) => l.id),
+        [2, 4],
+      );
+    });
+
+    test('payment dropdown: most overdue first, settled excluded', () {
+      final loans = [
+        loan(id: 1, person: 'NoDue'),
+        loan(id: 2, person: 'DueSoon', dueOn: '2027-01-05'),
+        loan(id: 3, person: 'OverdueLittle', dueOn: '2026-12-25'),
+        loan(id: 4, person: 'OverdueMost', dueOn: '2026-12-01'),
+        loan(
+          id: 5,
+          person: 'Settled',
+          dueOn: '2026-11-01',
+          paidMinor: 100000,
+          paymentCount: 1,
+        ),
+        loan(id: 6, person: 'DueLater', dueOn: '2027-02-01'),
+      ];
+      expect(openLoansForPayment(loans, '2026-12-28').map((l) => l.id), [
+        4,
+        3,
+        2,
+        6,
+        1,
+      ]);
+      expect(openLoansForPayment(const [], '2026-12-28'), isEmpty);
     });
   });
 }
