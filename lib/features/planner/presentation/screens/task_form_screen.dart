@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/i18n/language_scope.dart';
 import '../../../../core/utils/app_dates.dart';
 import '../../../../core/utils/error_text.dart';
 import '../../../../shared/services/reminder_scheduler.dart';
@@ -97,7 +98,7 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
       initialDate: initial,
       firstDate: DateTime(2000, 1, 1),
       lastDate: DateTime(2100, 12, 31),
-      helpText: 'Choose the due date',
+      helpText: context.tr('Choose the due date', 'শেষ তারিখ বেছে নিন'),
     );
     if (picked != null) setState(() => _dueDate = picked);
   }
@@ -106,7 +107,7 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
     final picked = await showTimePicker(
       context: context,
       initialTime: _dueTime ?? TimeOfDay.now(),
-      helpText: 'Choose the due time',
+      helpText: context.tr('Choose the due time', 'শেষ সময় বেছে নিন'),
     );
     if (picked != null) setState(() => _dueTime = picked);
   }
@@ -139,7 +140,10 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
       initialDate: initial,
       firstDate: DateTime(2000, 1, 1),
       lastDate: DateTime(2100, 12, 31),
-      helpText: 'Repeat until this date',
+      helpText: context.tr(
+        'Repeat until this date',
+        'এই তারিখ পর্যন্ত পুনরাবৃত্তি',
+      ),
     );
     if (picked != null) setState(() => _repeatUntil = picked);
   }
@@ -209,11 +213,16 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
       if (!mounted) return;
       if (reminderBlocked) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
+          SnackBar(
             content: Text(
-              'Task saved, but notifications are off for this app, so '
-              'the reminder cannot appear. Allow notifications in the '
-              'phone settings to use reminders.',
+              context.tr(
+                'Task saved, but notifications are off for this app, so '
+                    'the reminder cannot appear. Allow notifications in the '
+                    'phone settings to use reminders.',
+                'কাজ সংরক্ষিত হয়েছে, কিন্তু এই অ্যাপের নোটিফিকেশন বন্ধ '
+                    'আছে, তাই রিমাইন্ডার আসতে পারবে না। রিমাইন্ডার '
+                    'ব্যবহার করতে ফোনের সেটিংসে নোটিফিকেশন অনুমতি দিন।',
+              ),
             ),
           ),
         );
@@ -236,20 +245,35 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text('Delete "${task.title}"?'),
+        title: Text(
+          dialogContext.tr(
+            'Delete "${task.title}"?',
+            '"${task.title}" মুছে ফেলবেন?',
+          ),
+        ),
         content: Text(
           task.repeat == TaskRepeat.none
-              ? 'This permanently deletes the task. This cannot be '
-                    'undone. Tip: export a backup first '
-                    '(Settings > Backup).'
-              : 'This permanently deletes this occurrence only. '
-                    'No next one will be created from it. This cannot '
-                    'be undone.',
+              ? dialogContext.tr(
+                  'This permanently deletes the task. This cannot be '
+                      'undone. Tip: export a backup first '
+                      '(Settings > Backup).',
+                  'এতে কাজটি স্থায়ীভাবে মুছে যাবে। এটি আর ফেরত '
+                      'আনা যাবে না। পরামর্শ: আগে একটি ব্যাকআপ '
+                      'রপ্তানি করুন (সেটিংস > ব্যাকআপ)।',
+                )
+              : dialogContext.tr(
+                  'This permanently deletes this occurrence only. '
+                      'No next one will be created from it. This cannot '
+                      'be undone.',
+                  'এতে শুধু এইবারের কাজটি স্থায়ীভাবে মুছে যাবে। '
+                      'এটি থেকে পরেরটি আর তৈরি হবে না। এটি আর '
+                      'ফেরত আনা যাবে না।',
+                ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
+            child: Text(dialogContext.tr('Cancel', 'বাতিল')),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
@@ -257,7 +281,7 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
               foregroundColor: Theme.of(dialogContext).colorScheme.onError,
             ),
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Delete'),
+            child: Text(dialogContext.tr('Delete', 'মুছে ফেলুন')),
           ),
         ],
       ),
@@ -268,8 +292,11 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
       await ref.read(taskRepositoryProvider).delete(task.id);
       refreshTasks(ref);
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Task deleted')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(context.tr('Task deleted', 'কাজ মুছে ফেলা হয়েছে')),
+        ),
+      );
       context.pop();
     } catch (error) {
       if (!mounted) return;
@@ -288,12 +315,16 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(_isEditing ? 'Edit task' : 'Add task'),
+        title: Text(
+          _isEditing
+              ? context.tr('Edit task', 'কাজ সম্পাদনা')
+              : context.tr('Add task', 'কাজ যোগ করুন'),
+        ),
         actions: [
           if (_isEditing)
             IconButton(
               icon: const Icon(Icons.delete_outline),
-              tooltip: 'Delete task',
+              tooltip: context.tr('Delete task', 'কাজ মুছে ফেলুন'),
               onPressed: _isSaving ? null : _confirmDelete,
             ),
         ],
@@ -311,13 +342,22 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
                 autofocus: !_isEditing,
                 textCapitalization: TextCapitalization.sentences,
                 maxLength: 120,
-                decoration: const InputDecoration(
-                  labelText: 'What needs to be done?',
-                  hintText: 'For example: Call the exchange house',
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: context.tr(
+                    'What needs to be done?',
+                    'কী করতে হবে?',
+                  ),
+                  hintText: context.tr(
+                    'For example: Call the exchange house',
+                    'যেমন: এক্সচেঞ্জ হাউসে কল করুন',
+                  ),
+                  border: const OutlineInputBorder(),
                 ),
                 validator: (value) => (value ?? '').trim().isEmpty
-                    ? 'Enter what needs to be done'
+                    ? context.tr(
+                        'Enter what needs to be done',
+                        'কী করতে হবে তা লিখুন',
+                      )
                     : null,
               ),
               const SizedBox(height: 8),
@@ -327,13 +367,16 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
                 textCapitalization: TextCapitalization.sentences,
                 maxLength: 500,
                 maxLines: 3,
-                decoration: const InputDecoration(
-                  labelText: 'Note (optional)',
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: context.tr('Note (optional)', 'নোট (ঐচ্ছিক)'),
+                  border: const OutlineInputBorder(),
                 ),
               ),
               const SizedBox(height: 16),
-              Text('Due date (optional)', style: theme.textTheme.titleSmall),
+              Text(
+                context.tr('Due date (optional)', 'শেষ তারিখ (ঐচ্ছিক)'),
+                style: theme.textTheme.titleSmall,
+              ),
               const SizedBox(height: 8),
               Row(
                 children: [
@@ -343,7 +386,7 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
                       icon: const Icon(Icons.event_outlined),
                       label: Text(
                         _dueDate == null
-                            ? 'No date'
+                            ? context.tr('No date', 'তারিখ নেই')
                             : AppDates.display(_dueDate!),
                       ),
                     ),
@@ -351,13 +394,16 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
                   if (_dueDate != null)
                     IconButton(
                       icon: const Icon(Icons.clear),
-                      tooltip: 'Clear date',
+                      tooltip: context.tr('Clear date', 'তারিখ মুছুন'),
                       onPressed: _isSaving ? null : _clearDate,
                     ),
                 ],
               ),
               const SizedBox(height: 16),
-              Text('Due time (optional)', style: theme.textTheme.titleSmall),
+              Text(
+                context.tr('Due time (optional)', 'শেষ সময় (ঐচ্ছিক)'),
+                style: theme.textTheme.titleSmall,
+              ),
               const SizedBox(height: 8),
               Row(
                 children: [
@@ -367,7 +413,7 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
                       icon: const Icon(Icons.schedule_outlined),
                       label: Text(
                         _dueTime == null
-                            ? 'No time'
+                            ? context.tr('No time', 'সময় নেই')
                             : TaskPlan.timeLabel(
                                 TaskPlan.timeCode(
                                   _dueTime!.hour,
@@ -380,20 +426,23 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
                   if (_dueTime != null)
                     IconButton(
                       icon: const Icon(Icons.clear),
-                      tooltip: 'Clear time',
+                      tooltip: context.tr('Clear time', 'সময় মুছুন'),
                       onPressed: _isSaving ? null : _clearTime,
                     ),
                 ],
               ),
               const SizedBox(height: 16),
-              Text('Priority', style: theme.textTheme.titleSmall),
+              Text(
+                context.tr('Priority', 'অগ্রাধিকার'),
+                style: theme.textTheme.titleSmall,
+              ),
               const SizedBox(height: 8),
               Wrap(
                 spacing: 8,
                 children: [
                   for (final priority in TaskPriority.values)
                     ChoiceChip(
-                      label: Text(priority.label),
+                      label: Text(_priorityLabel(context, priority)),
                       selected: _priority == priority,
                       onSelected: _isSaving
                           ? null
@@ -402,14 +451,21 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
                 ],
               ),
               const SizedBox(height: 16),
-              Text('Reminder', style: theme.textTheme.titleSmall),
+              Text(
+                context.tr('Reminder', 'রিমাইন্ডার'),
+                style: theme.textTheme.titleSmall,
+              ),
               const SizedBox(height: 8),
               if (!_canRemind)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Text(
-                    'Choose a due date and a due time first, then a '
-                    'reminder can be set.',
+                    context.tr(
+                      'Choose a due date and a due time first, then a '
+                          'reminder can be set.',
+                      'আগে শেষ তারিখ ও শেষ সময় বেছে নিন, তারপর '
+                          'রিমাইন্ডার দেওয়া যাবে।',
+                    ),
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -420,7 +476,7 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
                 runSpacing: 8,
                 children: [
                   ChoiceChip(
-                    label: const Text('No reminder'),
+                    label: Text(context.tr('No reminder', 'রিমাইন্ডার নেই')),
                     selected: _reminderMinutesBefore == null && !_reminderDaily,
                     onSelected: _isSaving
                         ? null
@@ -430,7 +486,12 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
                           }),
                   ),
                   ChoiceChip(
-                    label: const Text('Every day until done'),
+                    label: Text(
+                      context.tr(
+                        'Every day until done',
+                        'শেষ না হওয়া পর্যন্ত প্রতিদিন',
+                      ),
+                    ),
                     selected: _reminderDaily,
                     onSelected: (_isSaving || !_canRemind)
                         ? null
@@ -441,7 +502,7 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
                   ),
                   for (final minutes in TaskReminderOptions.minutes)
                     ChoiceChip(
-                      label: Text(TaskReminderOptions.label(minutes)),
+                      label: Text(_reminderLabel(context, minutes)),
                       selected: _reminderMinutesBefore == minutes,
                       onSelected: (_isSaving || !_canRemind)
                           ? null
@@ -453,14 +514,21 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
                 ],
               ),
               const SizedBox(height: 16),
-              Text('Repeat', style: theme.textTheme.titleSmall),
+              Text(
+                context.tr('Repeat', 'পুনরাবৃত্তি'),
+                style: theme.textTheme.titleSmall,
+              ),
               const SizedBox(height: 8),
               if (_dueDate == null)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Text(
-                    'Choose a due date first: that is the first day '
-                    'the task happens, then it can repeat.',
+                    context.tr(
+                      'Choose a due date first: that is the first day '
+                          'the task happens, then it can repeat.',
+                      'আগে শেষ তারিখ বেছে নিন: সেটিই কাজটির প্রথম '
+                          'দিন, তারপর এটি পুনরাবৃত্তি হতে পারবে।',
+                    ),
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -472,7 +540,7 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
                 children: [
                   for (final repeat in TaskRepeat.values)
                     ChoiceChip(
-                      label: Text(repeat.label),
+                      label: Text(_repeatLabel(context, repeat)),
                       selected: _repeat == repeat,
                       onSelected:
                           (_isSaving ||
@@ -486,10 +554,10 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
                 const SizedBox(height: 12),
                 Row(
                   children: [
-                    const Text('Every'),
+                    Text(context.tr('Every', 'প্রতি')),
                     IconButton(
                       icon: const Icon(Icons.remove_circle_outline),
-                      tooltip: 'Less often',
+                      tooltip: context.tr('Less often', 'কম ঘন ঘন'),
                       onPressed: _isSaving || _repeatInterval <= 1
                           ? null
                           : () => setState(() => _repeatInterval--),
@@ -500,44 +568,50 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
                     ),
                     IconButton(
                       icon: const Icon(Icons.add_circle_outline),
-                      tooltip: 'More often',
+                      tooltip: context.tr('More often', 'বেশি ঘন ঘন'),
                       onPressed: _isSaving || _repeatInterval >= 365
                           ? null
                           : () => setState(() => _repeatInterval++),
                     ),
                     Text(
-                      _repeatInterval == 1
-                          ? _repeat.unitPlural.substring(
-                              0,
-                              _repeat.unitPlural.length - 1,
-                            )
-                          : _repeat.unitPlural,
+                      context.tr(
+                        _repeatInterval == 1
+                            ? _repeat.unitPlural.substring(
+                                0,
+                                _repeat.unitPlural.length - 1,
+                              )
+                            : _repeat.unitPlural,
+                        _repeatUnitLabel(_repeat),
+                      ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 8),
-                Text('Ends', style: theme.textTheme.titleSmall),
+                Text(
+                  context.tr('Ends', 'শেষ হবে'),
+                  style: theme.textTheme.titleSmall,
+                ),
                 const SizedBox(height: 8),
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,
                   children: [
                     ChoiceChip(
-                      label: const Text('Never ends'),
+                      label: Text(context.tr('Never ends', 'কখনো শেষ হবে না')),
                       selected: _repeatEnd == 'never',
                       onSelected: _isSaving
                           ? null
                           : (_) => setState(() => _repeatEnd = 'never'),
                     ),
                     ChoiceChip(
-                      label: const Text('On a date'),
+                      label: Text(context.tr('On a date', 'একটি তারিখে')),
                       selected: _repeatEnd == 'date',
                       onSelected: _isSaving
                           ? null
                           : (_) => setState(() => _repeatEnd = 'date'),
                     ),
                     ChoiceChip(
-                      label: const Text('After times'),
+                      label: Text(context.tr('After times', 'কয়েকবারের পর')),
                       selected: _repeatEnd == 'count',
                       onSelected: _isSaving
                           ? null
@@ -552,8 +626,14 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
                     icon: const Icon(Icons.event_outlined),
                     label: Text(
                       _repeatUntil == null
-                          ? 'Choose end date'
-                          : 'Until ${AppDates.display(_repeatUntil!)}',
+                          ? context.tr(
+                              'Choose end date',
+                              'শেষের তারিখ বেছে নিন',
+                            )
+                          : context.tr(
+                              'Until ${AppDates.display(_repeatUntil!)}',
+                              '${AppDates.display(_repeatUntil!)} পর্যন্ত',
+                            ),
                     ),
                   ),
                 ],
@@ -563,9 +643,12 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
                     controller: _repeatCountController,
                     enabled: !_isSaving,
                     keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'How many times in total?',
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      labelText: context.tr(
+                        'How many times in total?',
+                        'মোট কতবার?',
+                      ),
+                      border: const OutlineInputBorder(),
                     ),
                     validator: (value) {
                       if (_repeat == TaskRepeat.none || _repeatEnd != 'count') {
@@ -573,15 +656,19 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
                       }
                       final count = int.tryParse((value ?? '').trim());
                       return (count == null || count < 1)
-                          ? 'Enter 1 or more'
+                          ? context.tr('Enter 1 or more', '1 বা তার বেশি লিখুন')
                           : null;
                     },
                   ),
                 ],
                 const SizedBox(height: 8),
                 Text(
-                  'Ticking this task done creates the next one. '
-                  'Editing changes this one only.',
+                  context.tr(
+                    'Ticking this task done creates the next one. '
+                        'Editing changes this one only.',
+                    'এই কাজটি সম্পন্ন হিসেবে টিক দিলে পরেরটি তৈরি '
+                        'হবে। সম্পাদনা করলে শুধু এটিই বদলাবে।',
+                  ),
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
@@ -596,7 +683,14 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
                         height: 20,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : Text(_isEditing ? 'Save changes' : 'Save task'),
+                    : Text(
+                        _isEditing
+                            ? context.tr(
+                                'Save changes',
+                                'পরিবর্তন সংরক্ষণ করুন',
+                              )
+                            : context.tr('Save task', 'কাজ সংরক্ষণ করুন'),
+                      ),
               ),
             ],
           ),
@@ -605,3 +699,40 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
     );
   }
 }
+
+/// Domain labels (English in the enum) in the chosen language.
+String _priorityLabel(BuildContext context, TaskPriority priority) =>
+    switch (priority) {
+      TaskPriority.low => context.tr('Low', 'কম'),
+      TaskPriority.normal => context.tr('Normal', 'সাধারণ'),
+      TaskPriority.high => context.tr('High', 'উচ্চ'),
+    };
+
+String _repeatLabel(BuildContext context, TaskRepeat repeat) =>
+    switch (repeat) {
+      TaskRepeat.none => context.tr('No repeat', 'পুনরাবৃত্তি নেই'),
+      TaskRepeat.daily => context.tr('Daily', 'প্রতিদিন'),
+      TaskRepeat.weekly => context.tr('Weekly', 'সাপ্তাহিক'),
+      TaskRepeat.monthly => context.tr('Monthly', 'মাসিক'),
+      TaskRepeat.yearly => context.tr('Yearly', 'বার্ষিক'),
+    };
+
+/// Bangla unit for "প্রতি N …" (same word for 1 and many).
+String _repeatUnitLabel(TaskRepeat repeat) => switch (repeat) {
+  TaskRepeat.daily => 'দিনে',
+  TaskRepeat.weekly => 'সপ্তাহে',
+  TaskRepeat.monthly => 'মাসে',
+  TaskRepeat.yearly => 'বছরে',
+  TaskRepeat.none => '',
+};
+
+/// [TaskReminderOptions.label] translated.
+String _reminderLabel(BuildContext context, int? minutesBefore) =>
+    switch (minutesBefore) {
+      null => context.tr('No reminder', 'রিমাইন্ডার নেই'),
+      0 => context.tr('At the time', 'ঠিক সময়ে'),
+      15 => context.tr('15 min before', '15 মিনিট আগে'),
+      60 => context.tr('1 hour before', '1 ঘণ্টা আগে'),
+      1440 => context.tr('1 day before', '1 দিন আগে'),
+      _ => context.tr('$minutesBefore min before', '$minutesBefore মিনিট আগে'),
+    };

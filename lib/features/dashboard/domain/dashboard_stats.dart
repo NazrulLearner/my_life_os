@@ -51,15 +51,42 @@ class DashboardStats {
   /// "Good morning" / "Good afternoon" / "Good evening" / "Good night"
   /// for a 24-hour clock hour (0-23). Duty starts at 5am, so the early
   /// hours before that are still "night".
-  static String greetingForHour(int hour) {
-    if (hour >= 5 && hour < 12) return 'Good morning';
-    if (hour >= 12 && hour < 17) return 'Good afternoon';
-    if (hour >= 17 && hour < 22) return 'Good evening';
-    return 'Good night';
+  static String greetingForHour(int hour, {bool bangla = false}) {
+    if (hour >= 5 && hour < 12) return bangla ? 'শুভ সকাল' : 'Good morning';
+    if (hour >= 12 && hour < 17) return bangla ? 'শুভ দুপুর' : 'Good afternoon';
+    if (hour >= 17 && hour < 22) return bangla ? 'শুভ সন্ধ্যা' : 'Good evening';
+    return bangla ? 'শুভ রাত্রি' : 'Good night';
   }
 
   /// "Sunday, 20 Dec 2026" for the header.
-  static String headerDate(DateTime date) {
+  static String headerDate(DateTime date, {bool bangla = false}) {
+    const banglaWeekdays = [
+      'সোমবার',
+      'মঙ্গলবার',
+      'বুধবার',
+      'বৃহস্পতিবার',
+      'শুক্রবার',
+      'শনিবার',
+      'রবিবার',
+    ];
+    const banglaMonths = [
+      'জানু',
+      'ফেব্রু',
+      'মার্চ',
+      'এপ্রিল',
+      'মে',
+      'জুন',
+      'জুলাই',
+      'আগস্ট',
+      'সেপ্টে',
+      'অক্টো',
+      'নভে',
+      'ডিসে',
+    ];
+    if (bangla) {
+      return '${banglaWeekdays[date.weekday - 1]}, '
+          '${date.day} ${banglaMonths[date.month - 1]} ${date.year}';
+    }
     return '${_weekdayNames[date.weekday - 1]}, '
         '${date.day} ${_monthShort[date.month - 1]} ${date.year}';
   }

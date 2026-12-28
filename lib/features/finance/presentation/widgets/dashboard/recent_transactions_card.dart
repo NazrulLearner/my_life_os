@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../../core/theme/finance_colors.dart';
+import '../../../../../core/i18n/language_scope.dart';
 import '../../../../../core/utils/app_dates.dart';
 import '../../../../../core/utils/money.dart';
 import '../../../domain/finance_transaction.dart';
@@ -29,14 +30,14 @@ class RecentTransactionsCard extends StatelessWidget {
     final theme = Theme.of(context);
 
     return DashboardCard(
-      title: 'Recent transactions',
+      title: context.tr('Recent transactions', 'সাম্প্রতিক লেনদেন'),
       icon: Icons.receipt_long_outlined,
-      actionLabel: 'View all',
+      actionLabel: context.tr('View all', 'সব দেখুন'),
       onAction: onOpenAll,
       child: recent.isEmpty
           ? DashboardEmpty(
-              message: 'No transactions yet.',
-              buttonLabel: 'Add a transaction',
+              message: context.tr('No transactions yet.', 'এখনো লেনদেন নেই।'),
+              buttonLabel: context.tr('Add a transaction', 'লেনদেন যোগ করুন'),
               onPressed: onAdd,
             )
           : Column(
@@ -49,8 +50,9 @@ class RecentTransactionsCard extends StatelessWidget {
                   if (i != recent.length - 1)
                     Divider(
                       height: 1,
-                      color: theme.colorScheme.outlineVariant
-                          .withValues(alpha: 0.5),
+                      color: theme.colorScheme.outlineVariant.withValues(
+                        alpha: 0.5,
+                      ),
                     ),
                 ],
                 if (upcomingCount > 0)
@@ -59,8 +61,11 @@ class RecentTransactionsCard extends StatelessWidget {
                     child: Align(
                       alignment: Alignment.centerLeft,
                       child: Text(
-                        '$upcomingCount upcoming ${upcomingCount == 1 ? 'transaction' : 'transactions'} '
-                        'not counted yet',
+                        context.tr(
+                          '$upcomingCount upcoming ${upcomingCount == 1 ? 'transaction' : 'transactions'} '
+                              'not counted yet',
+                          '$upcomingCountটি আসন্ন লেনদেন এখনো ধরা হয়নি',
+                        ),
                         style: theme.textTheme.labelSmall?.copyWith(
                           color: FinanceColors.of(context).upcoming,
                         ),
@@ -94,7 +99,9 @@ class _Row extends StatelessWidget {
       TransactionType.expense => '-',
       TransactionType.transfer => '',
     };
-    final title = isTransfer ? 'Transfer' : (item.categoryName ?? 'No category');
+    final title = isTransfer
+        ? context.tr('Transfer', 'ট্রান্সফার')
+        : (item.categoryName ?? context.tr('No category', 'ক্যাটাগরি নেই'));
     final where = isTransfer
         ? '${item.accountName} → ${item.toAccountName ?? ''}'
         : item.accountName;
@@ -123,7 +130,7 @@ class _Row extends StatelessWidget {
                     style: theme.textTheme.bodyLarge,
                   ),
                   Text(
-                    '${AppDates.display(item.occurredOn)} · $where',
+                    '${_dateLabel(context, item.occurredOn)} · $where',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodySmall?.copyWith(
@@ -136,8 +143,10 @@ class _Row extends StatelessWidget {
             const SizedBox(width: 8),
             Text(
               '$sign${Money.format(item.amountMinor)}',
-              style: theme.textTheme.titleSmall
-                  ?.copyWith(color: color, fontWeight: FontWeight.w700),
+              style: theme.textTheme.titleSmall?.copyWith(
+                color: color,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ],
         ),
@@ -145,3 +154,9 @@ class _Row extends StatelessWidget {
     );
   }
 }
+
+/// Date with a Bangla month name in Bangla mode (Western digits stay).
+String _dateLabel(BuildContext context, DateTime date) => context.tr(
+  AppDates.display(date),
+  '${date.day} ${const ['জানু', 'ফেব্রু', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টে', 'অক্টো', 'নভে', 'ডিসে'][date.month - 1]} ${date.year}',
+);

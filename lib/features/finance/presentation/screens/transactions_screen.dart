@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/finance_colors.dart';
+import '../../../../core/i18n/language_scope.dart';
 import '../../../../core/utils/app_dates.dart';
 import '../../../../core/utils/error_text.dart';
 import '../../../../core/utils/money.dart';
@@ -81,6 +82,11 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
           item.accountName,
           item.toAccountName ?? '',
           item.type.label,
+          switch (item.type) {
+            TransactionType.income => 'আয়',
+            TransactionType.expense => 'খরচ',
+            TransactionType.transfer => 'ট্রান্সফার',
+          },
         ].join(' ').toLowerCase();
         if (!searchable.contains(query)) return false;
       }
@@ -136,15 +142,20 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Delete transaction?'),
+        title: Text(dialogContext.tr('Delete transaction?', 'লেনদেন মুছবেন?')),
         content: Text(
-          'This will permanently delete the ${item.type.label.toLowerCase()} '
-          'of ${Money.format(item.amountMinor)}. Account balances will be recalculated.',
+          dialogContext.tr(
+            'This will permanently delete the ${item.type.label.toLowerCase()} '
+                'of ${Money.format(item.amountMinor)}. Account balances will be recalculated.',
+            'এতে ${Money.format(item.amountMinor)}-এর '
+                '${_typeLabel(dialogContext, item.type)} লেনদেনটি স্থায়ীভাবে '
+                'মুছে যাবে। অ্যাকাউন্টের ব্যালেন্স আবার হিসাব করা হবে।',
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
+            child: Text(dialogContext.tr('Cancel', 'বাতিল')),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
@@ -152,7 +163,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
               foregroundColor: Theme.of(dialogContext).colorScheme.onError,
             ),
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Delete'),
+            child: Text(dialogContext.tr('Delete', 'মুছুন')),
           ),
         ],
       ),
@@ -164,12 +175,24 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
       ref.invalidate(accountsProvider);
       ref.invalidate(monthlyReportProvider);
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Transaction deleted')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(context.tr('Transaction deleted', 'লেনদেন মুছে গেছে')),
+        ),
+      );
     } on InvalidTransactionException catch (error) {
-      _showError(error.message);
+      if (!mounted) return;
+      _showError(
+        context.tr(error.message, 'লেনদেনটি মোছা যায়নি। আবার চেষ্টা করুন।'),
+      );
     } catch (error) {
-      _showError(ErrorText.friendly(error, action: 'delete the transaction'));
+      if (!mounted) return;
+      _showError(
+        context.tr(
+          ErrorText.friendly(error, action: 'delete the transaction'),
+          'লেনদেনটি মোছা যায়নি। আবার চেষ্টা করুন।',
+        ),
+      );
     }
   }
 
@@ -192,11 +215,16 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
   Widget build(BuildContext context) {
     final transactions = ref.watch(transactionsProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Transaction history')),
+      appBar: AppBar(
+        title: Text(context.tr('Transaction history', 'লেনদেনের ইতিহাস')),
+      ),
       body: transactions.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, _) => _ErrorState(
-          message: ErrorText.friendly(error, action: 'load transactions'),
+          message: context.tr(
+            ErrorText.friendly(error, action: 'load transactions'),
+            'লেনদেন লোড করা যায়নি। আবার চেষ্টা করুন।',
+          ),
           onRetry: () => ref.invalidate(transactionsProvider),
         ),
         data: (all) {
@@ -230,7 +258,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => context.push(AppRoutes.transactionForm),
         icon: const Icon(Icons.add),
-        label: const Text('Add transaction'),
+        label: Text(context.tr('Add transaction', 'লেনদেন যোগ করুন')),
       ),
     );
   }
@@ -239,14 +267,14 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
     final theme = Theme.of(context);
     final range = _activeDateRange;
     final dateLabel = switch (_datePreset) {
-      _DatePreset.all => 'All dates',
-      _DatePreset.today => 'Today',
-      _DatePreset.week => 'This week',
-      _DatePreset.month => 'This month',
+      _DatePreset.all => context.tr('All dates', 'সব তারিখ'),
+      _DatePreset.today => context.tr('Today', 'আজ'),
+      _DatePreset.week => context.tr('This week', 'এই সপ্তাহ'),
+      _DatePreset.month => context.tr('This month', 'এই মাস'),
       _DatePreset.custom =>
         range == null
-            ? 'Choose dates'
-            : '${AppDates.display(range.start)} – ${AppDates.display(range.end)}',
+            ? context.tr('Choose dates', 'তারিখ বেছে নিন')
+            : '${_dateLabel(context, range.start)} – ${_dateLabel(context, range.end)}',
     };
     return Material(
       color: theme.colorScheme.surface,
@@ -258,12 +286,15 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
               controller: _searchController,
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
-                hintText: 'Search note, category or account',
+                hintText: context.tr(
+                  'Search note, category or account',
+                  'নোট, ক্যাটাগরি বা অ্যাকাউন্ট খুঁজুন',
+                ),
                 prefixIcon: const Icon(Icons.search),
                 suffixIcon: _searchController.text.isEmpty
                     ? null
                     : IconButton(
-                        tooltip: 'Clear search',
+                        tooltip: context.tr('Clear search', 'খোঁজ মুছুন'),
                         onPressed: () {
                           _searchController.clear();
                           setState(() {});
@@ -280,13 +311,13 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
               child: Row(
                 children: [
                   _filterChip(
-                    'All',
+                    context.tr('All', 'সব'),
                     _typeFilter == null,
                     () => setState(() => _typeFilter = null),
                   ),
                   for (final type in TransactionType.values)
                     _filterChip(
-                      type.label,
+                      _typeLabel(context, type),
                       _typeFilter == type,
                       () => setState(() => _typeFilter = type),
                     ),
@@ -303,26 +334,28 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                     child: DropdownButton<_DatePreset>(
                       value: _datePreset,
                       isExpanded: true,
-                      items: const [
+                      items: [
                         DropdownMenuItem(
                           value: _DatePreset.all,
-                          child: Text('All dates'),
+                          child: Text(context.tr('All dates', 'সব তারিখ')),
                         ),
                         DropdownMenuItem(
                           value: _DatePreset.today,
-                          child: Text('Today'),
+                          child: Text(context.tr('Today', 'আজ')),
                         ),
                         DropdownMenuItem(
                           value: _DatePreset.week,
-                          child: Text('This week'),
+                          child: Text(context.tr('This week', 'এই সপ্তাহ')),
                         ),
                         DropdownMenuItem(
                           value: _DatePreset.month,
-                          child: Text('This month'),
+                          child: Text(context.tr('This month', 'এই মাস')),
                         ),
                         DropdownMenuItem(
                           value: _DatePreset.custom,
-                          child: Text('Custom range'),
+                          child: Text(
+                            context.tr('Custom range', 'নিজের মতো তারিখ'),
+                          ),
                         ),
                       ],
                       onChanged: (value) {
@@ -400,7 +433,10 @@ class _TransactionDetails extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Transaction details', style: theme.textTheme.titleLarge),
+            Text(
+              context.tr('Transaction details', 'লেনদেনের বিবরণ'),
+              style: theme.textTheme.titleLarge,
+            ),
             const SizedBox(height: 16),
             Center(
               child: Text(
@@ -412,20 +448,38 @@ class _TransactionDetails extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 20),
-            _detailRow('Type', item.type.label),
+            _detailRow(
+              context.tr('Type', 'ধরন'),
+              _typeLabel(context, item.type),
+            ),
             if (item.categoryName != null)
-              _detailRow('Category', item.categoryName!),
-            _detailRow('Date', AppDates.display(item.occurredOn)),
-            _detailRow('From / Account', item.accountName),
+              _detailRow(
+                context.tr('Category', 'ক্যাটাগরি'),
+                item.categoryName!,
+              ),
+            _detailRow(
+              context.tr('Date', 'তারিখ'),
+              _dateLabel(context, item.occurredOn),
+            ),
+            _detailRow(
+              context.tr('From / Account', 'থেকে / অ্যাকাউন্ট'),
+              item.accountName,
+            ),
             if (item.toAccountName != null)
-              _detailRow('To account', item.toAccountName!),
+              _detailRow(
+                context.tr('To account', 'যে অ্যাকাউন্টে'),
+                item.toAccountName!,
+              ),
             if (item.note != null && item.note!.isNotEmpty)
-              _detailRow('Note', item.note!),
+              _detailRow(context.tr('Note', 'নোট'), item.note!),
             if (item.isFuture)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: Text(
-                  'Upcoming — not yet counted in account balances.',
+                  context.tr(
+                    'Upcoming — not yet counted in account balances.',
+                    'আসছে — এখনো অ্যাকাউন্টের ব্যালেন্সে ধরা হয়নি।',
+                  ),
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: colors.upcoming,
                   ),
@@ -438,7 +492,7 @@ class _TransactionDetails extends StatelessWidget {
                   child: OutlinedButton.icon(
                     onPressed: onDelete,
                     icon: const Icon(Icons.delete_outline),
-                    label: const Text('Delete'),
+                    label: Text(context.tr('Delete', 'মুছুন')),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -446,7 +500,7 @@ class _TransactionDetails extends StatelessWidget {
                   child: FilledButton.icon(
                     onPressed: onEdit,
                     icon: const Icon(Icons.edit_outlined),
-                    label: const Text('Edit'),
+                    label: Text(context.tr('Edit', 'বদলান')),
                   ),
                 ),
               ],
@@ -494,17 +548,23 @@ class _EmptyState extends StatelessWidget {
               color: theme.colorScheme.primary,
             ),
             const SizedBox(height: 16),
-            Text('No transactions yet', style: theme.textTheme.titleLarge),
+            Text(
+              context.tr('No transactions yet', 'এখনো লেনদেন নেই'),
+              style: theme.textTheme.titleLarge,
+            ),
             const SizedBox(height: 8),
-            const Text(
-              'Record income, expenses and transfers. Your saved transactions will appear here.',
+            Text(
+              context.tr(
+                'Record income, expenses and transfers. Your saved transactions will appear here.',
+                'আয়, খরচ ও ট্রান্সফার লিখুন। সেভ করা লেনদেন এখানে দেখাবে।',
+              ),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 24),
             FilledButton.icon(
               onPressed: onAdd,
               icon: const Icon(Icons.add),
-              label: const Text('Add transaction'),
+              label: Text(context.tr('Add transaction', 'লেনদেন যোগ করুন')),
             ),
           ],
         ),
@@ -525,11 +585,13 @@ class _NoResults extends StatelessWidget {
         children: [
           const Icon(Icons.search_off, size: 48),
           const SizedBox(height: 12),
-          const Text('No matching transactions'),
+          Text(
+            context.tr('No matching transactions', 'মিলে যাওয়া লেনদেন নেই'),
+          ),
           const SizedBox(height: 12),
           OutlinedButton(
             onPressed: onClear,
-            child: const Text('Clear filters'),
+            child: Text(context.tr('Clear filters', 'ফিল্টার মুছুন')),
           ),
         ],
       ),
@@ -556,9 +618,25 @@ class _ErrorState extends StatelessWidget {
           const SizedBox(height: 12),
           Text(message, textAlign: TextAlign.center),
           const SizedBox(height: 20),
-          OutlinedButton(onPressed: onRetry, child: const Text('Try again')),
+          OutlinedButton(
+            onPressed: onRetry,
+            child: Text(context.tr('Try again', 'আবার চেষ্টা করুন')),
+          ),
         ],
       ),
     ),
   );
 }
+
+String _typeLabel(BuildContext context, TransactionType type) =>
+    context.tr(type.label, switch (type) {
+      TransactionType.income => 'আয়',
+      TransactionType.expense => 'খরচ',
+      TransactionType.transfer => 'ট্রান্সফার',
+    });
+
+/// Date with a Bangla month name in Bangla mode (Western digits stay).
+String _dateLabel(BuildContext context, DateTime date) => context.tr(
+  AppDates.display(date),
+  '${date.day} ${const ['জানু', 'ফেব্রু', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টে', 'অক্টো', 'নভে', 'ডিসে'][date.month - 1]} ${date.year}',
+);

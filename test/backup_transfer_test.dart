@@ -64,11 +64,13 @@ void main() {
   BackupTransferService service({
     Future<PickedBackupSource?> Function()? pickSource,
     Future<BackupShareOutcome> Function(BackupSharePlan plan)? sharePlan,
+    Future<Uri?> Function(File file, String fileName)? saveCopy,
     int maxImportBytes = BackupFile.maxBackupTextLength,
   }) {
     return BackupTransferService(
       pickSource: pickSource,
       sharePlan: sharePlan,
+      saveCopy: saveCopy,
       cacheDirectory: () async => tempDir,
       maxImportBytes: maxImportBytes,
     );
@@ -119,14 +121,10 @@ void main() {
 
   group('import staging', () {
     test('picker cancel returns null and stages nothing', () async {
-      final imported = await service(
-        pickSource: () async => null,
-      ).pickBackupFile();
+      final imported = await service(pickSource: () async => null)
+          .pickBackupFile();
       expect(imported, isNull);
-      expect(
-        Directory('${tempDir.path}/backup_import').existsSync(),
-        isFalse,
-      );
+      expect(Directory('${tempDir.path}/backup_import').existsSync(), isFalse);
     });
 
     test('stages a picked backup in cache under a generated name', () async {
@@ -185,9 +183,8 @@ void main() {
     test('streamed oversize is refused and the copy deleted', () async {
       final bytes = List<int>.filled(200, 65);
       await expectLater(
-        service(maxImportBytes: 100).stagePickedBackup(
-          source('big.json', bytes, reportSize: false),
-        ),
+        service(maxImportBytes: 100)
+            .stagePickedBackup(source('big.json', bytes, reportSize: false)),
         throwsA(isA<BackupException>()),
       );
       final folder = Directory('${tempDir.path}/backup_import');
@@ -287,6 +284,41 @@ void main() {
         ),
       );
       await notText.delete();
+    });
+  });
+  group('save copy outside app (survives uninstall)', () {
+    test('saved outcome and filename passed to saver', () async {
+      final file = File('${tempDir.path}/my_life_os_backup_20261228.json')
+        ..writeAsStringSync(validBackupText());
+      String? seenName;
+      final svc = service(
+        saveCopy: (f, name) async {
+          seenName = name;
+          return Uri.parse('content://downloads/$name');
+        },
+      );
+      expect(await svc.saveBackupCopy(file), BackupSaveOutcome.saved);
+      expect(seenName, 'my_life_os_backup_20261228.json');
+    });
+
+    test('cancelled dialog reports cancelled, nothing thrown', () async {
+      final file = File('${tempDir.path}/my_life_os_backup_x.json')
+        ..writeAsStringSync(validBackupText());
+      final svc = service(saveCopy: (f, name) async => null);
+      expect(await svc.saveBackupCopy(file), BackupSaveOutcome.cancelled);
+    });
+
+    test('missing file and non-json refused plainly', () async {
+      final svc = service(saveCopy: (f, name) async => Uri.parse('x'));
+      await expectLater(
+        svc.saveBackupCopy(File('${tempDir.path}/gone.json')),
+        throwsA(isA<BackupException>()),
+      );
+      final txt = File('${tempDir.path}/notes.txt')..writeAsStringSync('hi');
+      await expectLater(
+        svc.saveBackupCopy(txt),
+        throwsA(isA<BackupException>()),
+      );
     });
   });
 }

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/utils/app_dates.dart';
+import '../../../../core/i18n/language_scope.dart';
 import '../../../../core/utils/error_text.dart';
 import '../../../../core/utils/money.dart';
 import '../../data/remittance_repository.dart';
@@ -126,7 +127,7 @@ class _RemittanceFormScreenState extends ConsumerState<RemittanceFormScreen> {
       initialDate: _sentDate,
       firstDate: DateTime(2000),
       lastDate: DateTime(2100),
-      helpText: 'Date sent',
+      helpText: context.tr('Date sent', 'পাঠানোর তারিখ'),
     );
     if (picked != null) {
       setState(() {
@@ -142,7 +143,7 @@ class _RemittanceFormScreenState extends ConsumerState<RemittanceFormScreen> {
       initialDate: _receivedDate ?? DateTime(now.year, now.month, now.day),
       firstDate: DateTime(2000),
       lastDate: DateTime(2100),
-      helpText: 'Date received at home',
+      helpText: context.tr('Date received at home', 'বাড়িতে পাওয়ার তারিখ'),
     );
     if (picked != null) {
       setState(() {
@@ -155,7 +156,12 @@ class _RemittanceFormScreenState extends ConsumerState<RemittanceFormScreen> {
     if (_isSaving) return;
     final formIsValid = _formKey.currentState!.validate();
     setState(() {
-      _accountError = _accountId == null ? 'Choose the account it left' : null;
+      _accountError = _accountId == null
+          ? context.tr(
+              'Choose the account it left',
+              'টাকা যে অ্যাকাউন্ট থেকে গেছে তা বেছে নিন',
+            )
+          : null;
     });
     if (!formIsValid || _accountError != null) return;
 
@@ -222,9 +228,12 @@ class _RemittanceFormScreenState extends ConsumerState<RemittanceFormScreen> {
     } catch (error) {
       if (!mounted) return;
       setState(() => _isSaving = false);
-      final message = error is InvalidRemittanceException
-          ? error.message
-          : ErrorText.friendly(error, action: 'save the remittance');
+      final message = context.tr(
+        error is InvalidRemittanceException
+            ? error.message
+            : ErrorText.friendly(error, action: 'save the remittance'),
+        'রেমিট্যান্সটি সেভ করা যায়নি। আবার চেষ্টা করুন।',
+      );
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(message)));
     }
@@ -236,18 +245,29 @@ class _RemittanceFormScreenState extends ConsumerState<RemittanceFormScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text('Delete remittance to ${item.receiverName}?'),
+        title: Text(
+          dialogContext.tr(
+            'Delete remittance to ${item.receiverName}?',
+            '${item.receiverName}-কে পাঠানো রেমিট্যান্স মুছবেন?',
+          ),
+        ),
         content: Text(
-          'This permanently deletes the remittance and its expense '
-          'transaction of ${Money.format(item.totalOutMinor)} '
-          '(sent + fee). The money will come back into the '
-          '${item.accountName} balance. This cannot be undone. '
-          'Tip: export a backup first (Settings > Backup).',
+          dialogContext.tr(
+            'This permanently deletes the remittance and its expense '
+                'transaction of ${Money.format(item.totalOutMinor)} '
+                '(sent + fee). The money will come back into the '
+                '${item.accountName} balance. This cannot be undone. '
+                'Tip: export a backup first (Settings > Backup).',
+            'এতে রেমিট্যান্স এবং তার ${Money.format(item.totalOutMinor)} '
+                '(পাঠানো + ফি) খরচের লেনদেন স্থায়ীভাবে মুছে যাবে। টাকাটা '
+                '${item.accountName} ব্যালেন্সে ফিরে আসবে। এটা আর ফেরানো '
+                'যাবে না। পরামর্শ: আগে ব্যাকআপ নিন (সেটিংস > ব্যাকআপ)।',
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
+            child: Text(dialogContext.tr('Cancel', 'বাতিল')),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
@@ -255,7 +275,7 @@ class _RemittanceFormScreenState extends ConsumerState<RemittanceFormScreen> {
               foregroundColor: Theme.of(dialogContext).colorScheme.onError,
             ),
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Delete'),
+            child: Text(dialogContext.tr('Delete', 'মুছুন')),
           ),
         ],
       ),
@@ -269,9 +289,12 @@ class _RemittanceFormScreenState extends ConsumerState<RemittanceFormScreen> {
     } catch (error) {
       if (!mounted) return;
       setState(() => _isSaving = false);
-      final message = error is InvalidRemittanceException
-          ? error.message
-          : ErrorText.friendly(error, action: 'delete the remittance');
+      final message = context.tr(
+        error is InvalidRemittanceException
+            ? error.message
+            : ErrorText.friendly(error, action: 'delete the remittance'),
+        'রেমিট্যান্সটি মোছা যায়নি। আবার চেষ্টা করুন।',
+      );
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(message)));
     }
@@ -283,12 +306,16 @@ class _RemittanceFormScreenState extends ConsumerState<RemittanceFormScreen> {
     final pastReceivers = ref.watch(pastReceiversProvider);
     return Scaffold(
       appBar: AppBar(
-        title: Text(_isEditing ? 'Edit remittance' : 'Add remittance'),
+        title: Text(
+          _isEditing
+              ? context.tr('Edit remittance', 'রেমিট্যান্স বদলান')
+              : context.tr('Add remittance', 'রেমিট্যান্স যোগ করুন'),
+        ),
         actions: [
           if (_isEditing)
             IconButton(
               icon: const Icon(Icons.delete_outline),
-              tooltip: 'Delete remittance',
+              tooltip: context.tr('Delete remittance', 'রেমিট্যান্স মুছুন'),
               onPressed: _isSaving ? null : _confirmDelete,
             ),
         ],
@@ -297,7 +324,10 @@ class _RemittanceFormScreenState extends ConsumerState<RemittanceFormScreen> {
         child: accounts.when(
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (error, _) => _LoadError(
-            message: ErrorText.friendly(error, action: 'load accounts'),
+            message: context.tr(
+              ErrorText.friendly(error, action: 'load accounts'),
+              'অ্যাকাউন্ট লোড করা যায়নি। আবার চেষ্টা করুন।',
+            ),
             onRetry: () => ref.invalidate(accountsProvider),
           ),
           data: (accountList) =>
@@ -322,15 +352,19 @@ class _RemittanceFormScreenState extends ConsumerState<RemittanceFormScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text(
-                'Add an account first, so the money has somewhere '
-                'to leave from.',
+              Text(
+                context.tr(
+                  'Add an account first, so the money has somewhere '
+                      'to leave from.',
+                  'আগে একটি অ্যাকাউন্ট যোগ করুন, যাতে টাকা কোথাও থেকে '
+                      'যেতে পারে।',
+                ),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 16),
               FilledButton(
                 onPressed: () => context.pop(),
-                child: const Text('Go back'),
+                child: Text(context.tr('Go back', 'ফিরে যান')),
               ),
             ],
           ),
@@ -345,7 +379,13 @@ class _RemittanceFormScreenState extends ConsumerState<RemittanceFormScreen> {
       for (final entry in accounts)
         (id: entry.account.id, label: entry.account.name),
       if (item != null && !activeIds.contains(item.accountId))
-        (id: item.accountId, label: '${item.accountName} (archived)'),
+        (
+          id: item.accountId,
+          label: context.tr(
+            '${item.accountName} (archived)',
+            '${item.accountName} (আর্কাইভ করা)',
+          ),
+        ),
     ];
 
     InputDecoration moneyDecoration(String label, String currency) {
@@ -366,13 +406,22 @@ class _RemittanceFormScreenState extends ConsumerState<RemittanceFormScreen> {
             controller: _receiverController,
             enabled: !locked,
             textCapitalization: TextCapitalization.words,
-            decoration: const InputDecoration(
-              labelText: 'Sent to (receiver)',
-              hintText: 'Who received the money at home?',
-              border: OutlineInputBorder(),
+            decoration: InputDecoration(
+              labelText: context.tr(
+                'Sent to (receiver)',
+                'যাকে পাঠানো হয়েছে (গ্রহীতা)',
+              ),
+              hintText: context.tr(
+                'Who received the money at home?',
+                'বাড়িতে কে টাকা পেয়েছে?',
+              ),
+              border: const OutlineInputBorder(),
             ),
             validator: (value) => (value ?? '').trim().isEmpty
-                ? 'Enter who you sent it to'
+                ? context.tr(
+                    'Enter who you sent it to',
+                    'কাকে পাঠিয়েছেন তা লিখুন',
+                  )
                 : null,
           ),
           if (pastReceivers.isNotEmpty) ...[
@@ -399,8 +448,12 @@ class _RemittanceFormScreenState extends ConsumerState<RemittanceFormScreen> {
             inputFormatters: [
               FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
             ],
-            decoration: moneyDecoration('Amount sent', 'QAR'),
-            validator: (value) => Money.validateAmountText(value),
+            decoration: moneyDecoration(
+              context.tr('Amount sent', 'পাঠানো পরিমাণ'),
+              'QAR',
+            ),
+            validator: (value) =>
+                _trAmountError(context, Money.validateAmountText(value)),
             onChanged: (_) => _recalculateReceived(),
           ),
           const SizedBox(height: 20),
@@ -411,11 +464,17 @@ class _RemittanceFormScreenState extends ConsumerState<RemittanceFormScreen> {
             inputFormatters: [
               FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
             ],
-            decoration: moneyDecoration('Fee (optional)', 'QAR'),
-            validator: (value) => Money.validateAmountText(
-              value,
-              allowEmpty: true,
-              allowZero: true,
+            decoration: moneyDecoration(
+              context.tr('Fee (optional)', 'ফি (ঐচ্ছিক)'),
+              'QAR',
+            ),
+            validator: (value) => _trAmountError(
+              context,
+              Money.validateAmountText(
+                value,
+                allowEmpty: true,
+                allowZero: true,
+              ),
             ),
           ),
           const SizedBox(height: 20),
@@ -426,12 +485,16 @@ class _RemittanceFormScreenState extends ConsumerState<RemittanceFormScreen> {
             inputFormatters: [
               FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
             ],
-            decoration: const InputDecoration(
-              labelText: 'Exchange rate (BDT for 1 QAR)',
-              hintText: 'For example 30.25',
-              border: OutlineInputBorder(),
+            decoration: InputDecoration(
+              labelText: context.tr(
+                'Exchange rate (BDT for 1 QAR)',
+                'বিনিময় রেট (1 QAR-এর জন্য BDT)',
+              ),
+              hintText: context.tr('For example 30.25', 'যেমন 30.25'),
+              border: const OutlineInputBorder(),
             ),
-            validator: RemittanceMath.validateRateText,
+            validator: (value) =>
+                _trRateError(context, RemittanceMath.validateRateText(value)),
             onChanged: (_) => _recalculateReceived(),
           ),
           const SizedBox(height: 20),
@@ -442,17 +505,27 @@ class _RemittanceFormScreenState extends ConsumerState<RemittanceFormScreen> {
             inputFormatters: [
               FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
             ],
-            decoration: moneyDecoration('Amount received at home', 'BDT')
-                .copyWith(
-                  helperText:
-                      'Calculated from sent x rate. '
-                      'Type over it if a different amount arrived.',
+            decoration:
+                moneyDecoration(
+                  context.tr(
+                    'Amount received at home',
+                    'বাড়িতে পাওয়া পরিমাণ',
+                  ),
+                  'BDT',
+                ).copyWith(
+                  helperText: context.tr(
+                    'Calculated from sent x rate. '
+                        'Type over it if a different amount arrived.',
+                    'পাঠানো × রেট দিয়ে হিসাব করা। '
+                        'ভিন্ন পরিমাণ পৌঁছালে তার উপর লিখুন।',
+                  ),
                 ),
-            validator: (value) => Money.validateAmountText(value),
+            validator: (value) =>
+                _trAmountError(context, Money.validateAmountText(value)),
           ),
           const SizedBox(height: 24),
           _ChipGroup<int>(
-            label: 'Paid from account',
+            label: context.tr('Paid from account', 'যে অ্যাকাউন্ট থেকে দেওয়া'),
             choices: accountChoices,
             selected: _accountId,
             onSelected: locked
@@ -465,10 +538,10 @@ class _RemittanceFormScreenState extends ConsumerState<RemittanceFormScreen> {
           ),
           const SizedBox(height: 24),
           _ChipGroup<RemittanceMethod>(
-            label: 'Method',
+            label: context.tr('Method', 'মাধ্যম'),
             choices: [
               for (final method in RemittanceMethod.values)
-                (id: method, label: method.label),
+                (id: method, label: _methodLabel(context, method)),
             ],
             selected: _method,
             onSelected: locked
@@ -477,10 +550,10 @@ class _RemittanceFormScreenState extends ConsumerState<RemittanceFormScreen> {
           ),
           const SizedBox(height: 24),
           _ChipGroup<RemittanceStatus>(
-            label: 'Status',
+            label: context.tr('Status', 'অবস্থা'),
             choices: [
               for (final status in RemittanceStatus.values)
-                (id: status, label: status.label),
+                (id: status, label: _statusLabel(context, status)),
             ],
             selected: _status,
             onSelected: locked
@@ -495,26 +568,34 @@ class _RemittanceFormScreenState extends ConsumerState<RemittanceFormScreen> {
                   }),
           ),
           const SizedBox(height: 24),
-          Text('Date sent', style: theme.textTheme.labelLarge),
+          Text(
+            context.tr('Date sent', 'পাঠানোর তারিখ'),
+            style: theme.textTheme.labelLarge,
+          ),
           const SizedBox(height: 8),
           Align(
             alignment: Alignment.centerLeft,
             child: OutlinedButton.icon(
               onPressed: locked ? null : _pickSentDate,
               icon: const Icon(Icons.calendar_today_outlined),
-              label: Text(AppDates.display(_sentDate)),
+              label: Text(_dateLabel(context, _sentDate)),
             ),
           ),
           if (_status == RemittanceStatus.received) ...[
             const SizedBox(height: 20),
-            Text('Date received', style: theme.textTheme.labelLarge),
+            Text(
+              context.tr('Date received', 'পাওয়ার তারিখ'),
+              style: theme.textTheme.labelLarge,
+            ),
             const SizedBox(height: 8),
             Align(
               alignment: Alignment.centerLeft,
               child: OutlinedButton.icon(
                 onPressed: locked ? null : _pickReceivedDate,
                 icon: const Icon(Icons.calendar_today_outlined),
-                label: Text(AppDates.display(_receivedDate ?? DateTime.now())),
+                label: Text(
+                  _dateLabel(context, _receivedDate ?? DateTime.now()),
+                ),
               ),
             ),
           ],
@@ -522,9 +603,12 @@ class _RemittanceFormScreenState extends ConsumerState<RemittanceFormScreen> {
           TextFormField(
             controller: _referenceController,
             enabled: !locked,
-            decoration: const InputDecoration(
-              labelText: 'Reference / PIN (optional)',
-              border: OutlineInputBorder(),
+            decoration: InputDecoration(
+              labelText: context.tr(
+                'Reference / PIN (optional)',
+                'রেফারেন্স / PIN (ঐচ্ছিক)',
+              ),
+              border: const OutlineInputBorder(),
             ),
           ),
           const SizedBox(height: 20),
@@ -533,9 +617,9 @@ class _RemittanceFormScreenState extends ConsumerState<RemittanceFormScreen> {
             enabled: !locked,
             maxLines: 2,
             textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(
-              labelText: 'Note (optional)',
-              border: OutlineInputBorder(),
+            decoration: InputDecoration(
+              labelText: context.tr('Note (optional)', 'নোট (ঐচ্ছিক)'),
+              border: const OutlineInputBorder(),
             ),
           ),
           const SizedBox(height: 24),
@@ -547,13 +631,22 @@ class _RemittanceFormScreenState extends ConsumerState<RemittanceFormScreen> {
                     height: 20,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : Text(_isEditing ? 'Save changes' : 'Save remittance'),
+                : Text(
+                    _isEditing
+                        ? context.tr('Save changes', 'পরিবর্তন সেভ করুন')
+                        : context.tr('Save remittance', 'রেমিট্যান্স সেভ করুন'),
+                  ),
           ),
           const SizedBox(height: 12),
           Text(
-            'Saving also records one expense (sent + fee) from the chosen '
-            'account, in the Remittance category, so your balance and '
-            'reports stay correct.',
+            context.tr(
+              'Saving also records one expense (sent + fee) from the chosen '
+                  'account, in the Remittance category, so your balance and '
+                  'reports stay correct.',
+              'সেভ করলে বেছে নেওয়া অ্যাকাউন্ট থেকে রেমিট্যান্স ক্যাটাগরিতে '
+                  'একটি খরচও (পাঠানো + ফি) লেখা হবে, যাতে আপনার ব্যালেন্স ও '
+                  'রিপোর্ট ঠিক থাকে।',
+            ),
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -634,10 +727,53 @@ class _LoadError extends StatelessWidget {
           children: [
             Text(message, textAlign: TextAlign.center),
             const SizedBox(height: 16),
-            FilledButton(onPressed: onRetry, child: const Text('Try again')),
+            FilledButton(
+              onPressed: onRetry,
+              child: Text(context.tr('Try again', 'আবার চেষ্টা করুন')),
+            ),
           ],
         ),
       ),
     );
   }
 }
+
+String _methodLabel(BuildContext context, RemittanceMethod method) =>
+    context.tr(method.label, switch (method) {
+      RemittanceMethod.bank => 'ব্যাংক',
+      RemittanceMethod.mobileBanking => 'মোবাইল ব্যাংকিং',
+      RemittanceMethod.exchangeHouse => 'এক্সচেঞ্জ হাউস',
+      RemittanceMethod.cash => 'নগদ / হাতে',
+      RemittanceMethod.other => 'অন্য',
+    });
+
+String _statusLabel(BuildContext context, RemittanceStatus status) =>
+    context.tr(status.label, switch (status) {
+      RemittanceStatus.sent => 'পাঠানো হয়েছে',
+      RemittanceStatus.received => 'পেয়েছে',
+    });
+
+/// Date with a Bangla month name in Bangla mode (Western digits stay).
+String _dateLabel(BuildContext context, DateTime date) => context.tr(
+  AppDates.display(date),
+  '${date.day} ${const ['জানু', 'ফেব্রু', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টে', 'অক্টো', 'নভে', 'ডিসে'][date.month - 1]} ${date.year}',
+);
+
+/// Bangla for the amount validator messages from Money (core).
+String? _trAmountError(BuildContext context, String? message) => message == null
+    ? null
+    : context.tr(message, switch (message) {
+        'Enter an amount' => 'টাকার পরিমাণ দিন',
+        'The amount must be greater than zero' => 'পরিমাণ শূন্যের বেশি হতে হবে',
+        _ => 'সঠিক পরিমাণ দিন, যেমন 1250.50',
+      });
+
+/// Bangla for the rate validator messages from RemittanceMath (domain).
+String? _trRateError(BuildContext context, String? message) => message == null
+    ? null
+    : context.tr(
+        message,
+        message.startsWith('Enter the')
+            ? 'বিনিময় রেট দিন'
+            : 'সঠিক রেট দিন, যেমন 30.25',
+      );

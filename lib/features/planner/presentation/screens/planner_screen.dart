@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/i18n/language_scope.dart';
 import '../../../../core/utils/app_dates.dart';
 import '../../../../core/utils/error_text.dart';
 import '../../../../routing/app_routes.dart';
@@ -66,7 +67,12 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> {
         ..showSnackBar(
           SnackBar(
             content: Text(
-              done ? 'Done: ${task.title}' : 'Reopened: ${task.title}',
+              done
+                  ? context.tr('Done: ${task.title}', 'সম্পন্ন: ${task.title}')
+                  : context.tr(
+                      'Reopened: ${task.title}',
+                      'আবার খোলা হয়েছে: ${task.title}',
+                    ),
             ),
           ),
         );
@@ -79,20 +85,35 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text('Delete "${task.title}"?'),
+        title: Text(
+          dialogContext.tr(
+            'Delete "${task.title}"?',
+            '"${task.title}" মুছে ফেলবেন?',
+          ),
+        ),
         content: Text(
           task.repeat == TaskRepeat.none
-              ? 'This permanently deletes the task. This cannot be '
-                    'undone. Tip: export a backup first '
-                    '(Settings > Backup).'
-              : 'This permanently deletes this occurrence only. '
-                    'No next one will be created from it. This cannot '
-                    'be undone.',
+              ? dialogContext.tr(
+                  'This permanently deletes the task. This cannot be '
+                      'undone. Tip: export a backup first '
+                      '(Settings > Backup).',
+                  'এতে কাজটি স্থায়ীভাবে মুছে যাবে। এটি আর ফেরত '
+                      'আনা যাবে না। পরামর্শ: আগে একটি ব্যাকআপ '
+                      'রপ্তানি করুন (সেটিংস > ব্যাকআপ)।',
+                )
+              : dialogContext.tr(
+                  'This permanently deletes this occurrence only. '
+                      'No next one will be created from it. This cannot '
+                      'be undone.',
+                  'এতে শুধু এইবারের কাজটি স্থায়ীভাবে মুছে যাবে। '
+                      'এটি থেকে পরেরটি আর তৈরি হবে না। এটি আর '
+                      'ফেরত আনা যাবে না।',
+                ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
+            child: Text(dialogContext.tr('Cancel', 'বাতিল')),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
@@ -100,7 +121,7 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> {
               foregroundColor: Theme.of(dialogContext).colorScheme.onError,
             ),
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Delete'),
+            child: Text(dialogContext.tr('Delete', 'মুছে ফেলুন')),
           ),
         ],
       ),
@@ -112,7 +133,11 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(content: Text('Task deleted')));
+        ..showSnackBar(
+          SnackBar(
+            content: Text(context.tr('Task deleted', 'কাজ মুছে ফেলা হয়েছে')),
+          ),
+        );
     } catch (error) {
       if (mounted) _showError(error, 'delete the task');
     }
@@ -132,11 +157,11 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> {
     final today = AppDates.today();
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Planner')),
+      appBar: AppBar(title: Text(context.tr('Planner', 'পরিকল্পনা'))),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _openForm(),
         icon: const Icon(Icons.add),
-        label: const Text('Add task'),
+        label: Text(context.tr('Add task', 'কাজ যোগ করুন')),
       ),
       body: Column(
         children: [
@@ -149,11 +174,14 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> {
               textInputAction: TextInputAction.done,
               onSubmitted: (_) => _quickAdd(),
               decoration: InputDecoration(
-                hintText: 'Quick add for today…',
+                hintText: context.tr(
+                  'Quick add for today…',
+                  'আজকের জন্য দ্রুত যোগ করুন…',
+                ),
                 prefixIcon: const Icon(Icons.add_task_outlined),
                 suffixIcon: IconButton(
                   icon: const Icon(Icons.arrow_upward),
-                  tooltip: 'Add for today',
+                  tooltip: context.tr('Add for today', 'আজকের জন্য যোগ করুন'),
                   onPressed: _isQuickAdding ? null : _quickAdd,
                 ),
                 border: const OutlineInputBorder(),
@@ -217,7 +245,7 @@ class _GroupHeader extends StatelessWidget {
       child: Row(
         children: [
           Text(
-            group.label,
+            _groupLabel(context, group),
             style: theme.textTheme.titleSmall?.copyWith(color: color),
           ),
           const SizedBox(width: 8),
@@ -253,16 +281,22 @@ class _TaskTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final dueLabel = TaskPlan.dueLabel(task, today);
+    final dueLabel = _dueLabel(context, task, today);
     final note = task.note;
-    final repeatLabel = TaskRepeatPlan.label(task);
+    final repeatLabel = _repeatLabel(context, task);
     final subtitleParts = <String>[
       ?dueLabel,
       if (repeatLabel != null) '↻ $repeatLabel',
       if (task.reminderDaily)
-        'Reminder: every day until done'
+        context.tr(
+          'Reminder: every day until done',
+          'রিমাইন্ডার: শেষ না হওয়া পর্যন্ত প্রতিদিন',
+        )
       else if (task.reminderMinutesBefore != null)
-        'Reminder: ${TaskReminderOptions.label(task.reminderMinutesBefore)}',
+        context.tr(
+          'Reminder: ${TaskReminderOptions.label(task.reminderMinutesBefore)}',
+          'রিমাইন্ডার: ${_reminderLabel(context, task.reminderMinutesBefore)}',
+        ),
       if (note != null && note.isNotEmpty) note,
     ];
 
@@ -300,7 +334,7 @@ class _TaskTile extends StatelessWidget {
           children: [
             if (task.priority == TaskPriority.high && task.isOpen)
               Semantics(
-                label: 'High priority',
+                label: context.tr('High priority', 'উচ্চ অগ্রাধিকার'),
                 child: Icon(
                   Icons.flag,
                   size: 18,
@@ -309,7 +343,7 @@ class _TaskTile extends StatelessWidget {
               ),
             if (task.priority == TaskPriority.low && task.isOpen)
               Semantics(
-                label: 'Low priority',
+                label: context.tr('Low priority', 'কম অগ্রাধিকার'),
                 child: Icon(
                   Icons.flag_outlined,
                   size: 18,
@@ -317,14 +351,20 @@ class _TaskTile extends StatelessWidget {
                 ),
               ),
             PopupMenuButton<String>(
-              tooltip: 'Task options',
+              tooltip: context.tr('Task options', 'কাজের বিকল্প'),
               onSelected: (value) {
                 if (value == 'edit') onTap();
                 if (value == 'delete') onDelete();
               },
-              itemBuilder: (context) => const [
-                PopupMenuItem(value: 'edit', child: Text('Edit')),
-                PopupMenuItem(value: 'delete', child: Text('Delete')),
+              itemBuilder: (context) => [
+                PopupMenuItem(
+                  value: 'edit',
+                  child: Text(context.tr('Edit', 'সম্পাদনা')),
+                ),
+                PopupMenuItem(
+                  value: 'delete',
+                  child: Text(context.tr('Delete', 'মুছে ফেলুন')),
+                ),
               ],
             ),
           ],
@@ -354,12 +394,21 @@ class _EmptyState extends StatelessWidget {
               color: theme.colorScheme.onSurfaceVariant,
             ),
             const SizedBox(height: 16),
-            Text('No tasks yet', style: theme.textTheme.titleMedium),
+            Text(
+              context.tr('No tasks yet', 'এখনো কোনো কাজ নেই'),
+              style: theme.textTheme.titleMedium,
+            ),
             const SizedBox(height: 8),
             Text(
-              'Plan your day here: duty, extra work, errands, '
-              'anything. Quick-add above for today, or use Add task '
-              'for a date, time and reminder.',
+              context.tr(
+                'Plan your day here: duty, extra work, errands, '
+                    'anything. Quick-add above for today, or use Add task '
+                    'for a date, time and reminder.',
+                'এখানে আপনার দিনের পরিকল্পনা করুন: ডিউটি, বাড়তি কাজ, '
+                    'বাইরের কাজ, যেকোনো কিছু। আজকের জন্য উপরে দ্রুত যোগ '
+                    'করুন, অথবা তারিখ, সময় ও রিমাইন্ডারের জন্য '
+                    '"কাজ যোগ করুন" ব্যবহার করুন।',
+              ),
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium,
             ),
@@ -367,7 +416,9 @@ class _EmptyState extends StatelessWidget {
             FilledButton.icon(
               onPressed: onAdd,
               icon: const Icon(Icons.add),
-              label: const Text('Add your first task'),
+              label: Text(
+                context.tr('Add your first task', 'আপনার প্রথম কাজটি যোগ করুন'),
+              ),
             ),
           ],
         ),
@@ -394,10 +445,83 @@ class _ErrorState extends StatelessWidget {
             const SizedBox(height: 16),
             Text(message, textAlign: TextAlign.center),
             const SizedBox(height: 16),
-            FilledButton(onPressed: onRetry, child: const Text('Try again')),
+            FilledButton(
+              onPressed: onRetry,
+              child: Text(context.tr('Try again', 'আবার চেষ্টা করুন')),
+            ),
           ],
         ),
       ),
     );
   }
 }
+
+/// Group heading in the chosen language (the domain label is English).
+String _groupLabel(BuildContext context, TaskGroup group) => switch (group) {
+  TaskGroup.overdue => context.tr('Overdue', 'মেয়াদ পেরিয়েছে'),
+  TaskGroup.today => context.tr('Today', 'আজ'),
+  TaskGroup.upcoming => context.tr('Upcoming', 'আসন্ন'),
+  TaskGroup.noDate => context.tr('No date', 'তারিখ নেই'),
+  TaskGroup.done => context.tr('Done', 'সম্পন্ন'),
+};
+
+/// [TaskPlan.dueLabel] with Today/Tomorrow/Yesterday translated.
+/// Dates and times keep Western digits and the English month
+/// abbreviation from [AppDates.display].
+String? _dueLabel(BuildContext context, PlannerTask task, String today) {
+  final due = task.dueDate;
+  if (due == null) return null;
+  final english = TaskPlan.dueLabel(task, today)!;
+  final days = AppDates.daysBetween(today, due);
+  final banglaDay = switch (days) {
+    0 => 'আজ',
+    1 => 'আগামীকাল',
+    -1 => 'গতকাল',
+    _ => null,
+  };
+  if (banglaDay == null) return english;
+  final time = task.dueTime;
+  final bangla = time == null
+      ? banglaDay
+      : '$banglaDay · ${TaskPlan.timeLabel(time)}';
+  return context.tr(english, bangla);
+}
+
+/// [TaskRepeatPlan.label] translated.
+String? _repeatLabel(BuildContext context, PlannerTask task) {
+  final english = TaskRepeatPlan.label(task);
+  if (english == null) return null;
+  final interval = task.repeatInterval;
+  final base = switch ((task.repeat, interval <= 1)) {
+    (TaskRepeat.daily, true) => 'প্রতিদিন',
+    (TaskRepeat.daily, false) => 'প্রতি $interval দিনে',
+    (TaskRepeat.weekly, true) => 'প্রতি সপ্তাহে',
+    (TaskRepeat.weekly, false) => 'প্রতি $interval সপ্তাহে',
+    (TaskRepeat.monthly, true) => 'প্রতি মাসে',
+    (TaskRepeat.monthly, false) => 'প্রতি $interval মাসে',
+    (TaskRepeat.yearly, true) => 'প্রতি বছরে',
+    (TaskRepeat.yearly, false) => 'প্রতি $interval বছরে',
+    (TaskRepeat.none, _) => '',
+  };
+  final until = task.repeatUntilDate;
+  final String bangla;
+  if (until != null) {
+    bangla = '$base · ${AppDates.display(AppDates.fromDb(until))} পর্যন্ত';
+  } else if (task.repeatMaxCount != null) {
+    bangla = '$base · ${task.repeatMaxCount} বার';
+  } else {
+    bangla = base;
+  }
+  return context.tr(english, bangla);
+}
+
+/// [TaskReminderOptions.label] translated.
+String _reminderLabel(BuildContext context, int? minutesBefore) =>
+    switch (minutesBefore) {
+      null => context.tr('No reminder', 'রিমাইন্ডার নেই'),
+      0 => context.tr('At the time', 'ঠিক সময়ে'),
+      15 => context.tr('15 min before', '15 মিনিট আগে'),
+      60 => context.tr('1 hour before', '1 ঘণ্টা আগে'),
+      1440 => context.tr('1 day before', '1 দিন আগে'),
+      _ => context.tr('$minutesBefore min before', '$minutesBefore মিনিট আগে'),
+    };

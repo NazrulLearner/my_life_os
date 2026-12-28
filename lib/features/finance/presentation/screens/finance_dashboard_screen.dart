@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/finance_colors.dart';
+import '../../../../core/i18n/language_scope.dart';
 import '../../../../core/utils/app_dates.dart';
 import '../../../../routing/app_routes.dart';
 import '../../domain/budget_month.dart';
@@ -104,29 +105,29 @@ class _FinanceDashboardScreenState extends ConsumerState<FinanceDashboardScreen>
     );
 
     final money = ShortcutSection(
-      title: 'Money',
+      title: context.tr('Money', 'টাকা'),
       items: [
         DashboardShortcut(
           Icons.account_balance_wallet_outlined,
-          'Accounts',
+          context.tr('Accounts', 'অ্যাকাউন্ট'),
           () => _open(AppRoutes.accounts),
           color: scheme.primary,
         ),
         DashboardShortcut(
           Icons.receipt_long_outlined,
-          'Transactions',
+          context.tr('Transactions', 'লেনদেন'),
           () => _open(AppRoutes.transactions),
           color: colors.transfer,
         ),
         DashboardShortcut(
           Icons.savings_outlined,
-          'Budgets',
+          context.tr('Budgets', 'বাজেট'),
           () => _open(AppRoutes.budgets),
           color: colors.upcoming,
         ),
         DashboardShortcut(
           Icons.flag_outlined,
-          'Savings',
+          context.tr('Savings', 'সঞ্চয়'),
           () => _open(AppRoutes.savingsGoals),
           color: colors.income,
         ),
@@ -134,23 +135,23 @@ class _FinanceDashboardScreenState extends ConsumerState<FinanceDashboardScreen>
     );
 
     final dailyLife = ShortcutSection(
-      title: 'Daily life',
+      title: context.tr('Daily life', 'দৈনন্দিন জীবন'),
       items: [
         DashboardShortcut(
           Icons.work_outline,
-          'Work',
+          context.tr('Work', 'কাজ'),
           () => _open(AppRoutes.work),
           color: scheme.primary,
         ),
         DashboardShortcut(
           Icons.send_outlined,
-          'Remittance',
+          context.tr('Remittance', 'রেমিট্যান্স'),
           () => _open(AppRoutes.remittances),
           color: colors.transfer,
         ),
         DashboardShortcut(
           Icons.repeat_outlined,
-          'Recurring',
+          context.tr('Recurring', 'রিকারিং'),
           () => _open(AppRoutes.recurring),
           color: colors.upcoming,
         ),
@@ -158,11 +159,11 @@ class _FinanceDashboardScreenState extends ConsumerState<FinanceDashboardScreen>
     );
 
     final reports = ShortcutSection(
-      title: 'Reports',
+      title: context.tr('Reports', 'রিপোর্ট'),
       items: [
         DashboardShortcut(
           Icons.calendar_month_outlined,
-          'Monthly',
+          context.tr('Monthly', 'মাসিক'),
           () => _open(AppRoutes.monthlyReport),
           color: scheme.tertiary,
         ),
@@ -174,7 +175,10 @@ class _FinanceDashboardScreenState extends ConsumerState<FinanceDashboardScreen>
       action: 'load this month',
       onRetry: () => ref.invalidate(monthlyReportProvider),
       builder: (data) => MonthSummaryCard(
-        monthLabel: period.label,
+        monthLabel: context.tr(
+          period.label,
+          '${const ['জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর'][period.month - 1]} ${period.year}',
+        ),
         totals: data.totals,
         onOpenMonthly: () => _open(AppRoutes.monthlyReport),
       ),
@@ -198,7 +202,7 @@ class _FinanceDashboardScreenState extends ConsumerState<FinanceDashboardScreen>
     );
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Finance')),
+      appBar: AppBar(title: Text(context.tr('Finance', 'টাকা-পয়সা'))),
       body: RefreshIndicator(
         onRefresh: _refresh,
         child: ListView(
@@ -232,7 +236,7 @@ class _FinanceDashboardScreenState extends ConsumerState<FinanceDashboardScreen>
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _open(AppRoutes.transactionForm),
         icon: const Icon(Icons.add),
-        label: const Text('Add transaction'),
+        label: Text(context.tr('Add transaction', 'লেনদেন যোগ করুন')),
       ),
     );
   }

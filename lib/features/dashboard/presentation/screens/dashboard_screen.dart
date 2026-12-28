@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/i18n/language_scope.dart';
 import '../../../../core/theme/finance_colors.dart';
 import '../../../../core/utils/app_dates.dart';
 import '../../../../routing/app_routes.dart';
@@ -120,26 +121,26 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
       items: [
         HomeQuickAction(
           Icons.arrow_upward,
-          'Expense',
+          context.tr('Expense', 'খরচ'),
           colors.expense,
           () =>
               _open(AppRoutes.transactionForm, extra: TransactionType.expense),
         ),
         HomeQuickAction(
           Icons.arrow_downward,
-          'Income',
+          context.tr('Income', 'আয়'),
           colors.income,
           () => _open(AppRoutes.transactionForm, extra: TransactionType.income),
         ),
         HomeQuickAction(
           Icons.add_task_outlined,
-          'Task',
+          context.tr('Task', 'কাজ'),
           scheme.primary,
           () => _open(AppRoutes.taskForm),
         ),
         HomeQuickAction(
           Icons.send_outlined,
-          'Remittance',
+          context.tr('Remittance', 'রেমিট্যান্স'),
           colors.transfer,
           () => _open(AppRoutes.remittanceForm),
         ),
@@ -151,6 +152,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
       recurring: recurring.value,
       workEntries: workEntries.value ?? const [],
       today: today,
+      bangla: context.isBangla,
     );
     final todayCard = HomeTodayCard(
       lines: todayLines,
@@ -181,19 +183,21 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
       tiles: [
         HomeTile(
           icon: Icons.work_outline,
-          label: 'Work',
+          label: context.tr('Work', 'কাজ'),
           summary: HomeSummary.workTileLine(
             month: WorkMonthSummary.from(workList, monthKey),
             totalOwedMinor: WorkMonthSummary.totalOwed(workList),
+            bangla: context.isBangla,
           ),
           color: scheme.primary,
           onTap: () => _open(AppRoutes.work),
         ),
         HomeTile(
           icon: Icons.send_outlined,
-          label: 'Remittance',
+          label: context.tr('Remittance', 'রেমিট্যান্স'),
           summary: HomeSummary.remittanceTileLine(
-            DashboardStats.remittanceMonth(
+            bangla: context.isBangla,
+            month: DashboardStats.remittanceMonth(
               remittances.value ?? const [],
               monthKey,
               today,
@@ -204,29 +208,39 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
         ),
         HomeTile(
           icon: Icons.repeat_outlined,
-          label: 'Recurring',
-          summary: HomeSummary.recurringTileLine(recurring.value),
+          label: context.tr('Recurring', 'নিয়মিত'),
+          summary: HomeSummary.recurringTileLine(
+            recurring.value,
+            bangla: context.isBangla,
+          ),
           color: colors.upcoming,
           onTap: () => _open(AppRoutes.recurring),
         ),
         HomeTile(
           icon: Icons.calendar_month_outlined,
-          label: 'Monthly',
-          summary: HomeSummary.monthlyTileLine(monthTotals),
+          label: context.tr('Monthly', 'মাসিক'),
+          summary: HomeSummary.monthlyTileLine(
+            monthTotals,
+            bangla: context.isBangla,
+          ),
           color: scheme.tertiary,
           onTap: () => _open(AppRoutes.monthlyReport),
         ),
         HomeTile(
           icon: Icons.checklist_outlined,
-          label: 'Planner',
-          summary: HomeSummary.plannerTileLine(tasks.value ?? const [], today),
+          label: context.tr('Planner', 'পরিকল্পনা'),
+          summary: HomeSummary.plannerTileLine(
+            tasks.value ?? const [],
+            today,
+            bangla: context.isBangla,
+          ),
           color: scheme.primary,
           onTap: () => context.go(AppRoutes.planner),
         ),
         HomeTile(
           icon: Icons.backup_outlined,
-          label: 'Backup',
-          summary: 'Save a copy',
+          label: context.tr('Backup', 'ব্যাকআপ'),
+          summary: context.tr('Save a copy', 'কপি রাখুন'),
           color: scheme.secondary,
           onTap: () => _open(AppRoutes.backup),
         ),
@@ -258,14 +272,17 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      DashboardStats.greetingForHour(now.hour),
+                      DashboardStats.greetingForHour(
+                        now.hour,
+                        bangla: context.isBangla,
+                      ),
                       style: theme.textTheme.headlineSmall?.copyWith(
                         fontWeight: FontWeight.w800,
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      DashboardStats.headerDate(now),
+                      DashboardStats.headerDate(now, bangla: context.isBangla),
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: scheme.onSurfaceVariant,
                       ),

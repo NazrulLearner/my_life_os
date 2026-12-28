@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../domain/category_name.dart';
+import '../../../../core/i18n/language_scope.dart';
 
 /// A small dialog that asks for a category name (new or renamed).
 ///
@@ -65,7 +66,15 @@ class _CategoryNameDialogState extends State<CategoryNameDialog> {
     if (_saving) return;
     final invalid = CategoryName.validate(_controller.text);
     if (invalid != null) {
-      setState(() => _error = invalid);
+      final message = invalid;
+      setState(
+        () => _error = context.tr(
+          message,
+          message.startsWith('Enter')
+              ? 'ক্যাটাগরির নাম দিন'
+              : 'সর্বোচ্চ ${CategoryName.maxLength}টি অক্ষর ব্যবহার করুন',
+        ),
+      );
       return;
     }
     setState(() {
@@ -95,8 +104,11 @@ class _CategoryNameDialogState extends State<CategoryNameDialog> {
         maxLength: CategoryName.maxLength + 10,
         textCapitalization: TextCapitalization.sentences,
         decoration: InputDecoration(
-          labelText: 'Category name',
-          hintText: 'For example: Dorji tailoring',
+          labelText: context.tr('Category name', 'ক্যাটাগরির নাম'),
+          hintText: context.tr(
+            'For example: Dorji tailoring',
+            'যেমন: দরজি সেলাই',
+          ),
           errorText: _error,
           errorMaxLines: 3,
           counterText: '',
@@ -107,11 +119,15 @@ class _CategoryNameDialogState extends State<CategoryNameDialog> {
       actions: [
         TextButton(
           onPressed: _saving ? null : () => Navigator.of(context).pop(false),
-          child: const Text('Cancel'),
+          child: Text(context.tr('Cancel', 'বাতিল')),
         ),
         FilledButton(
           onPressed: _saving ? null : _save,
-          child: Text(widget.actionLabel),
+          child: Text(
+            widget.actionLabel == 'Save'
+                ? context.tr('Save', 'সেভ করুন')
+                : widget.actionLabel,
+          ),
         ),
       ],
     );

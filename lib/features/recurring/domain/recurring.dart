@@ -218,13 +218,29 @@ class RecurringMath {
 
   /// Short status for a pending item, e.g. "Rent due in 3 days",
   /// "Rent overdue by 2 days", "Salary expected this month".
-  static String pendingLabel(RecurringItem item, String today) {
+  static String pendingLabel(
+    RecurringItem item,
+    String today, {
+    bool bangla = false,
+  }) {
     final title = item.rule.title;
     final days = daysUntilDue(item.rule, item.occurrence.period, today);
     if (days == null) {
+      if (bangla) {
+        return isOverdue(item, today)
+            ? '$title ${monthLabel(item.occurrence.period, bangla: true)}-এর জন্য এখনো নিশ্চিত হয়নি'
+            : '$title এ মাসে আসার কথা';
+      }
       return isOverdue(item, today)
           ? '$title still not confirmed for ${monthLabel(item.occurrence.period)}'
           : '$title expected this month';
+    }
+    if (bangla) {
+      if (days == 0) return '$title আজ বাকি';
+      if (days == 1) return '$title আগামীকাল বাকি';
+      if (days > 1) return '$title $days দিনে বাকি';
+      if (days == -1) return '$title 1 দিন দেরি';
+      return '$title ${-days} দিন দেরি';
     }
     if (days == 0) return '$title due today';
     if (days == 1) return '$title due tomorrow';
@@ -235,21 +251,35 @@ class RecurringMath {
 
   /// The confirm question, e.g. "Salary expected this month — received?"
   /// or "Room rent due 10 Dec — paid?".
-  static String confirmQuestion(RecurringItem item, String today) {
-    final verb = item.rule.kind == TransactionType.income ? 'received' : 'paid';
+  static String confirmQuestion(
+    RecurringItem item,
+    String today, {
+    bool bangla = false,
+  }) {
+    final verb = item.rule.kind == TransactionType.income
+        ? (bangla ? 'পেয়েছেন' : 'received')
+        : (bangla ? 'দিয়েছেন' : 'paid');
     final due = dueDate(item.rule, item.occurrence.period);
     if (due == null) {
+      if (bangla) {
+        final when = item.occurrence.period == periodOf(today)
+            ? 'এ মাসে'
+            : '${monthLabel(item.occurrence.period, bangla: true)}-এ';
+        return '${item.rule.title} $when আসার কথা — $verb?';
+      }
       final when = item.occurrence.period == periodOf(today)
           ? 'this month'
           : 'in ${monthLabel(item.occurrence.period)}';
       return '${item.rule.title} expected $when — $verb?';
     }
-    return '${item.rule.title} due ${AppDates.display(AppDates.fromDb(due))}'
-        ' — $verb?';
+    return bangla
+        ? '${item.rule.title} ${AppDates.display(AppDates.fromDb(due))} বাকি — $verb?'
+        : '${item.rule.title} due ${AppDates.display(AppDates.fromDb(due))}'
+              ' — $verb?';
   }
 
   /// '2026-12' -> 'December 2026'.
-  static String monthLabel(String period) {
+  static String monthLabel(String period, {bool bangla = false}) {
     const names = [
       'January',
       'February',
@@ -264,8 +294,23 @@ class RecurringMath {
       'November',
       'December',
     ];
+    const banglaNames = [
+      'জানুয়ারি',
+      'ফেব্রুয়ারি',
+      'মার্চ',
+      'এপ্রিল',
+      'মে',
+      'জুন',
+      'জুলাই',
+      'আগস্ট',
+      'সেপ্টেম্বর',
+      'অক্টোবর',
+      'নভেম্বর',
+      'ডিসেম্বর',
+    ];
     final month = int.parse(period.substring(5, 7));
-    return '${names[month - 1]} ${period.substring(0, 4)}';
+    return '${bangla ? banglaNames[month - 1] : names[month - 1]} '
+        '${period.substring(0, 4)}';
   }
 
   /// What the rule list shows as "next expected", given this month's
@@ -273,20 +318,28 @@ class RecurringMath {
   static String nextExpectedLabel(
     RecurringRule rule,
     RecurringOccurrence? current,
-    String today,
-  ) {
-    if (!rule.isActive) return 'Paused';
+    String today, {
+    bool bangla = false,
+  }) {
+    if (!rule.isActive) return bangla ? 'বন্ধ আছে' : 'Paused';
     final period = periodOf(today);
     final doneThisMonth =
         current != null && current.status != OccurrenceStatus.pending;
     final targetPeriod = doneThisMonth ? nextPeriod(period) : period;
     final due = dueDate(rule, targetPeriod);
     if (due == null) {
+      if (bangla) {
+        return doneThisMonth
+            ? 'পরেরটা ${monthLabel(targetPeriod, bangla: true)}-এ'
+            : 'এ মাসের কোনো এক সময়';
+      }
       return doneThisMonth
           ? 'Next expected in ${monthLabel(targetPeriod)}'
           : 'Expected sometime this month';
     }
-    return 'Due ${AppDates.display(AppDates.fromDb(due))}';
+    return bangla
+        ? 'বাকি ${AppDates.display(AppDates.fromDb(due))}'
+        : 'Due ${AppDates.display(AppDates.fromDb(due))}';
   }
 
   /// Which (rule, current period) occurrences still have to be
@@ -359,7 +412,15 @@ class RecurringMath {
   }
 
   /// "Food: QAR 820.00 of QAR 1,000.00 · QAR 180.00 left" (or over).
-  static String foodBudgetLabel(Budget budget) {
+  static String foodBudgetLabel(Budget budget, {bool bangla = false}) {
+    if (bangla) {
+      final base =
+          'খাবার: ${Money.format(budget.spentMinor)} / '
+          '${Money.format(budget.amountMinor)}';
+      return budget.isOver
+          ? '$base · ${Money.format(budget.overMinor)} বেশি'
+          : '$base · ${Money.format(budget.remainingMinor)} বাকি';
+    }
     final base =
         'Food: ${Money.format(budget.spentMinor)} of '
         '${Money.format(budget.amountMinor)}';

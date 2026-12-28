@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../features/settings/domain/appearance_settings.dart';
 import 'finance_colors.dart';
 
 /// Light and dark themes. Colors are generated from one "seed" color,
@@ -7,15 +8,26 @@ import 'finance_colors.dart';
 class AppTheme {
   AppTheme._();
 
-  /// Deep professional teal.
-  static const Color _seedColor = Color(0xFF0F766E);
+  /// Seed colour per theme choice. Green is the original look;
+  /// Dark is a deep navy dark theme.
+  static Color seedFor(AppThemeChoice choice) => switch (choice) {
+    AppThemeChoice.green => const Color(0xFF0F766E),
+    AppThemeChoice.blue => const Color(0xFF1D4ED8),
+    AppThemeChoice.gold => const Color(0xFFB45309),
+    AppThemeChoice.dark => const Color(0xFF7DD3FC),
+  };
 
-  static ThemeData light() => _build(Brightness.light);
-  static ThemeData dark() => _build(Brightness.dark);
+  static ThemeData forChoice(AppThemeChoice choice) => _build(
+    choice == AppThemeChoice.dark ? Brightness.dark : Brightness.light,
+    seedFor(choice),
+  );
 
-  static ThemeData _build(Brightness brightness) {
+  static ThemeData light() => forChoice(AppThemeChoice.green);
+  static ThemeData dark() => forChoice(AppThemeChoice.dark);
+
+  static ThemeData _build(Brightness brightness, Color seedColor) {
     final scheme = ColorScheme.fromSeed(
-      seedColor: _seedColor,
+      seedColor: seedColor,
       brightness: brightness,
     );
 

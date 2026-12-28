@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/i18n/language_scope.dart';
 import '../../../../core/utils/app_dates.dart';
 import '../../../../core/utils/error_text.dart';
 import '../../../../core/utils/money.dart';
@@ -27,7 +28,9 @@ Future<void> showReceiptDialog(
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          receipt == null ? 'Payment recorded.' : 'Payment updated.',
+          receipt == null
+              ? context.tr('Payment recorded.', 'পেমেন্ট রেকর্ড করা হয়েছে।')
+              : context.tr('Payment updated.', 'পেমেন্ট আপডেট করা হয়েছে।'),
         ),
       ),
     );
@@ -117,7 +120,11 @@ class _ReceiptDialogState extends ConsumerState<_ReceiptDialog> {
     final accounts = ref.watch(accountsProvider);
     final owed = widget.entry.owedMinor;
     return AlertDialog(
-      title: Text(widget.receipt == null ? 'Receive payment' : 'Edit payment'),
+      title: Text(
+        widget.receipt == null
+            ? context.tr('Receive payment', 'পেমেন্ট নিন')
+            : context.tr('Edit payment', 'পেমেন্ট এডিট করুন'),
+      ),
       content: SingleChildScrollView(
         child: Form(
           key: _formKey,
@@ -127,10 +134,19 @@ class _ReceiptDialogState extends ConsumerState<_ReceiptDialog> {
             children: [
               Text(
                 owed == null
-                    ? 'Promised amount is not known for this work.'
+                    ? context.tr(
+                        'Promised amount is not known for this work.',
+                        'এই কাজের প্রতিশ্রুত টাকার পরিমাণ জানা নেই।',
+                      )
                     : owed > 0
-                    ? 'Still owed: ${Money.format(owed)}'
-                    : 'This work is fully paid.',
+                    ? context.tr(
+                        'Still owed: ${Money.format(owed)}',
+                        'এখনো বাকি: ${Money.format(owed)}',
+                      )
+                    : context.tr(
+                        'This work is fully paid.',
+                        'এই কাজের পুরো টাকা পাওয়া গেছে।',
+                      ),
               ),
               const SizedBox(height: 12),
               TextFormField(
@@ -138,8 +154,11 @@ class _ReceiptDialogState extends ConsumerState<_ReceiptDialog> {
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
                 ),
-                decoration: const InputDecoration(
-                  labelText: 'Amount received (QAR)',
+                decoration: InputDecoration(
+                  labelText: context.tr(
+                    'Amount received (QAR)',
+                    'পাওয়া টাকার পরিমাণ (QAR)',
+                  ),
                   prefixText: 'QAR ',
                 ),
                 validator: (value) => Money.validateAmountText(value),
@@ -148,7 +167,7 @@ class _ReceiptDialogState extends ConsumerState<_ReceiptDialog> {
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.calendar_today_outlined),
-                title: const Text('Received on'),
+                title: Text(context.tr('Received on', 'পাওয়ার তারিখ')),
                 subtitle: Text(AppDates.display(_date)),
                 trailing: const Icon(Icons.edit_outlined),
                 onTap: () async {
@@ -167,13 +186,21 @@ class _ReceiptDialogState extends ConsumerState<_ReceiptDialog> {
                     Text(ErrorText.friendly(error, action: 'save the payment')),
                 data: (list) => DropdownButtonFormField<int?>(
                   initialValue: _accountId,
-                  decoration: const InputDecoration(
-                    labelText: 'Add to account as income',
+                  decoration: InputDecoration(
+                    labelText: context.tr(
+                      'Add to account as income',
+                      'আয় হিসেবে অ্যাকাউন্টে যোগ করুন',
+                    ),
                   ),
                   items: [
-                    const DropdownMenuItem<int?>(
+                    DropdownMenuItem<int?>(
                       value: null,
-                      child: Text('No account (record only)'),
+                      child: Text(
+                        context.tr(
+                          'No account (record only)',
+                          'অ্যাকাউন্ট নেই (শুধু রেকর্ড)',
+                        ),
+                      ),
                     ),
                     for (final item in list)
                       DropdownMenuItem<int?>(
@@ -190,7 +217,9 @@ class _ReceiptDialogState extends ConsumerState<_ReceiptDialog> {
               const SizedBox(height: 12),
               TextFormField(
                 controller: _note,
-                decoration: const InputDecoration(labelText: 'Note (optional)'),
+                decoration: InputDecoration(
+                  labelText: context.tr('Note (optional)', 'নোট (ঐচ্ছিক)'),
+                ),
               ),
             ],
           ),
@@ -199,11 +228,15 @@ class _ReceiptDialogState extends ConsumerState<_ReceiptDialog> {
       actions: [
         TextButton(
           onPressed: _saving ? null : () => Navigator.of(context).pop(false),
-          child: const Text('Cancel'),
+          child: Text(context.tr('Cancel', 'বাতিল')),
         ),
         FilledButton(
           onPressed: _saving ? null : _save,
-          child: Text(_saving ? 'Saving…' : 'Save'),
+          child: Text(
+            _saving
+                ? context.tr('Saving…', 'সেভ হচ্ছে…')
+                : context.tr('Save', 'সেভ করুন'),
+          ),
         ),
       ],
     );

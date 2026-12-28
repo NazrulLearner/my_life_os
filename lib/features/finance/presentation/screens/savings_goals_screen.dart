@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/finance_colors.dart';
+import '../../../../core/i18n/language_scope.dart';
 import '../../../../core/utils/app_dates.dart';
 import '../../../../core/utils/error_text.dart';
 import '../../../../core/utils/money.dart';
@@ -24,11 +25,14 @@ class SavingsGoalsScreen extends ConsumerWidget {
     final goals = ref.watch(savingsGoalsProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Savings')),
+      appBar: AppBar(title: Text(context.tr('Savings', 'সঞ্চয়'))),
       body: goals.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, _) => _ErrorState(
-          message: ErrorText.friendly(error, action: 'load savings goals'),
+          message: context.tr(
+            ErrorText.friendly(error, action: 'load savings goals'),
+            'সঞ্চয়ের লক্ষ্য লোড করা যায়নি। আবার চেষ্টা করুন।',
+          ),
           onRetry: () => ref.invalidate(savingsGoalsProvider),
         ),
         // Archived goals stay visible below, even with no active goal,
@@ -51,7 +55,7 @@ class SavingsGoalsScreen extends ConsumerWidget {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => context.push(AppRoutes.savingsGoalForm),
         icon: const Icon(Icons.add),
-        label: const Text('Add goal'),
+        label: Text(context.tr('Add goal', 'লক্ষ্য যোগ করুন')),
       ),
     );
   }
@@ -79,7 +83,10 @@ class _Dashboard extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 16, 4, 4),
             child: Text(
-              'Completed (${summary.completedCount})',
+              context.tr(
+                'Completed (${summary.completedCount})',
+                'পূরণ হয়েছে (${summary.completedCount})',
+              ),
               style: theme.textTheme.titleSmall,
             ),
           ),
@@ -116,15 +123,22 @@ class _ArchivedGoalsSection extends ConsumerWidget {
         Padding(
           padding: const EdgeInsets.fromLTRB(4, 24, 4, 4),
           child: Text(
-            'Archived goals (${list.length})',
+            context.tr(
+              'Archived goals (${list.length})',
+              'আর্কাইভ করা লক্ষ্য (${list.length})',
+            ),
             style: theme.textTheme.titleSmall,
           ),
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
           child: Text(
-            'Hidden from the list above. Unarchive to use one again, '
-            'or delete it permanently.',
+            context.tr(
+              'Hidden from the list above. Unarchive to use one again, '
+                  'or delete it permanently.',
+              'উপরের তালিকায় দেখাবে না। আবার ব্যবহার করতে আর্কাইভ থেকে '
+                  'ফেরান, অথবা স্থায়ীভাবে মুছে ফেলুন।',
+            ),
             style: theme.textTheme.bodySmall,
           ),
         ),
@@ -138,8 +152,12 @@ class _ArchivedGoalsSection extends ConsumerWidget {
                 overflow: TextOverflow.ellipsis,
               ),
               subtitle: Text(
-                'Target ${Money.format(goal.targetMinor)} · '
-                'saved ${Money.format(goal.savedMinor)}',
+                context.tr(
+                  'Target ${Money.format(goal.targetMinor)} · '
+                      'saved ${Money.format(goal.savedMinor)}',
+                  'লক্ষ্য ${Money.format(goal.targetMinor)} · '
+                      'জমেছে ${Money.format(goal.savedMinor)}',
+                ),
               ),
               onTap: () =>
                   context.push(AppRoutes.savingsGoalDetail, extra: goal.id),
@@ -148,12 +166,15 @@ class _ArchivedGoalsSection extends ConsumerWidget {
                 children: [
                   IconButton(
                     icon: const Icon(Icons.unarchive_outlined),
-                    tooltip: 'Unarchive',
+                    tooltip: context.tr('Unarchive', 'আর্কাইভ থেকে ফেরান'),
                     onPressed: () => _unarchive(context, ref, goal),
                   ),
                   IconButton(
                     icon: const Icon(Icons.delete_outline),
-                    tooltip: 'Delete permanently',
+                    tooltip: context.tr(
+                      'Delete permanently',
+                      'স্থায়ীভাবে মুছুন',
+                    ),
                     onPressed: () => confirmAndDeleteGoal(context, ref, goal),
                   ),
                 ],
@@ -173,15 +194,25 @@ class _ArchivedGoalsSection extends ConsumerWidget {
       await ref.read(savingsRepositoryProvider).unarchiveGoal(goal.id);
       refreshAllFinanceData(ref);
       if (!context.mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Goal "${goal.name}" unarchived')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            context.tr(
+              'Goal "${goal.name}" unarchived',
+              '"${goal.name}" লক্ষ্য আর্কাইভ থেকে ফিরেছে',
+            ),
+          ),
+        ),
+      );
     } catch (error) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            ErrorText.friendly(error, action: 'unarchive the goal'),
+            context.tr(
+              ErrorText.friendly(error, action: 'unarchive the goal'),
+              'লক্ষ্যটি আর্কাইভ থেকে ফেরানো যায়নি। আবার চেষ্টা করুন।',
+            ),
           ),
         ),
       );
@@ -202,9 +233,15 @@ class _SummaryCard extends StatelessWidget {
 
     final notes = <String>[
       if (summary.overdueCount > 0)
-        '${summary.overdueCount} overdue ${summary.overdueCount == 1 ? 'goal needs' : 'goals need'} a new deadline.',
+        context.tr(
+          '${summary.overdueCount} overdue ${summary.overdueCount == 1 ? 'goal needs' : 'goals need'} a new deadline.',
+          '${summary.overdueCount}টি লক্ষ্যের সময় পেরিয়ে গেছে, নতুন শেষ তারিখ লাগবে।',
+        ),
       if (summary.noDeadlineCount > 0)
-        '${summary.noDeadlineCount} ${summary.noDeadlineCount == 1 ? 'goal has' : 'goals have'} no deadline yet. Edit it to add one.',
+        context.tr(
+          '${summary.noDeadlineCount} ${summary.noDeadlineCount == 1 ? 'goal has' : 'goals have'} no deadline yet. Edit it to add one.',
+          '${summary.noDeadlineCount}টি লক্ষ্যের এখনো শেষ তারিখ নেই। বদলে যোগ করুন।',
+        ),
     ];
 
     return Card(
@@ -215,7 +252,7 @@ class _SummaryCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Total saved',
+              context.tr('Total saved', 'মোট জমেছে'),
               style: theme.textTheme.labelLarge?.copyWith(color: onColor),
             ),
             FittedBox(
@@ -244,13 +281,20 @@ class _SummaryCard extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               Text(
-                '${summary.percent}% of ${Money.format(summary.totalTargetMinor)}'
-                ' · ${Money.format(summary.remainingMinor)} remaining',
+                context.tr(
+                  '${summary.percent}% of ${Money.format(summary.totalTargetMinor)}'
+                      ' · ${Money.format(summary.remainingMinor)} remaining',
+                  '${Money.format(summary.totalTargetMinor)}-এর ${summary.percent}%'
+                      ' · ${Money.format(summary.remainingMinor)} বাকি',
+                ),
                 style: theme.textTheme.bodySmall?.copyWith(color: onColor),
               ),
               const Divider(height: 24),
               Text(
-                'Save per day (all goals)',
+                context.tr(
+                  'Save per day (all goals)',
+                  'প্রতিদিন জমান (সব লক্ষ্য)',
+                ),
                 style: theme.textTheme.labelLarge?.copyWith(color: onColor),
               ),
               FittedBox(
@@ -266,15 +310,24 @@ class _SummaryCard extends StatelessWidget {
               ),
               Text(
                 summary.plannedGoalCount == 0
-                    ? 'No goal has a daily target right now.'
-                    : 'Adds up the daily target of ${summary.plannedGoalCount} '
-                          '${summary.plannedGoalCount == 1 ? 'goal' : 'goals'}.',
+                    ? context.tr(
+                        'No goal has a daily target right now.',
+                        'এখন কোনো লক্ষ্যের দৈনিক টার্গেট নেই।',
+                      )
+                    : context.tr(
+                        'Adds up the daily target of ${summary.plannedGoalCount} '
+                            '${summary.plannedGoalCount == 1 ? 'goal' : 'goals'}.',
+                        '${summary.plannedGoalCount}টি লক্ষ্যের দৈনিক টার্গেট যোগ করা।',
+                      ),
                 style: theme.textTheme.bodySmall?.copyWith(color: onColor),
               ),
             ] else ...[
               const SizedBox(height: 4),
               Text(
-                'All your goals are completed.',
+                context.tr(
+                  'All your goals are completed.',
+                  'আপনার সব লক্ষ্য পূরণ হয়েছে।',
+                ),
                 style: theme.textTheme.bodySmall?.copyWith(color: onColor),
               ),
             ],
@@ -287,7 +340,10 @@ class _SummaryCard extends StatelessWidget {
             ],
             const SizedBox(height: 6),
             Text(
-              'Planning figures only. This money stays inside your accounts.',
+              context.tr(
+                'Planning figures only. This money stays inside your accounts.',
+                'শুধু পরিকল্পনার হিসাব। এই টাকা আপনার অ্যাকাউন্টেই থাকে।',
+              ),
               style: theme.textTheme.bodySmall?.copyWith(color: onColor),
             ),
           ],
@@ -305,10 +361,13 @@ class _ReminderStatusChip extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(savingsReminderSettingsProvider).value;
     final label = settings == null
-        ? 'Daily reminder'
+        ? context.tr('Daily reminder', 'দৈনিক মনে করিয়ে দেওয়া')
         : settings.enabled
-        ? 'Daily reminder on · ${settings.timeLabel}'
-        : 'Daily reminder off';
+        ? context.tr(
+            'Daily reminder on · ${settings.timeLabel}',
+            'দৈনিক মনে করিয়ে দেওয়া চালু · ${settings.timeLabel}',
+          )
+        : context.tr('Daily reminder off', 'দৈনিক মনে করিয়ে দেওয়া বন্ধ');
 
     return Align(
       alignment: Alignment.centerLeft,
@@ -340,7 +399,7 @@ class _GoalTile extends StatelessWidget {
     final plan = item.plan;
     final deadline = goal.targetDate == null
         ? null
-        : AppDates.display(AppDates.fromDb(goal.targetDate!));
+        : _dateLabel(context, AppDates.fromDb(goal.targetDate!));
     final barColor = goal.isCompleted
         ? colors.income
         : theme.colorScheme.primary;
@@ -372,7 +431,7 @@ class _GoalTile extends StatelessWidget {
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    plan.statusLabel,
+                    _statusLabel(context, plan),
                     style: theme.textTheme.labelMedium?.copyWith(
                       color: statusColor,
                       fontWeight: FontWeight.w600,
@@ -392,21 +451,28 @@ class _GoalTile extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               Text(
-                '${Money.format(goal.savedMinor)} of '
-                '${Money.format(goal.targetMinor)} · ${goal.percent}%',
+                context.tr(
+                  '${Money.format(goal.savedMinor)} of '
+                      '${Money.format(goal.targetMinor)} · ${goal.percent}%',
+                  '${Money.format(goal.targetMinor)}-এর মধ্যে '
+                      '${Money.format(goal.savedMinor)} · ${goal.percent}%',
+                ),
                 style: theme.textTheme.bodySmall,
               ),
               if (!goal.isCompleted)
                 Text(
-                  'Remaining ${Money.format(goal.remainingMinor)}',
+                  context.tr(
+                    'Remaining ${Money.format(goal.remainingMinor)}',
+                    'বাকি ${Money.format(goal.remainingMinor)}',
+                  ),
                   style: theme.textTheme.bodySmall,
                 ),
               if (deadline != null)
                 Text(
                   [
-                    'Deadline $deadline',
-                    if (goal.deadlineLabel(today) != null)
-                      goal.deadlineLabel(today)!,
+                    context.tr('Deadline $deadline', 'শেষ তারিখ $deadline'),
+                    if (_deadlineLabel(context, goal, today) != null)
+                      _deadlineLabel(context, goal, today)!,
                   ].join(' · '),
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: plan.status == GoalStatus.overdue
@@ -418,16 +484,28 @@ class _GoalTile extends StatelessWidget {
                 const SizedBox(height: 8),
                 Row(
                   children: [
-                    _Target(label: 'Daily', minor: plan.dailyMinor!),
-                    _Target(label: 'Weekly', minor: plan.weeklyMinor!),
-                    _Target(label: 'Monthly', minor: plan.monthlyMinor!),
+                    _Target(
+                      label: context.tr('Daily', 'দৈনিক'),
+                      minor: plan.dailyMinor!,
+                    ),
+                    _Target(
+                      label: context.tr('Weekly', 'সাপ্তাহিক'),
+                      minor: plan.weeklyMinor!,
+                    ),
+                    _Target(
+                      label: context.tr('Monthly', 'মাসিক'),
+                      minor: plan.monthlyMinor!,
+                    ),
                   ],
                 ),
               ] else if (plan.status == GoalStatus.overdue)
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
                   child: Text(
-                    'The deadline has passed. Edit the goal to set a new one.',
+                    context.tr(
+                      'The deadline has passed. Edit the goal to set a new one.',
+                      'শেষ তারিখ পেরিয়ে গেছে। লক্ষ্য বদলে নতুন তারিখ দিন।',
+                    ),
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: colors.expense,
                     ),
@@ -437,7 +515,10 @@ class _GoalTile extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
                   child: Text(
-                    'Edit the goal to add a deadline and get a daily target.',
+                    context.tr(
+                      'Edit the goal to add a deadline and get a daily target.',
+                      'শেষ তারিখ যোগ করে দৈনিক টার্গেট পেতে লক্ষ্য বদলান।',
+                    ),
                     style: theme.textTheme.bodySmall,
                   ),
                 ),
@@ -499,11 +580,18 @@ class _EmptyState extends StatelessWidget {
               color: theme.colorScheme.primary,
             ),
             const SizedBox(height: 16),
-            Text('No savings goals yet', style: theme.textTheme.titleLarge),
+            Text(
+              context.tr('No savings goals yet', 'এখনো সঞ্চয়ের লক্ষ্য নেই'),
+              style: theme.textTheme.titleLarge,
+            ),
             const SizedBox(height: 8),
             Text(
-              'Create a goal, like an emergency fund, then set money aside '
-              'for it from your accounts.',
+              context.tr(
+                'Create a goal, like an emergency fund, then set money aside '
+                    'for it from your accounts.',
+                'একটি লক্ষ্য তৈরি করুন, যেমন জরুরি তহবিল, তারপর '
+                    'অ্যাকাউন্ট থেকে তার জন্য টাকা আলাদা রাখুন।',
+              ),
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium,
             ),
@@ -511,7 +599,7 @@ class _EmptyState extends StatelessWidget {
             FilledButton.icon(
               onPressed: onAdd,
               icon: const Icon(Icons.add),
-              label: const Text('Add goal'),
+              label: Text(context.tr('Add goal', 'লক্ষ্য যোগ করুন')),
             ),
           ],
         ),
@@ -542,10 +630,41 @@ class _ErrorState extends StatelessWidget {
             const SizedBox(height: 16),
             Text(message, textAlign: TextAlign.center),
             const SizedBox(height: 24),
-            OutlinedButton(onPressed: onRetry, child: const Text('Try again')),
+            OutlinedButton(
+              onPressed: onRetry,
+              child: Text(context.tr('Try again', 'আবার চেষ্টা করুন')),
+            ),
           ],
         ),
       ),
     );
   }
 }
+
+String _statusLabel(BuildContext context, SavingsPlan plan) =>
+    context.tr(plan.statusLabel, switch (plan.status) {
+      GoalStatus.completed => 'পূরণ হয়েছে',
+      GoalStatus.overdue => 'সময় পেরিয়েছে',
+      GoalStatus.dueToday => 'আজ শেষ তারিখ',
+      GoalStatus.inProgress => 'পরিকল্পনা মতো',
+      GoalStatus.noDeadline => 'শেষ তারিখ লাগবে',
+    });
+
+String? _deadlineLabel(BuildContext context, SavingsGoal goal, String today) {
+  final english = goal.deadlineLabel(today);
+  if (english == null) return null;
+  final days = goal.daysLeft(today)!;
+  return context.tr(english, switch (days) {
+    > 1 => '$days দিন বাকি',
+    1 => '1 দিন বাকি',
+    0 => 'আজ শেষ তারিখ',
+    -1 => '1 দিন পেরিয়ে গেছে',
+    _ => '${-days} দিন পেরিয়ে গেছে',
+  });
+}
+
+/// Date with a Bangla month name in Bangla mode (Western digits stay).
+String _dateLabel(BuildContext context, DateTime date) => context.tr(
+  AppDates.display(date),
+  '${date.day} ${const ['জানু', 'ফেব্রু', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টে', 'অক্টো', 'নভে', 'ডিসে'][date.month - 1]} ${date.year}',
+);

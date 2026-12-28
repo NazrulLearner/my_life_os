@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/i18n/language_scope.dart';
 import '../../../../core/theme/finance_colors.dart';
 import '../../../../core/utils/app_dates.dart';
 import '../../../../core/utils/error_text.dart';
@@ -83,21 +84,28 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
   String? get _accountError {
     if (!_submitted || _accountId != null) return null;
     return _isTransfer
-        ? 'Choose the account the money leaves'
-        : 'Choose an account';
+        ? context.tr(
+            'Choose the account the money leaves',
+            'টাকা যে অ্যাকাউন্ট থেকে যাবে তা বেছে নিন',
+          )
+        : context.tr('Choose an account', 'একটি অ্যাকাউন্ট বেছে নিন');
   }
 
   String? get _toAccountError {
     if (!_submitted || !_isTransfer || _toAccountId != null) return null;
-    return 'Choose the account the money goes to';
+    return context.tr(
+      'Choose the account the money goes to',
+      'টাকা যে অ্যাকাউন্টে যাবে তা বেছে নিন',
+    );
   }
 
   String? get _categoryError {
     if (!_submitted || !_type.hasCategory || _categoryId != null) return null;
-    return 'Choose a category';
+    return context.tr('Choose a category', 'একটি ক্যাটাগরি বেছে নিন');
   }
 
-  String? _validateAmount(String? value) => Money.validateAmountText(value);
+  String? _validateAmount(String? value) =>
+      _trAmountError(context, Money.validateAmountText(value));
 
   void _changeType(TransactionType type) {
     setState(() {
@@ -182,9 +190,18 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
       if (!mounted) return;
       context.pop();
     } on InvalidTransactionException catch (error) {
-      _showError(error.message);
+      if (!mounted) return;
+      _showError(
+        context.tr(error.message, 'লেনদেনটি সেভ করা যায়নি। আবার চেষ্টা করুন।'),
+      );
     } catch (error) {
-      _showError(ErrorText.friendly(error, action: 'save the transaction'));
+      if (!mounted) return;
+      _showError(
+        context.tr(
+          ErrorText.friendly(error, action: 'save the transaction'),
+          'লেনদেনটি সেভ করা যায়নি। আবার চেষ্টা করুন।',
+        ),
+      );
     }
   }
 
@@ -203,20 +220,28 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          widget.transaction == null ? 'Add transaction' : 'Edit transaction',
+          widget.transaction == null
+              ? context.tr('Add transaction', 'লেনদেন যোগ করুন')
+              : context.tr('Edit transaction', 'লেনদেন বদলান'),
         ),
       ),
       body: SafeArea(
         child: accounts.when(
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (error, _) => _LoadError(
-            message: ErrorText.friendly(error, action: 'load accounts'),
+            message: context.tr(
+              ErrorText.friendly(error, action: 'load accounts'),
+              'অ্যাকাউন্ট লোড করা যায়নি। আবার চেষ্টা করুন।',
+            ),
             onRetry: () => ref.invalidate(accountsProvider),
           ),
           data: (accountList) => categories.when(
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (error, _) => _LoadError(
-              message: ErrorText.friendly(error, action: 'load categories'),
+              message: context.tr(
+                ErrorText.friendly(error, action: 'load categories'),
+                'ক্যাটাগরি লোড করা যায়নি। আবার চেষ্টা করুন।',
+              ),
               onRetry: () => ref.invalidate(categoriesProvider),
             ),
             data: (categoryList) => _buildForm(accountList, categoryList),
@@ -249,7 +274,10 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
       if (existing != null && !activeIds.contains(existing.accountId))
         _Choice<int>(
           value: existing.accountId,
-          label: '${existing.accountName} (archived)',
+          label: context.tr(
+            '${existing.accountName} (archived)',
+            '${existing.accountName} (আর্কাইভ করা)',
+          ),
         ),
     ];
     final archivedToChoices = <_Choice<int>>[
@@ -258,7 +286,10 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
           !activeIds.contains(existingToId))
         _Choice<int>(
           value: existingToId,
-          label: '${existing.toAccountName ?? 'Account'} (archived)',
+          label: context.tr(
+            '${existing.toAccountName ?? 'Account'} (archived)',
+            '${existing.toAccountName ?? 'অ্যাকাউন্ট'} (আর্কাইভ করা)',
+          ),
           enabled: existingToId != _accountId,
         ),
     ];
@@ -298,7 +329,7 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
                   ButtonSegment<TransactionType>(
                     value: type,
                     icon: Icon(type.icon),
-                    label: Text(type.label),
+                    label: Text(_typeLabel(context, type)),
                   ),
               ],
               selected: {_type},
@@ -315,19 +346,28 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
             inputFormatters: [
               FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
             ],
-            decoration: const InputDecoration(
-              labelText: 'Amount',
+            decoration: InputDecoration(
+              labelText: context.tr('Amount', 'পরিমাণ'),
               prefixText: '${AppConstants.defaultCurrency} ',
-              border: OutlineInputBorder(),
+              border: const OutlineInputBorder(),
             ),
             validator: _validateAmount,
           ),
           const SizedBox(height: 24),
           _ChoiceGroup<int>(
             label: switch (_type) {
-              TransactionType.income => 'Received in',
-              TransactionType.expense => 'Paid from',
-              TransactionType.transfer => 'From account',
+              TransactionType.income => context.tr(
+                'Received in',
+                'যেখানে এসেছে',
+              ),
+              TransactionType.expense => context.tr(
+                'Paid from',
+                'যেখান থেকে দেওয়া',
+              ),
+              TransactionType.transfer => context.tr(
+                'From account',
+                'যে অ্যাকাউন্ট থেকে',
+              ),
             },
             choices: accountChoices,
             selected: _accountId,
@@ -337,7 +377,7 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
           if (_isTransfer) ...[
             const SizedBox(height: 24),
             _ChoiceGroup<int>(
-              label: 'To account',
+              label: context.tr('To account', 'যে অ্যাকাউন্টে'),
               choices: toAccountChoices,
               selected: _toAccountId,
               onSelected: locked
@@ -349,8 +389,12 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
               Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: Text(
-                  'A transfer needs at least 2 accounts. '
-                  'Add another account first.',
+                  context.tr(
+                    'A transfer needs at least 2 accounts. '
+                        'Add another account first.',
+                    'ট্রান্সফারের জন্য অন্তত 2টি অ্যাকাউন্ট লাগবে। '
+                        'আগে আরেকটি অ্যাকাউন্ট যোগ করুন।',
+                  ),
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.error,
                   ),
@@ -359,7 +403,7 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
           ] else ...[
             const SizedBox(height: 24),
             _ChoiceGroup<int>(
-              label: 'Category',
+              label: context.tr('Category', 'ক্যাটাগরি'),
               choices: categoryChoices,
               selected: _categoryId,
               onSelected: locked
@@ -372,7 +416,7 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
                 TextButton.icon(
                   onPressed: locked ? null : _addCategory,
                   icon: const Icon(Icons.add),
-                  label: const Text('New category'),
+                  label: Text(context.tr('New category', 'নতুন ক্যাটাগরি')),
                 ),
                 TextButton.icon(
                   onPressed: locked
@@ -382,28 +426,32 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
                           extra: _type,
                         ),
                   icon: const Icon(Icons.edit_outlined),
-                  label: const Text('Manage'),
+                  label: Text(context.tr('Manage', 'পরিচালনা')),
                 ),
               ],
             ),
           ],
           const SizedBox(height: 24),
-          Text('Date', style: theme.textTheme.labelLarge),
+          Text(context.tr('Date', 'তারিখ'), style: theme.textTheme.labelLarge),
           const SizedBox(height: 8),
           Align(
             alignment: Alignment.centerLeft,
             child: OutlinedButton.icon(
               onPressed: locked ? null : _pickDate,
               icon: const Icon(Icons.calendar_today_outlined),
-              label: Text(AppDates.display(_date)),
+              label: Text(_dateLabel(context, _date)),
             ),
           ),
           if (isFuture)
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Text(
-                'This is a future date. The transaction will not count in '
-                'your balances until that day.',
+                context.tr(
+                  'This is a future date. The transaction will not count in '
+                      'your balances until that day.',
+                  'এটা ভবিষ্যতের তারিখ। ওই দিনের আগে লেনদেনটি আপনার '
+                      'ব্যালেন্সে ধরা হবে না।',
+                ),
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: FinanceColors.of(context).upcoming,
                 ),
@@ -416,9 +464,9 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
             maxLength: _maxNoteLength,
             maxLines: 2,
             textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(
-              labelText: 'Note (optional)',
-              border: OutlineInputBorder(),
+            decoration: InputDecoration(
+              labelText: context.tr('Note (optional)', 'নোট (ঐচ্ছিক)'),
+              border: const OutlineInputBorder(),
             ),
           ),
           const SizedBox(height: 16),
@@ -432,8 +480,8 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
                   )
                 : Text(
                     widget.transaction == null
-                        ? 'Save transaction'
-                        : 'Save changes',
+                        ? context.tr('Save transaction', 'লেনদেন সেভ করুন')
+                        : context.tr('Save changes', 'পরিবর্তন সেভ করুন'),
                   ),
           ),
         ],
@@ -533,16 +581,29 @@ class _NeedAccountMessage extends StatelessWidget {
               color: theme.colorScheme.primary,
             ),
             const SizedBox(height: 16),
-            Text('Add an account first', style: theme.textTheme.titleLarge),
+            Text(
+              context.tr(
+                'Add an account first',
+                'আগে একটি অ্যাকাউন্ট যোগ করুন',
+              ),
+              style: theme.textTheme.titleLarge,
+            ),
             const SizedBox(height: 8),
             Text(
-              'A transaction needs an account. Go back to Finance and tap '
-              '"Add account".',
+              context.tr(
+                'A transaction needs an account. Go back to Finance and tap '
+                    '"Add account".',
+                'লেনদেনের জন্য একটি অ্যাকাউন্ট লাগবে। টাকা-পয়সায় ফিরে '
+                    '"অ্যাকাউন্ট যোগ করুন"-এ ট্যাপ করুন।',
+              ),
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium,
             ),
             const SizedBox(height: 24),
-            OutlinedButton(onPressed: onBack, child: const Text('Go back')),
+            OutlinedButton(
+              onPressed: onBack,
+              child: Text(context.tr('Go back', 'ফিরে যান')),
+            ),
           ],
         ),
       ),
@@ -572,10 +633,35 @@ class _LoadError extends StatelessWidget {
             const SizedBox(height: 16),
             Text(message, textAlign: TextAlign.center),
             const SizedBox(height: 24),
-            OutlinedButton(onPressed: onRetry, child: const Text('Try again')),
+            OutlinedButton(
+              onPressed: onRetry,
+              child: Text(context.tr('Try again', 'আবার চেষ্টা করুন')),
+            ),
           ],
         ),
       ),
     );
   }
 }
+
+String _typeLabel(BuildContext context, TransactionType type) =>
+    context.tr(type.label, switch (type) {
+      TransactionType.income => 'আয়',
+      TransactionType.expense => 'খরচ',
+      TransactionType.transfer => 'ট্রান্সফার',
+    });
+
+/// Date with a Bangla month name in Bangla mode (Western digits stay).
+String _dateLabel(BuildContext context, DateTime date) => context.tr(
+  AppDates.display(date),
+  '${date.day} ${const ['জানু', 'ফেব্রু', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টে', 'অক্টো', 'নভে', 'ডিসে'][date.month - 1]} ${date.year}',
+);
+
+/// Bangla for the amount validator messages from Money (core).
+String? _trAmountError(BuildContext context, String? message) => message == null
+    ? null
+    : context.tr(message, switch (message) {
+        'Enter an amount' => 'টাকার পরিমাণ দিন',
+        'The amount must be greater than zero' => 'পরিমাণ শূন্যের বেশি হতে হবে',
+        _ => 'সঠিক পরিমাণ দিন, যেমন 1250.50',
+      });

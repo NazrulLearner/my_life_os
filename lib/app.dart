@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/constants/app_constants.dart';
+import 'core/i18n/language_scope.dart';
 import 'core/theme/app_theme.dart';
 import 'features/app_lock/presentation/providers/app_lock_provider.dart';
 import 'features/app_lock/presentation/screens/lock_screen.dart';
 import 'features/finance/presentation/providers/savings_reminder_provider.dart';
 import 'features/planner/presentation/providers/task_provider.dart';
 import 'features/recurring/presentation/providers/recurring_provider.dart';
+import 'features/settings/presentation/providers/settings_provider.dart';
 import 'routing/app_router.dart';
 
 /// The root widget of My Life OS: sets the theme and the navigation.
@@ -78,25 +80,28 @@ class _MyLifeOsAppState extends ConsumerState<MyLifeOsApp>
   Widget build(BuildContext context) {
     final router = ref.watch(routerProvider);
     final lock = ref.watch(appLockProvider);
+    final appearance = ref.watch(appearanceProvider);
 
     return MaterialApp.router(
       title: AppConstants.appName,
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.light(),
-      darkTheme: AppTheme.dark(),
-      // Follows your phone's light/dark setting automatically.
-      themeMode: ThemeMode.system,
+      theme: AppTheme.forChoice(appearance.theme),
+      darkTheme: AppTheme.forChoice(appearance.theme),
+      themeMode: ThemeMode.light,
       routerConfig: router,
       builder: (context, child) {
-        return Stack(
-          children: [
-            child ?? const SizedBox.shrink(),
-            // Neutral cover while the lock state loads: no data flash.
-            if (!lock.ready) const _Cover(showSpinner: true),
-            if (lock.ready && lock.locked) const LockScreen(),
-            // Privacy cover for the recent-apps preview.
-            if (_obscured && lock.settings.lockArmed) const _Cover(),
-          ],
+        return LanguageScope(
+          language: appearance.language,
+          child: Stack(
+            children: [
+              child ?? const SizedBox.shrink(),
+              // Neutral cover while the lock state loads: no data flash.
+              if (!lock.ready) const _Cover(showSpinner: true),
+              if (lock.ready && lock.locked) const LockScreen(),
+              // Privacy cover for the recent-apps preview.
+              if (_obscured && lock.settings.lockArmed) const _Cover(),
+            ],
+          ),
         );
       },
     );

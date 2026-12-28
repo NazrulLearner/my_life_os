@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/i18n/language_scope.dart';
 import '../../../../core/utils/app_dates.dart';
 import '../../../../core/utils/error_text.dart';
 import '../../../../core/utils/money.dart';
@@ -27,14 +28,14 @@ class RecurringScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final overview = ref.watch(recurringOverviewProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Recurring')),
+      appBar: AppBar(title: Text(context.tr('Recurring', 'নিয়মিত'))),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () async {
           await context.push(AppRoutes.recurringRuleForm);
           ref.invalidate(recurringOverviewProvider);
         },
         icon: const Icon(Icons.add),
-        label: const Text('Add recurring'),
+        label: Text(context.tr('Add recurring', 'নিয়মিত যোগ করুন')),
       ),
       body: overview.when(
         loading: () => const Center(child: CircularProgressIndicator()),
@@ -60,21 +61,26 @@ class RecurringScreen extends ConsumerWidget {
                     children: [
                       if (data.attention.isNotEmpty) ...[
                         _SectionTitle(
-                          'Waiting for you (${data.attention.length})',
+                          context.tr(
+                            'Waiting for you (${data.attention.length})',
+                            'আপনার জন্য অপেক্ষা করছে (${data.attention.length})',
+                          ),
                         ),
                         for (final item in data.attention)
                           _PendingCard(item: item, today: data.today),
                         const SizedBox(height: 8),
                       ],
                       if (data.snoozed.isNotEmpty) ...[
-                        const _SectionTitle('Remind me later'),
+                        _SectionTitle(
+                          context.tr('Remind me later', 'পরে মনে করিয়ে দিন'),
+                        ),
                         for (final item in data.snoozed)
                           _PendingCard(item: item, today: data.today),
                         const SizedBox(height: 8),
                       ],
                       const _FoodBudgetCard(),
                       const SizedBox(height: 16),
-                      const _SectionTitle('Monthly rules'),
+                      _SectionTitle(context.tr('Monthly rules', 'মাসিক নিয়ম')),
                       if (data.rules.isEmpty)
                         const _EmptyRules()
                       else
@@ -130,7 +136,10 @@ class _ErrorBody extends StatelessWidget {
           children: [
             Text(message, textAlign: TextAlign.center),
             const SizedBox(height: 12),
-            FilledButton(onPressed: onRetry, child: const Text('Try again')),
+            FilledButton(
+              onPressed: onRetry,
+              child: Text(context.tr('Try again', 'আবার চেষ্টা করুন')),
+            ),
           ],
         ),
       ),
@@ -151,23 +160,32 @@ class _EmptyRules extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'No recurring rules yet',
+              context.tr(
+                'No recurring rules yet',
+                'এখনো কোনো নিয়মিত নিয়ম নেই',
+              ),
               style: theme.textTheme.titleSmall?.copyWith(
                 fontWeight: FontWeight.w700,
               ),
             ),
             const SizedBox(height: 6),
-            const Text(
-              'Add Salary (amount and day vary — the app asks each '
-              'month and you enter the real amount when it arrives) '
-              'or Room rent (fixed day, reminded before). Nothing '
-              'ever posts by itself; the app asks first.',
+            Text(
+              context.tr(
+                'Add Salary (amount and day vary — the app asks each '
+                    'month and you enter the real amount when it arrives) '
+                    'or Room rent (fixed day, reminded before). Nothing '
+                    'ever posts by itself; the app asks first.',
+                'বেতন যোগ করুন (টাকার পরিমাণ আর দিন বদলায় — অ্যাপ প্রতি '
+                    'মাসে জিজ্ঞেস করবে, টাকা এলে আসল পরিমাণটা আপনি লিখবেন) '
+                    'অথবা রুম ভাড়া (নির্দিষ্ট দিন, আগে মনে করিয়ে দেবে)। '
+                    'কিছুই নিজে থেকে পোস্ট হয় না; অ্যাপ আগে জিজ্ঞেস করে।',
+              ),
             ),
             const SizedBox(height: 12),
             FilledButton.icon(
               onPressed: () => context.push(AppRoutes.recurringRuleForm),
               icon: const Icon(Icons.add),
-              label: const Text('Add recurring'),
+              label: Text(context.tr('Add recurring', 'নিয়মিত যোগ করুন')),
             ),
           ],
         ),
@@ -238,7 +256,11 @@ class _PendingCardState extends ConsumerState<_PendingCard> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    RecurringMath.confirmQuestion(item, widget.today),
+                    RecurringMath.confirmQuestion(
+                      item,
+                      widget.today,
+                      bangla: context.isBangla,
+                    ),
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
@@ -249,13 +271,25 @@ class _PendingCardState extends ConsumerState<_PendingCard> {
             const SizedBox(height: 6),
             Text(
               [
-                RecurringMath.pendingLabel(item, widget.today),
+                RecurringMath.pendingLabel(
+                  item,
+                  widget.today,
+                  bangla: context.isBangla,
+                ),
                 if (item.rule.amountMinor != null)
-                  'Expected ${Money.format(item.rule.amountMinor!)}',
-                if (item.rule.amountVaries) 'Amount varies',
+                  context.tr(
+                    'Expected ${Money.format(item.rule.amountMinor!)}',
+                    'প্রত্যাশিত ${Money.format(item.rule.amountMinor!)}',
+                  ),
+                if (item.rule.amountVaries)
+                  context.tr('Amount varies', 'টাকার পরিমাণ বদলায়'),
                 if (isSnoozed)
-                  'Reminding again '
-                      '${AppDates.display(AppDates.fromDb(snoozedUntil))}',
+                  context.tr(
+                    'Reminding again '
+                        '${AppDates.display(AppDates.fromDb(snoozedUntil))}',
+                    'আবার মনে করিয়ে দেবে '
+                        '${AppDates.display(AppDates.fromDb(snoozedUntil))}',
+                  ),
               ].join(' · '),
             ),
             const SizedBox(height: 12),
@@ -273,8 +307,8 @@ class _PendingCardState extends ConsumerState<_PendingCard> {
                         ),
                   child: Text(
                     item.rule.kind == TransactionType.income
-                        ? 'Yes, received'
-                        : 'Yes, paid',
+                        ? context.tr('Yes, received', 'হ্যাঁ, পেয়েছি')
+                        : context.tr('Yes, paid', 'হ্যাঁ, দিয়েছি'),
                   ),
                 ),
                 OutlinedButton(
@@ -284,9 +318,12 @@ class _PendingCardState extends ConsumerState<_PendingCard> {
                           () => ref
                               .read(recurringRepositoryProvider)
                               .snooze(item.occurrence.id),
-                          'OK, reminding in 3 days.',
+                          context.tr(
+                            'OK, reminding in 3 days.',
+                            'ঠিক আছে, 3 দিন পরে মনে করিয়ে দেব।',
+                          ),
                         ),
-                  child: const Text('Remind later'),
+                  child: Text(context.tr('Remind later', 'পরে মনে করিয়ে দিন')),
                 ),
                 TextButton(
                   onPressed: _busy
@@ -295,10 +332,14 @@ class _PendingCardState extends ConsumerState<_PendingCard> {
                           () => ref
                               .read(recurringRepositoryProvider)
                               .skip(item.occurrence.id),
-                          '${item.rule.title} skipped for '
-                          '${RecurringMath.monthLabel(item.occurrence.period)}.',
+                          context.tr(
+                            '${item.rule.title} skipped for '
+                                '${RecurringMath.monthLabel(item.occurrence.period, bangla: context.isBangla)}.',
+                            '${RecurringMath.monthLabel(item.occurrence.period, bangla: context.isBangla)}-এর জন্য '
+                                '${item.rule.title} বাদ দেওয়া হয়েছে।',
+                          ),
                         ),
-                  child: const Text('Skip this month'),
+                  child: Text(context.tr('Skip this month', 'এই মাস বাদ দিন')),
                 ),
               ],
             ),
@@ -339,8 +380,12 @@ class _FoodBudgetCardState extends ConsumerState<_FoodBudgetCard> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'Food budget for ${month.label} set to '
-              '${Money.format(lastFood.amountMinor)}.',
+              context.tr(
+                'Food budget for ${month.label} set to '
+                    '${Money.format(lastFood.amountMinor)}.',
+                '${month.label}-এর খাবারের বাজেট '
+                    '${Money.format(lastFood.amountMinor)} করা হয়েছে।',
+              ),
             ),
           ),
         );
@@ -398,7 +443,10 @@ class _FoodBudgetCardState extends ConsumerState<_FoodBudgetCard> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Food budget · ${month.label}',
+                    context.tr(
+                      'Food budget · ${month.label}',
+                      'খাবারের বাজেট · ${month.label}',
+                    ),
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
@@ -406,7 +454,7 @@ class _FoodBudgetCardState extends ConsumerState<_FoodBudgetCard> {
                 ),
                 TextButton(
                   onPressed: () => context.push(AppRoutes.budgets),
-                  child: const Text('Budgets'),
+                  child: Text(context.tr('Budgets', 'বাজেট')),
                 ),
               ],
             ),
@@ -414,7 +462,9 @@ class _FoodBudgetCardState extends ConsumerState<_FoodBudgetCard> {
             if (current.isLoading)
               const LinearProgressIndicator()
             else if (food != null) ...[
-              Text(RecurringMath.foodBudgetLabel(food)),
+              Text(
+                RecurringMath.foodBudgetLabel(food, bangla: context.isBangla),
+              ),
               const SizedBox(height: 8),
               LinearProgressIndicator(
                 value: food.progress,
@@ -424,17 +474,26 @@ class _FoodBudgetCardState extends ConsumerState<_FoodBudgetCard> {
               ),
               const SizedBox(height: 6),
               Text(
-                'Daily market shopping adds up here. '
-                '${food.percentUsed}% of the month budget used.',
+                context.tr(
+                  'Daily market shopping adds up here. '
+                      '${food.percentUsed}% of the month budget used.',
+                  'প্রতিদিনের বাজারের খরচ এখানে যোগ হয়। '
+                      'মাসের বাজেটের ${food.percentUsed}% খরচ হয়ে গেছে।',
+                ),
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
             ] else ...[
-              const Text(
-                'No Food budget for this month yet. Set one and your '
-                'daily market shopping will add up against it, with '
-                'the month total at the end.',
+              Text(
+                context.tr(
+                  'No Food budget for this month yet. Set one and your '
+                      'daily market shopping will add up against it, with '
+                      'the month total at the end.',
+                  'এই মাসের খাবারের বাজেট এখনো নেই। একটা ঠিক করুন, '
+                      'তাহলে প্রতিদিনের বাজারের খরচ এর বিপরীতে যোগ হবে, '
+                      'মাস শেষে মোট খরচসহ।',
+                ),
               ),
               const SizedBox(height: 12),
               Wrap(
@@ -447,8 +506,12 @@ class _FoodBudgetCardState extends ConsumerState<_FoodBudgetCard> {
                           ? null
                           : () => _repeatLastMonth(lastFood, month),
                       child: Text(
-                        'Repeat last month '
-                        '(${Money.format(lastFood.amountMinor)})',
+                        context.tr(
+                          'Repeat last month '
+                              '(${Money.format(lastFood.amountMinor)})',
+                          'গত মাসেরটাই আবার '
+                              '(${Money.format(lastFood.amountMinor)})',
+                        ),
                       ),
                     ),
                   OutlinedButton(
@@ -459,7 +522,9 @@ class _FoodBudgetCardState extends ConsumerState<_FoodBudgetCard> {
                         initialCategoryId: foodCategoryId,
                       ),
                     ),
-                    child: const Text('Set Food budget'),
+                    child: Text(
+                      context.tr('Set Food budget', 'খাবারের বাজেট ঠিক করুন'),
+                    ),
                   ),
                 ],
               ),
@@ -467,10 +532,16 @@ class _FoodBudgetCardState extends ConsumerState<_FoodBudgetCard> {
             if (lastFood != null && previousMonth != null) ...[
               const SizedBox(height: 10),
               Text(
-                'Last month (${previousMonth.label}): spent '
-                '${Money.format(lastFood.spentMinor)} of '
-                '${Money.format(lastFood.amountMinor)}'
-                '${lastFood.isOver ? ' · over by ${Money.format(lastFood.overMinor)}' : ''}.',
+                context.tr(
+                  'Last month (${previousMonth.label}): spent '
+                      '${Money.format(lastFood.spentMinor)} of '
+                      '${Money.format(lastFood.amountMinor)}'
+                      '${lastFood.isOver ? ' · over by ${Money.format(lastFood.overMinor)}' : ''}.',
+                  'গত মাস (${previousMonth.label}): '
+                      '${Money.format(lastFood.amountMinor)}-এর মধ্যে খরচ '
+                      '${Money.format(lastFood.spentMinor)}'
+                      '${lastFood.isOver ? ' · ${Money.format(lastFood.overMinor)} বেশি' : ''}।',
+                ),
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -522,16 +593,26 @@ class _RuleTile extends ConsumerWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text('Delete "${rule.title}"?'),
-        content: const Text(
-          'The rule and its pending months will be removed, so the app '
-          'will stop asking. Money already confirmed stays in your '
-          'transactions and balances.\n\nThis cannot be undone.',
+        title: Text(
+          dialogContext.tr(
+            'Delete "${rule.title}"?',
+            '"${rule.title}" মুছে ফেলবেন?',
+          ),
+        ),
+        content: Text(
+          dialogContext.tr(
+            'The rule and its pending months will be removed, so the app '
+                'will stop asking. Money already confirmed stays in your '
+                'transactions and balances.\n\nThis cannot be undone.',
+            'নিয়মটা আর এর বাকি মাসগুলো সরিয়ে ফেলা হবে, ফলে অ্যাপ আর '
+                'জিজ্ঞেস করবে না। আগেই নিশ্চিত করা টাকা আপনার লেনদেন আর '
+                'ব্যালেন্সে থেকে যাবে।\n\nএটি আর ফেরানো যাবে না।',
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
+            child: Text(dialogContext.tr('Cancel', 'বাতিল')),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
@@ -539,7 +620,7 @@ class _RuleTile extends ConsumerWidget {
               foregroundColor: Theme.of(dialogContext).colorScheme.onError,
             ),
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Delete'),
+            child: Text(dialogContext.tr('Delete', 'মুছে ফেলুন')),
           ),
         ],
       ),
@@ -549,29 +630,43 @@ class _RuleTile extends ConsumerWidget {
       context,
       ref,
       () => ref.read(recurringRepositoryProvider).deleteRule(rule.id),
-      '"${rule.title}" deleted.',
+      context.tr(
+        '"${rule.title}" deleted.',
+        '"${rule.title}" মুছে ফেলা হয়েছে।',
+      ),
     );
   }
 
-  String _currentStatus() {
+  String _currentStatus(BuildContext context) {
     final occurrence = current;
-    if (!rule.isActive) return 'Paused — not asking';
-    if (occurrence == null) return 'Asking from this month';
+    if (!rule.isActive) {
+      return context.tr('Paused — not asking', 'বন্ধ আছে — জিজ্ঞেস করছে না');
+    }
+    if (occurrence == null) {
+      return context.tr('Asking from this month', 'এই মাস থেকে জিজ্ঞেস করবে');
+    }
     switch (occurrence.status) {
       case OccurrenceStatus.pending:
         return RecurringMath.pendingLabel(
           RecurringItem(rule: rule, occurrence: occurrence),
           today,
+          bangla: context.isBangla,
         );
       case OccurrenceStatus.confirmed:
         final amount = occurrence.confirmedAmountMinor;
         final on = occurrence.confirmedOn;
-        return 'Confirmed this month'
-            '${amount == null ? '' : ': ${Money.format(amount)}'}'
-            '${on == null ? '' : ' on ${AppDates.display(AppDates.fromDb(on))}'}'
-            '${occurrence.confirmedAccountName == null ? '' : ' · ${occurrence.confirmedAccountName}'}';
+        return context.tr(
+          'Confirmed this month'
+              '${amount == null ? '' : ': ${Money.format(amount)}'}'
+              '${on == null ? '' : ' on ${AppDates.display(AppDates.fromDb(on))}'}'
+              '${occurrence.confirmedAccountName == null ? '' : ' · ${occurrence.confirmedAccountName}'}',
+          'এই মাসে নিশ্চিত করা হয়েছে'
+              '${amount == null ? '' : ': ${Money.format(amount)}'}'
+              '${on == null ? '' : ' ${AppDates.display(AppDates.fromDb(on))}-এ'}'
+              '${occurrence.confirmedAccountName == null ? '' : ' · ${occurrence.confirmedAccountName}'}',
+        );
       case OccurrenceStatus.skipped:
-        return 'Skipped this month';
+        return context.tr('Skipped this month', 'এই মাস বাদ দেওয়া হয়েছে');
     }
   }
 
@@ -593,15 +688,26 @@ class _RuleTile extends ConsumerWidget {
         ),
         subtitle: Text(
           [
-            rule.kind.label,
+            context.tr(rule.kind.label, switch (rule.kind) {
+              TransactionType.income => 'আয়',
+              TransactionType.expense => 'খরচ',
+              TransactionType.transfer => 'ট্রান্সফার',
+            }),
             if (rule.amountMinor != null) Money.format(rule.amountMinor!),
-            if (rule.amountVaries) 'amount varies',
-            if (rule.dayOfMonth != null) 'day ${rule.dayOfMonth}',
-            if (rule.isFlexibleDay) 'any day',
+            if (rule.amountVaries)
+              context.tr('amount varies', 'টাকার পরিমাণ বদলায়'),
+            if (rule.dayOfMonth != null)
+              context.tr('day ${rule.dayOfMonth}', '${rule.dayOfMonth} তারিখ'),
+            if (rule.isFlexibleDay) context.tr('any day', 'যেকোনো দিন'),
             if (rule.categoryName != null) rule.categoryName!,
             if (rule.accountName != null) rule.accountName!,
-            RecurringMath.nextExpectedLabel(rule, occurrence, today),
-            _currentStatus(),
+            RecurringMath.nextExpectedLabel(
+              rule,
+              occurrence,
+              today,
+              bangla: context.isBangla,
+            ),
+            _currentStatus(context),
           ].join(' · '),
         ),
         isThreeLine: true,
@@ -621,14 +727,20 @@ class _RuleTile extends ConsumerWidget {
                   context,
                   ref,
                   () => repository.setActive(rule.id, false),
-                  '"${rule.title}" paused.',
+                  context.tr(
+                    '"${rule.title}" paused.',
+                    '"${rule.title}" বন্ধ করা হয়েছে।',
+                  ),
                 );
               case 'resume':
                 await _run(
                   context,
                   ref,
                   () => repository.setActive(rule.id, true),
-                  '"${rule.title}" resumed.',
+                  context.tr(
+                    '"${rule.title}" resumed.',
+                    '"${rule.title}" আবার চালু করা হয়েছে।',
+                  ),
                 );
               case 'unskip':
                 if (occurrence != null) {
@@ -636,7 +748,10 @@ class _RuleTile extends ConsumerWidget {
                     context,
                     ref,
                     () => repository.unskip(occurrence.id),
-                    '"${rule.title}" will ask again this month.',
+                    context.tr(
+                      '"${rule.title}" will ask again this month.',
+                      '"${rule.title}" এই মাসে আবার জিজ্ঞেস করবে।',
+                    ),
                   );
                 }
               case 'undo':
@@ -645,8 +760,12 @@ class _RuleTile extends ConsumerWidget {
                     context,
                     ref,
                     () => repository.undoConfirmation(occurrence.id),
-                    'Confirmation undone. The posted transaction was '
-                    'removed and this month asks again.',
+                    context.tr(
+                      'Confirmation undone. The posted transaction was '
+                          'removed and this month asks again.',
+                      'নিশ্চিত করা ফেরানো হয়েছে। পোস্ট করা লেনদেন সরিয়ে '
+                          'ফেলা হয়েছে এবং এই মাসে আবার জিজ্ঞেস করবে।',
+                    ),
                   );
                 }
               case 'delete':
@@ -654,22 +773,41 @@ class _RuleTile extends ConsumerWidget {
             }
           },
           itemBuilder: (context) => [
-            const PopupMenuItem(value: 'edit', child: Text('Edit')),
+            PopupMenuItem(
+              value: 'edit',
+              child: Text(context.tr('Edit', 'এডিট করুন')),
+            ),
             if (rule.isActive)
-              const PopupMenuItem(value: 'pause', child: Text('Pause'))
+              PopupMenuItem(
+                value: 'pause',
+                child: Text(context.tr('Pause', 'বন্ধ করুন')),
+              )
             else
-              const PopupMenuItem(value: 'resume', child: Text('Resume')),
+              PopupMenuItem(
+                value: 'resume',
+                child: Text(context.tr('Resume', 'আবার চালু করুন')),
+              ),
             if (occurrence?.status == OccurrenceStatus.skipped)
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'unskip',
-                child: Text('Undo skip (ask again)'),
+                child: Text(
+                  context.tr(
+                    'Undo skip (ask again)',
+                    'বাদ দেওয়া ফেরান (আবার জিজ্ঞেস করুন)',
+                  ),
+                ),
               ),
             if (occurrence?.status == OccurrenceStatus.confirmed)
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'undo',
-                child: Text('Undo confirmation'),
+                child: Text(
+                  context.tr('Undo confirmation', 'নিশ্চিত করা ফেরান'),
+                ),
               ),
-            const PopupMenuItem(value: 'delete', child: Text('Delete')),
+            PopupMenuItem(
+              value: 'delete',
+              child: Text(context.tr('Delete', 'মুছে ফেলুন')),
+            ),
           ],
         ),
       ),

@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:path/path.dart' as p;
@@ -9,6 +10,9 @@ import '../domain/backup_file.dart';
 
 /// How a share-sheet attempt ended, in words the screen can act on.
 enum BackupShareOutcome { shared, dismissed, unavailable }
+
+/// How a "save a copy outside the app" attempt ended.
+enum BackupSaveOutcome { saved, cancelled }
 
 /// Everything the Android share sheet needs for one backup file.
 ///
@@ -101,14 +105,17 @@ class BackupTransferService {
   BackupTransferService({
     Future<PickedBackupSource?> Function()? pickSource,
     Future<BackupShareOutcome> Function(BackupSharePlan plan)? sharePlan,
+    Future<Uri?> Function(File file, String fileName)? saveCopy,
     Future<Directory> Function()? cacheDirectory,
     this.maxImportBytes = BackupFile.maxBackupTextLength,
   }) : _pickSource = pickSource ?? _pickWithFilePicker,
        _sharePlan = sharePlan ?? _shareWithSharePlus,
+       _saveCopy = saveCopy ?? _saveWithFilePicker,
        _cacheDirectory = cacheDirectory ?? getTemporaryDirectory;
 
   final Future<PickedBackupSource?> Function() _pickSource;
   final Future<BackupShareOutcome> Function(BackupSharePlan plan) _sharePlan;
+  final Future<Uri?> Function(File file, String fileName) _saveCopy;
   final Future<Directory> Function() _cacheDirectory;
 
   /// Hard cap on an imported file, enforced from the picker-reported
@@ -118,6 +125,25 @@ class BackupTransferService {
 
   Future<BackupShareOutcome> shareBackup(File file) =>
       _sharePlan(BackupSharePlan.forFile(file));
+
+  /// Saves a copy OUTSIDE the app folder via the system save dialog
+  /// (Downloads by default on Android). This copy survives the app
+  /// being uninstalled — backups kept only in the app folder do not,
+  /// which is exactly how data was lost on 2026-12-28 when
+  /// `flutter install` uninstalled the app first. Uses the Storage
+  /// Access Framework, so no broad storage permission is needed.
+  Future<BackupSaveOutcome> saveBackupCopy(File file) async {
+    final plan = BackupSharePlan.forFile(file); // validates .json name
+    if (!await file.exists()) {
+      throw const BackupException(
+        'That backup file is no longer there. Export a new backup.',
+      );
+    }
+    final saved = await _saveCopy(file, plan.fileName);
+    return saved == null
+        ? BackupSaveOutcome.cancelled
+        : BackupSaveOutcome.saved;
+  }
 
   /// Opens the picker and stages the chosen file in the app cache.
   ///
@@ -233,6 +259,23 @@ class BackupTransferService {
       name: picked.name,
       sizeBytes: size,
       openRead: picked.readAsByteStream,
+    );
+  }
+
+  static Future<Uri?> _saveWithFilePicker(File file, String fileName) async {
+    if (FilePicker.supportsSaveFileFromStream) {
+      return FilePicker.saveFileFromStream(
+        fileName: fileName,
+        mimeType: 'application/json',
+        dialogTitle: 'Save backup copy (Downloads)',
+        data: file.openRead().map(Uint8List.fromList),
+      );
+    }
+    return FilePicker.saveFile(
+      fileName: fileName,
+      mimeType: 'application/json',
+      dialogTitle: 'Save backup copy (Downloads)',
+      bytes: await file.readAsBytes(),
     );
   }
 

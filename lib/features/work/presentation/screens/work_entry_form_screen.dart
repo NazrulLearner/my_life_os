@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/i18n/language_scope.dart';
 import '../../../../core/utils/app_dates.dart';
 import '../../../../core/utils/error_text.dart';
 import '../../../../core/utils/money.dart';
@@ -166,27 +167,41 @@ class _WorkEntryFormScreenState extends ConsumerState<WorkEntryFormScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Delete this work entry?'),
+        title: Text(
+          context.tr(
+            'Delete this work entry?',
+            'এই কাজের এন্ট্রি মুছে ফেলবেন?',
+          ),
+        ),
         content: Text(
           entry.receiptCount > 0
-              ? 'This also deletes ${entry.receiptCount} '
-                    '${entry.receiptCount == 1 ? 'payment' : 'payments'} '
-                    '(${Money.format(entry.receivedMinor)}) and the income '
-                    'recorded for them. This cannot be undone. '
-                    'Tip: export a backup first.'
-              : 'This cannot be undone. Tip: export a backup first.',
+              ? context.tr(
+                  'This also deletes ${entry.receiptCount} '
+                      '${entry.receiptCount == 1 ? 'payment' : 'payments'} '
+                      '(${Money.format(entry.receivedMinor)}) and the income '
+                      'recorded for them. This cannot be undone. '
+                      'Tip: export a backup first.',
+                  'এতে ${entry.receiptCount}টি পেমেন্ট '
+                      '(${Money.format(entry.receivedMinor)}) এবং সেগুলোর জন্য '
+                      'রেকর্ড করা আয়ও মুছে যাবে। এটি আর ফেরানো যাবে না। '
+                      'পরামর্শ: আগে ব্যাকআপ এক্সপোর্ট করে নিন।',
+                )
+              : context.tr(
+                  'This cannot be undone. Tip: export a backup first.',
+                  'এটি আর ফেরানো যাবে না। পরামর্শ: আগে ব্যাকআপ এক্সপোর্ট করে নিন।',
+                ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
+            child: Text(context.tr('Cancel', 'বাতিল')),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
               backgroundColor: Theme.of(context).colorScheme.error,
             ),
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Delete'),
+            child: Text(context.tr('Delete', 'মুছে ফেলুন')),
           ),
         ],
       ),
@@ -216,13 +231,23 @@ class _WorkEntryFormScreenState extends ConsumerState<WorkEntryFormScreen> {
     if (job != null &&
         job.payType == WorkPayType.monthly &&
         job.rateMinor != null) {
-      return 'Monthly pay ${Money.format(job.rateMinor!)} — '
-          'no per-day amount is auto-filled.';
+      return context.tr(
+        'Monthly pay ${Money.format(job.rateMinor!)} — '
+            'no per-day amount is auto-filled.',
+        'মাসিক বেতন ${Money.format(job.rateMinor!)} — '
+            'প্রতিদিনের কোনো টাকা নিজে থেকে বসবে না।',
+      );
     }
     if (job != null && !_promisedManual && _kind == WorkKind.duty) {
-      return 'Auto-filled from the job rate. You can change it.';
+      return context.tr(
+        'Auto-filled from the job rate. You can change it.',
+        'চাকরির রেট থেকে নিজে বসেছে। আপনি বদলাতে পারবেন।',
+      );
     }
-    return 'Leave empty if the amount is not known yet.';
+    return context.tr(
+      'Leave empty if the amount is not known yet.',
+      'টাকার পরিমাণ এখনো জানা না থাকলে খালি রাখুন।',
+    );
   }
 
   Widget _stepper({
@@ -236,7 +261,7 @@ class _WorkEntryFormScreenState extends ConsumerState<WorkEntryFormScreen> {
       children: [
         Expanded(child: Text(label)),
         IconButton(
-          tooltip: 'Less',
+          tooltip: context.tr('Less', 'কমান'),
           onPressed: minutes <= 0
               ? null
               : () => onChanged((minutes - step).clamp(0, max)),
@@ -250,7 +275,7 @@ class _WorkEntryFormScreenState extends ConsumerState<WorkEntryFormScreen> {
           ),
         ),
         IconButton(
-          tooltip: 'More',
+          tooltip: context.tr('More', 'বাড়ান'),
           onPressed: minutes >= max
               ? null
               : () => onChanged((minutes + step).clamp(0, max)),
@@ -272,13 +297,19 @@ class _WorkEntryFormScreenState extends ConsumerState<WorkEntryFormScreen> {
       appBar: AppBar(
         title: Text(
           _isEditing
-              ? 'Edit ${isDuty ? 'duty' : 'extra work'}'
-              : 'Add ${isDuty ? 'duty' : 'extra work'}',
+              ? context.tr(
+                  'Edit ${isDuty ? 'duty' : 'extra work'}',
+                  isDuty ? 'ডিউটি এডিট করুন' : 'অতিরিক্ত কাজ এডিট করুন',
+                )
+              : context.tr(
+                  'Add ${isDuty ? 'duty' : 'extra work'}',
+                  isDuty ? 'ডিউটি যোগ করুন' : 'অতিরিক্ত কাজ যোগ করুন',
+                ),
         ),
         actions: [
           if (_isEditing)
             IconButton(
-              tooltip: 'Delete',
+              tooltip: context.tr('Delete', 'মুছে ফেলুন'),
               onPressed: _saving ? null : _deleteEntry,
               icon: const Icon(Icons.delete_outline),
             ),
@@ -297,16 +328,18 @@ class _WorkEntryFormScreenState extends ConsumerState<WorkEntryFormScreen> {
                   children: [
                     if (!_isEditing)
                       SegmentedButton<WorkKind>(
-                        segments: const [
+                        segments: [
                           ButtonSegment(
                             value: WorkKind.duty,
-                            icon: Icon(Icons.work_outline),
-                            label: Text('Duty'),
+                            icon: const Icon(Icons.work_outline),
+                            label: Text(context.tr('Duty', 'ডিউটি')),
                           ),
                           ButtonSegment(
                             value: WorkKind.extra,
-                            icon: Icon(Icons.handyman_outlined),
-                            label: Text('Extra work'),
+                            icon: const Icon(Icons.handyman_outlined),
+                            label: Text(
+                              context.tr('Extra work', 'অতিরিক্ত কাজ'),
+                            ),
                           ),
                         ],
                         selected: {_kind},
@@ -323,10 +356,10 @@ class _WorkEntryFormScreenState extends ConsumerState<WorkEntryFormScreen> {
                     ListTile(
                       contentPadding: EdgeInsets.zero,
                       leading: const Icon(Icons.calendar_today_outlined),
-                      title: const Text('Date'),
+                      title: Text(context.tr('Date', 'তারিখ')),
                       subtitle: Text(
                         '${AppDates.display(_date)}'
-                        '${_date.weekday == DateTime.friday ? ' · Friday (holiday)' : ''}',
+                        '${_date.weekday == DateTime.friday ? context.tr(' · Friday (holiday)', ' · শুক্রবার (ছুটি)') : ''}',
                       ),
                       trailing: const Icon(Icons.edit_outlined),
                       onTap: () async {
@@ -370,14 +403,17 @@ class _WorkEntryFormScreenState extends ConsumerState<WorkEntryFormScreen> {
                           child: DropdownButtonFormField<int?>(
                             isExpanded: true,
                             initialValue: _jobId,
-                            decoration: const InputDecoration(
-                              labelText: 'Job / company (optional)',
-                              prefixIcon: Icon(Icons.business_outlined),
+                            decoration: InputDecoration(
+                              labelText: context.tr(
+                                'Job / company (optional)',
+                                'চাকরি / কোম্পানি (ঐচ্ছিক)',
+                              ),
+                              prefixIcon: const Icon(Icons.business_outlined),
                             ),
                             items: [
-                              const DropdownMenuItem<int?>(
+                              DropdownMenuItem<int?>(
                                 value: null,
-                                child: Text('No job'),
+                                child: Text(context.tr('No job', 'চাকরি নেই')),
                               ),
                               for (final job in selectable)
                                 DropdownMenuItem<int?>(
@@ -385,7 +421,10 @@ class _WorkEntryFormScreenState extends ConsumerState<WorkEntryFormScreen> {
                                   child: Text(
                                     job.isActive
                                         ? job.company
-                                        : '${job.company} (archived)',
+                                        : context.tr(
+                                            '${job.company} (archived)',
+                                            '${job.company} (আর্কাইভ করা)',
+                                          ),
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
@@ -404,12 +443,21 @@ class _WorkEntryFormScreenState extends ConsumerState<WorkEntryFormScreen> {
                       TextFormField(
                         controller: _person,
                         textCapitalization: TextCapitalization.words,
-                        decoration: const InputDecoration(
-                          labelText: 'Work for (person)',
-                          hintText: 'Who will pay you?',
+                        decoration: InputDecoration(
+                          labelText: context.tr(
+                            'Work for (person)',
+                            'কার জন্য কাজ (ব্যক্তি)',
+                          ),
+                          hintText: context.tr(
+                            'Who will pay you?',
+                            'কে আপনাকে টাকা দেবে?',
+                          ),
                         ),
                         validator: (value) => (value ?? '').trim().isEmpty
-                            ? 'Enter who the work was for'
+                            ? context.tr(
+                                'Enter who the work was for',
+                                'কার জন্য কাজ ছিল তা লিখুন',
+                              )
                             : null,
                       ),
                       people.maybeWhen(
@@ -435,18 +483,26 @@ class _WorkEntryFormScreenState extends ConsumerState<WorkEntryFormScreen> {
                       TextFormField(
                         controller: _title,
                         textCapitalization: TextCapitalization.sentences,
-                        decoration: const InputDecoration(
-                          labelText: 'What work',
-                          hintText: 'For example: plumbing, sewing',
+                        decoration: InputDecoration(
+                          labelText: context.tr('What work', 'কী কাজ'),
+                          hintText: context.tr(
+                            'For example: plumbing, sewing',
+                            'যেমন: প্লাম্বিং, সেলাই',
+                          ),
                         ),
                         validator: (value) => (value ?? '').trim().isEmpty
-                            ? 'Enter what the work was'
+                            ? context.tr(
+                                'Enter what the work was',
+                                'কী কাজ ছিল তা লিখুন',
+                              )
                             : null,
                       ),
                     ],
                     const SizedBox(height: 8),
                     _stepper(
-                      label: isDuty ? 'Basic hours' : 'Hours worked',
+                      label: isDuty
+                          ? context.tr('Basic hours', 'বেসিক ঘণ্টা')
+                          : context.tr('Hours worked', 'কাজের ঘণ্টা'),
                       minutes: _basicMinutes,
                       onChanged: (value) {
                         setState(() => _basicMinutes = value);
@@ -455,7 +511,7 @@ class _WorkEntryFormScreenState extends ConsumerState<WorkEntryFormScreen> {
                     ),
                     if (isDuty)
                       _stepper(
-                        label: 'Overtime',
+                        label: context.tr('Overtime', 'ওভারটাইম'),
                         minutes: _overtimeMinutes,
                         onChanged: (value) {
                           setState(() => _overtimeMinutes = value);
@@ -472,7 +528,10 @@ class _WorkEntryFormScreenState extends ConsumerState<WorkEntryFormScreen> {
                         decimal: true,
                       ),
                       decoration: InputDecoration(
-                        labelText: 'Promised amount (QAR, optional)',
+                        labelText: context.tr(
+                          'Promised amount (QAR, optional)',
+                          'প্রতিশ্রুত টাকার পরিমাণ (QAR, ঐচ্ছিক)',
+                        ),
                         prefixText: 'QAR ',
                         helperText: _promisedHelper(jobs),
                       ),
@@ -489,8 +548,11 @@ class _WorkEntryFormScreenState extends ConsumerState<WorkEntryFormScreen> {
                         keyboardType: const TextInputType.numberWithOptions(
                           decimal: true,
                         ),
-                        decoration: const InputDecoration(
-                          labelText: 'Received now (QAR, optional)',
+                        decoration: InputDecoration(
+                          labelText: context.tr(
+                            'Received now (QAR, optional)',
+                            'এখন পাওয়া টাকা (QAR, ঐচ্ছিক)',
+                          ),
                           prefixText: 'QAR ',
                         ),
                         validator: (value) =>
@@ -505,13 +567,21 @@ class _WorkEntryFormScreenState extends ConsumerState<WorkEntryFormScreen> {
                         data: (list) => DropdownButtonFormField<int?>(
                           isExpanded: true,
                           initialValue: _receivedAccountId,
-                          decoration: const InputDecoration(
-                            labelText: 'Add received money to account',
+                          decoration: InputDecoration(
+                            labelText: context.tr(
+                              'Add received money to account',
+                              'পাওয়া টাকা অ্যাকাউন্টে যোগ করুন',
+                            ),
                           ),
                           items: [
-                            const DropdownMenuItem<int?>(
+                            DropdownMenuItem<int?>(
                               value: null,
-                              child: Text('No account (record only)'),
+                              child: Text(
+                                context.tr(
+                                  'No account (record only)',
+                                  'অ্যাকাউন্ট নেই (শুধু রেকর্ড)',
+                                ),
+                              ),
                             ),
                             for (final item in list)
                               DropdownMenuItem<int?>(
@@ -531,8 +601,11 @@ class _WorkEntryFormScreenState extends ConsumerState<WorkEntryFormScreen> {
                     TextFormField(
                       controller: _note,
                       maxLines: 2,
-                      decoration: const InputDecoration(
-                        labelText: 'Note (optional)',
+                      decoration: InputDecoration(
+                        labelText: context.tr(
+                          'Note (optional)',
+                          'নোট (ঐচ্ছিক)',
+                        ),
                       ),
                     ),
                     const SizedBox(height: 20),
@@ -540,7 +613,11 @@ class _WorkEntryFormScreenState extends ConsumerState<WorkEntryFormScreen> {
                       width: double.infinity,
                       child: FilledButton(
                         onPressed: _saving ? null : _save,
-                        child: Text(_saving ? 'Saving…' : 'Save'),
+                        child: Text(
+                          _saving
+                              ? context.tr('Saving…', 'সেভ হচ্ছে…')
+                              : context.tr('Save', 'সেভ করুন'),
+                        ),
                       ),
                     ),
                     if (entry != null) ...[
@@ -575,7 +652,7 @@ class _ReceiptsSection extends ConsumerWidget {
           children: [
             Expanded(
               child: Text(
-                'Payments received',
+                context.tr('Payments received', 'পাওয়া পেমেন্ট'),
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w700,
                 ),
@@ -584,7 +661,7 @@ class _ReceiptsSection extends ConsumerWidget {
             TextButton.icon(
               onPressed: () => showReceiptDialog(context, ref, entry: entry),
               icon: const Icon(Icons.add),
-              label: const Text('Receive'),
+              label: Text(context.tr('Receive', 'পেমেন্ট নিন')),
             ),
           ],
         ),
@@ -594,7 +671,12 @@ class _ReceiptsSection extends ConsumerWidget {
               Text(ErrorText.friendly(error, action: 'load payments')),
           data: (list) {
             if (list.isEmpty) {
-              return const Text('No payments received yet.');
+              return Text(
+                context.tr(
+                  'No payments received yet.',
+                  'এখনো কোনো পেমেন্ট পাওয়া যায়নি।',
+                ),
+              );
             }
             return Column(
               children: [
@@ -605,13 +687,16 @@ class _ReceiptsSection extends ConsumerWidget {
                       title: Text(Money.format(receipt.amountMinor)),
                       subtitle: Text(
                         '${AppDates.display(AppDates.fromDb(receipt.receivedOn))}'
-                        '${receipt.accountName != null ? ' · ${receipt.accountName}' : ' · no account'}'
+                        '${receipt.accountName != null ? ' · ${receipt.accountName}' : context.tr(' · no account', ' · অ্যাকাউন্ট নেই')}'
                         '${receipt.note != null ? ' · ${receipt.note}' : ''}',
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
                       trailing: PopupMenuButton<String>(
-                        tooltip: 'Payment actions',
+                        tooltip: context.tr(
+                          'Payment actions',
+                          'পেমেন্টের অপশন',
+                        ),
                         onSelected: (action) async {
                           if (action == 'edit') {
                             await showReceiptDialog(
@@ -624,20 +709,33 @@ class _ReceiptsSection extends ConsumerWidget {
                             final confirmed = await showDialog<bool>(
                               context: context,
                               builder: (context) => AlertDialog(
-                                title: const Text('Delete this payment?'),
+                                title: Text(
+                                  context.tr(
+                                    'Delete this payment?',
+                                    'এই পেমেন্ট মুছে ফেলবেন?',
+                                  ),
+                                ),
                                 content: Text(
                                   receipt.transactionId != null
-                                      ? 'The income recorded in '
-                                            '${receipt.accountName ?? 'the account'} '
-                                            'is deleted too, so the balance goes '
-                                            'back. This cannot be undone.'
-                                      : 'This cannot be undone.',
+                                      ? context.tr(
+                                          'The income recorded in '
+                                              '${receipt.accountName ?? 'the account'} '
+                                              'is deleted too, so the balance goes '
+                                              'back. This cannot be undone.',
+                                          '${receipt.accountName ?? 'অ্যাকাউন্টে'} রেকর্ড করা '
+                                              'আয়ও মুছে যাবে, ফলে ব্যালেন্স আগের মতো '
+                                              'হয়ে যাবে। এটি আর ফেরানো যাবে না।',
+                                        )
+                                      : context.tr(
+                                          'This cannot be undone.',
+                                          'এটি আর ফেরানো যাবে না।',
+                                        ),
                                 ),
                                 actions: [
                                   TextButton(
                                     onPressed: () =>
                                         Navigator.of(context).pop(false),
-                                    child: const Text('Cancel'),
+                                    child: Text(context.tr('Cancel', 'বাতিল')),
                                   ),
                                   FilledButton(
                                     style: FilledButton.styleFrom(
@@ -647,7 +745,9 @@ class _ReceiptsSection extends ConsumerWidget {
                                     ),
                                     onPressed: () =>
                                         Navigator.of(context).pop(true),
-                                    child: const Text('Delete'),
+                                    child: Text(
+                                      context.tr('Delete', 'মুছে ফেলুন'),
+                                    ),
                                   ),
                                 ],
                               ),
@@ -675,9 +775,15 @@ class _ReceiptsSection extends ConsumerWidget {
                             }
                           }
                         },
-                        itemBuilder: (context) => const [
-                          PopupMenuItem(value: 'edit', child: Text('Edit')),
-                          PopupMenuItem(value: 'delete', child: Text('Delete')),
+                        itemBuilder: (context) => [
+                          PopupMenuItem(
+                            value: 'edit',
+                            child: Text(context.tr('Edit', 'এডিট করুন')),
+                          ),
+                          PopupMenuItem(
+                            value: 'delete',
+                            child: Text(context.tr('Delete', 'মুছে ফেলুন')),
+                          ),
                         ],
                       ),
                     ),

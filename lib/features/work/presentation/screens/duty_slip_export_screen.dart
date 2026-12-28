@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../../../core/i18n/language_scope.dart';
 import '../../../../core/utils/app_dates.dart';
 import '../../../../core/utils/error_text.dart';
 import '../../../finance/domain/budget_month.dart';
@@ -128,7 +129,7 @@ class _DutySlipExportScreenState extends ConsumerState<DutySlipExportScreen> {
     final entries = ref.watch(workEntriesProvider);
     final jobs = ref.watch(workJobsProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Export slip')),
+      appBar: AppBar(title: Text(context.tr('Export slip', 'স্লিপ এক্সপোর্ট'))),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
@@ -140,9 +141,12 @@ class _DutySlipExportScreenState extends ConsumerState<DutySlipExportScreen> {
                 children: [
                   TextField(
                     controller: _nameController,
-                    decoration: const InputDecoration(
-                      labelText: 'Your name (on the slip)',
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      labelText: context.tr(
+                        'Your name (on the slip)',
+                        'আপনার নাম (স্লিপে থাকবে)',
+                      ),
+                      border: const OutlineInputBorder(),
                     ),
                     textCapitalization: TextCapitalization.words,
                     onChanged: (_) => setState(() {}),
@@ -155,18 +159,23 @@ class _DutySlipExportScreenState extends ConsumerState<DutySlipExportScreen> {
                     data: (jobList) => DropdownButtonFormField<int>(
                       initialValue: _selection,
                       isExpanded: true,
-                      decoration: const InputDecoration(
-                        labelText: 'Job',
-                        border: OutlineInputBorder(),
+                      decoration: InputDecoration(
+                        labelText: context.tr('Job', 'চাকরি'),
+                        border: const OutlineInputBorder(),
                       ),
                       items: [
-                        const DropdownMenuItem(
+                        DropdownMenuItem(
                           value: _allWork,
-                          child: Text('All work'),
+                          child: Text(context.tr('All work', 'সব কাজ')),
                         ),
-                        const DropdownMenuItem(
+                        DropdownMenuItem(
                           value: _noJob,
-                          child: Text('No job (entries without a job)'),
+                          child: Text(
+                            context.tr(
+                              'No job (entries without a job)',
+                              'চাকরি নেই (চাকরি ছাড়া এন্ট্রি)',
+                            ),
+                          ),
                         ),
                         for (final job in jobList)
                           DropdownMenuItem(
@@ -174,7 +183,10 @@ class _DutySlipExportScreenState extends ConsumerState<DutySlipExportScreen> {
                             child: Text(
                               job.isActive
                                   ? job.company
-                                  : '${job.company} (archived)',
+                                  : context.tr(
+                                      '${job.company} (archived)',
+                                      '${job.company} (আর্কাইভ করা)',
+                                    ),
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
@@ -189,7 +201,7 @@ class _DutySlipExportScreenState extends ConsumerState<DutySlipExportScreen> {
                     children: [
                       IconButton(
                         icon: const Icon(Icons.chevron_left),
-                        tooltip: 'Previous month',
+                        tooltip: context.tr('Previous month', 'আগের মাস'),
                         onPressed: () =>
                             setState(() => _month = _month.previous ?? _month),
                       ),
@@ -199,7 +211,7 @@ class _DutySlipExportScreenState extends ConsumerState<DutySlipExportScreen> {
                       ),
                       IconButton(
                         icon: const Icon(Icons.chevron_right),
-                        tooltip: 'Next month',
+                        tooltip: context.tr('Next month', 'পরের মাস'),
                         onPressed: _isCurrentMonth
                             ? null
                             : () => setState(
@@ -209,7 +221,10 @@ class _DutySlipExportScreenState extends ConsumerState<DutySlipExportScreen> {
                     ],
                   ),
                   const SizedBox(height: 4),
-                  Text('Format', style: Theme.of(context).textTheme.titleSmall),
+                  Text(
+                    context.tr('Format', 'ফরম্যাট'),
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
                   const SizedBox(height: 8),
                   for (final format in slipFormats)
                     Card(
@@ -258,7 +273,9 @@ class _DutySlipExportScreenState extends ConsumerState<DutySlipExportScreen> {
                                 ? null
                                 : () => _share(data, pdf: true),
                             icon: const Icon(Icons.picture_as_pdf),
-                            label: const Text('Share PDF'),
+                            label: Text(
+                              context.tr('Share PDF', 'PDF শেয়ার করুন'),
+                            ),
                           ),
                           const SizedBox(height: 8),
                           OutlinedButton.icon(
@@ -266,13 +283,23 @@ class _DutySlipExportScreenState extends ConsumerState<DutySlipExportScreen> {
                                 ? null
                                 : () => _share(data, pdf: false),
                             icon: const Icon(Icons.table_chart),
-                            label: const Text('Share Excel (CSV)'),
+                            label: Text(
+                              context.tr(
+                                'Share Excel (CSV)',
+                                'Excel (CSV) শেয়ার করুন',
+                              ),
+                            ),
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            'Slip for ${AppDates.display(DateTime(_month.year, _month.month))} '
-                            'onwards. Share only to your company / supervisor '
-                            'or your own Drive.',
+                            context.tr(
+                              'Slip for ${AppDates.display(DateTime(_month.year, _month.month))} '
+                                  'onwards. Share only to your company / supervisor '
+                                  'or your own Drive.',
+                              '${AppDates.display(DateTime(_month.year, _month.month))} '
+                                  'থেকে স্লিপ। শুধু আপনার কোম্পানি / সুপারভাইজার '
+                                  'বা নিজের Drive-এ শেয়ার করুন।',
+                            ),
                             style: Theme.of(context).textTheme.bodySmall,
                           ),
                         ],

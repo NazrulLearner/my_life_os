@@ -729,3 +729,15 @@ the right screens, dark mode + largest font on Home/Finance.
 
 ## Cleanup (2026-12-25)
 Removed unreferenced widgets (old home cards, progress/status/today-tasks cards, finance budget/savings dashboard cards, ComingSoon screen), stray root file `5.0.0`, and unused direct dependencies `cupertino_icons` + `intl` (intl remains transitive via other packages). No logic/design/UI change; analyze 0 errors/warnings, 362 tests pass.
+
+## Backup-survives-uninstall + safe update (2026-12-28)
+
+- Root cause of data loss: `flutter install` uninstalls first,
+  wiping app data and in-app backups (`Android/data/.../files/backups`).
+- Backup export now prompts to save a copy outside the app
+  (system save dialog to Downloads via file_picker SAF, no broad
+  storage permission) or share to Drive; warning banner on Backup
+  screen; "Save copy to Downloads" on last export.
+- Update rule: NEVER `flutter install` for updates; use
+  `adb install -r build\app\outputs\flutter-apk\app-release.apk`
+  or tap APK > Update. Version 1.1.1+4.

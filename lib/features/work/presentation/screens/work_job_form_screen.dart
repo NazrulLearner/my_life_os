@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/i18n/language_scope.dart';
 import '../../../../core/utils/app_dates.dart';
 import '../../../../core/utils/error_text.dart';
 import '../../../../core/utils/money.dart';
@@ -77,9 +78,18 @@ class _WorkJobFormScreenState extends ConsumerState<WorkJobFormScreen> {
   }
 
   String get _rateLabel => switch (_payType) {
-    WorkPayType.hourly => 'Rate per hour (QAR, optional)',
-    WorkPayType.daily => 'Rate per day (QAR, optional)',
-    WorkPayType.monthly => 'Monthly amount (QAR, optional)',
+    WorkPayType.hourly => context.tr(
+      'Rate per hour (QAR, optional)',
+      'ঘণ্টার রেট (QAR, ঐচ্ছিক)',
+    ),
+    WorkPayType.daily => context.tr(
+      'Rate per day (QAR, optional)',
+      'দিনের রেট (QAR, ঐচ্ছিক)',
+    ),
+    WorkPayType.monthly => context.tr(
+      'Monthly amount (QAR, optional)',
+      'মাসিক টাকার পরিমাণ (QAR, ঐচ্ছিক)',
+    ),
   };
 
   Future<void> _save() async {
@@ -153,13 +163,17 @@ class _WorkJobFormScreenState extends ConsumerState<WorkJobFormScreen> {
       contentPadding: EdgeInsets.zero,
       leading: const Icon(Icons.calendar_today_outlined),
       title: Text(label),
-      subtitle: Text(date == null ? 'Not set' : AppDates.display(date)),
+      subtitle: Text(
+        date == null
+            ? context.tr('Not set', 'দেওয়া হয়নি')
+            : AppDates.display(date),
+      ),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (clearable && date != null)
             IconButton(
-              tooltip: 'Clear',
+              tooltip: context.tr('Clear', 'মুছে ফেলুন'),
               onPressed: () => onPicked(null),
               icon: const Icon(Icons.clear),
             ),
@@ -182,7 +196,13 @@ class _WorkJobFormScreenState extends ConsumerState<WorkJobFormScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: Text(_isEditing ? 'Edit job' : 'Add job')),
+      appBar: AppBar(
+        title: Text(
+          _isEditing
+              ? context.tr('Edit job', 'চাকরি এডিট করুন')
+              : context.tr('Add job', 'চাকরি যোগ করুন'),
+        ),
+      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
         children: [
@@ -195,8 +215,12 @@ class _WorkJobFormScreenState extends ConsumerState<WorkJobFormScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Enter this once when the work starts. '
-                      'Daily duty then only picks this job.',
+                      context.tr(
+                        'Enter this once when the work starts. '
+                            'Daily duty then only picks this job.',
+                        'কাজ শুরু হলে এটি একবার লিখুন। '
+                            'তারপর প্রতিদিনের ডিউটিতে শুধু এই চাকরিটা বেছে নিলেই হবে।',
+                      ),
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
@@ -205,67 +229,85 @@ class _WorkJobFormScreenState extends ConsumerState<WorkJobFormScreen> {
                     TextFormField(
                       controller: _company,
                       textCapitalization: TextCapitalization.words,
-                      decoration: const InputDecoration(
-                        labelText: 'Company / job name',
-                        prefixIcon: Icon(Icons.business_outlined),
+                      decoration: InputDecoration(
+                        labelText: context.tr(
+                          'Company / job name',
+                          'কোম্পানি / চাকরির নাম',
+                        ),
+                        prefixIcon: const Icon(Icons.business_outlined),
                       ),
                       validator: (value) => (value ?? '').trim().isEmpty
-                          ? 'Enter the company / job name'
+                          ? context.tr(
+                              'Enter the company / job name',
+                              'কোম্পানি / চাকরির নাম লিখুন',
+                            )
                           : null,
                     ),
                     const SizedBox(height: 12),
                     TextFormField(
                       controller: _site,
                       textCapitalization: TextCapitalization.words,
-                      decoration: const InputDecoration(
-                        labelText: 'Site / workplace (optional)',
-                        prefixIcon: Icon(Icons.place_outlined),
+                      decoration: InputDecoration(
+                        labelText: context.tr(
+                          'Site / workplace (optional)',
+                          'সাইট / কাজের জায়গা (ঐচ্ছিক)',
+                        ),
+                        prefixIcon: const Icon(Icons.place_outlined),
                       ),
                     ),
                     const SizedBox(height: 12),
                     TextFormField(
                       controller: _contactName,
                       textCapitalization: TextCapitalization.words,
-                      decoration: const InputDecoration(
-                        labelText: 'Through whom (name, optional)',
-                        prefixIcon: Icon(Icons.person_outline),
+                      decoration: InputDecoration(
+                        labelText: context.tr(
+                          'Through whom (name, optional)',
+                          'কার মাধ্যমে (নাম, ঐচ্ছিক)',
+                        ),
+                        prefixIcon: const Icon(Icons.person_outline),
                       ),
                     ),
                     const SizedBox(height: 12),
                     TextFormField(
                       controller: _contactPhone,
                       keyboardType: TextInputType.phone,
-                      decoration: const InputDecoration(
-                        labelText: 'Their phone (optional)',
+                      decoration: InputDecoration(
+                        labelText: context.tr(
+                          'Their phone (optional)',
+                          'তার ফোন (ঐচ্ছিক)',
+                        ),
                         hintText: '+974 5555 1234',
-                        prefixIcon: Icon(Icons.phone_outlined),
+                        prefixIcon: const Icon(Icons.phone_outlined),
                       ),
                       validator: (value) =>
                           WorkJobMath.isValidPhone(value ?? '')
                           ? null
-                          : 'Use the full number, for example +974 5555 1234',
+                          : context.tr(
+                              'Use the full number, for example +974 5555 1234',
+                              'পুরো নম্বর দিন, যেমন +974 5555 1234',
+                            ),
                     ),
                     const SizedBox(height: 20),
                     Text(
-                      'Pay type',
+                      context.tr('Pay type', 'বেতনের ধরন'),
                       style: theme.textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
                     ),
                     const SizedBox(height: 8),
                     SegmentedButton<WorkPayType>(
-                      segments: const [
+                      segments: [
                         ButtonSegment(
                           value: WorkPayType.hourly,
-                          label: Text('Per hour'),
+                          label: Text(context.tr('Per hour', 'ঘণ্টা হিসেবে')),
                         ),
                         ButtonSegment(
                           value: WorkPayType.daily,
-                          label: Text('Per day'),
+                          label: Text(context.tr('Per day', 'দিন হিসেবে')),
                         ),
                         ButtonSegment(
                           value: WorkPayType.monthly,
-                          label: Text('Monthly'),
+                          label: Text(context.tr('Monthly', 'মাসিক')),
                         ),
                       ],
                       selected: {_payType},
@@ -281,7 +323,10 @@ class _WorkJobFormScreenState extends ConsumerState<WorkJobFormScreen> {
                       decoration: InputDecoration(
                         labelText: _rateLabel,
                         prefixText: 'QAR ',
-                        helperText: 'Leave empty if not known yet.',
+                        helperText: context.tr(
+                          'Leave empty if not known yet.',
+                          'এখনো জানা না থাকলে খালি রাখুন।',
+                        ),
                       ),
                       validator: (value) =>
                           Money.validateAmountText(value, allowEmpty: true),
@@ -293,8 +338,11 @@ class _WorkJobFormScreenState extends ConsumerState<WorkJobFormScreen> {
                         keyboardType: const TextInputType.numberWithOptions(
                           decimal: true,
                         ),
-                        decoration: const InputDecoration(
-                          labelText: 'Overtime rate per hour (QAR, optional)',
+                        decoration: InputDecoration(
+                          labelText: context.tr(
+                            'Overtime rate per hour (QAR, optional)',
+                            'ঘণ্টার ওভারটাইম রেট (QAR, ঐচ্ছিক)',
+                          ),
                           prefixText: 'QAR ',
                         ),
                         validator: (value) =>
@@ -303,7 +351,7 @@ class _WorkJobFormScreenState extends ConsumerState<WorkJobFormScreen> {
                     ],
                     const SizedBox(height: 20),
                     Text(
-                      'Pay arrives',
+                      context.tr('Pay arrives', 'বেতন আসে'),
                       style: theme.textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
@@ -315,7 +363,15 @@ class _WorkJobFormScreenState extends ConsumerState<WorkJobFormScreen> {
                       children: [
                         for (final schedule in WorkPaySchedule.values)
                           ChoiceChip(
-                            label: Text(schedule.label),
+                            label: Text(
+                              context.tr(schedule.label, switch (schedule) {
+                                WorkPaySchedule.daily => 'প্রতিদিন',
+                                WorkPaySchedule.weekly => 'সাপ্তাহিক',
+                                WorkPaySchedule.every15Days => 'প্রতি 15 দিনে',
+                                WorkPaySchedule.monthlyDate =>
+                                  'মাসের নির্দিষ্ট তারিখে',
+                              }),
+                            ),
                             selected: _paySchedule == schedule,
                             onSelected: (_) => setState(() {
                               _paySchedule = schedule;
@@ -328,21 +384,47 @@ class _WorkJobFormScreenState extends ConsumerState<WorkJobFormScreen> {
                       const SizedBox(height: 12),
                       DropdownButtonFormField<int?>(
                         initialValue: _payDay,
-                        decoration: const InputDecoration(
-                          labelText: 'Pay weekday',
+                        decoration: InputDecoration(
+                          labelText: context.tr('Pay weekday', 'বেতনের বার'),
                         ),
-                        items: const [
+                        items: [
                           DropdownMenuItem<int?>(
                             value: null,
-                            child: Text('Same weekday as start'),
+                            child: Text(
+                              context.tr(
+                                'Same weekday as start',
+                                'শুরুর দিনের বারেই',
+                              ),
+                            ),
                           ),
-                          DropdownMenuItem(value: 1, child: Text('Monday')),
-                          DropdownMenuItem(value: 2, child: Text('Tuesday')),
-                          DropdownMenuItem(value: 3, child: Text('Wednesday')),
-                          DropdownMenuItem(value: 4, child: Text('Thursday')),
-                          DropdownMenuItem(value: 5, child: Text('Friday')),
-                          DropdownMenuItem(value: 6, child: Text('Saturday')),
-                          DropdownMenuItem(value: 7, child: Text('Sunday')),
+                          DropdownMenuItem(
+                            value: 1,
+                            child: Text(context.tr('Monday', 'সোমবার')),
+                          ),
+                          DropdownMenuItem(
+                            value: 2,
+                            child: Text(context.tr('Tuesday', 'মঙ্গলবার')),
+                          ),
+                          DropdownMenuItem(
+                            value: 3,
+                            child: Text(context.tr('Wednesday', 'বুধবার')),
+                          ),
+                          DropdownMenuItem(
+                            value: 4,
+                            child: Text(context.tr('Thursday', 'বৃহস্পতিবার')),
+                          ),
+                          DropdownMenuItem(
+                            value: 5,
+                            child: Text(context.tr('Friday', 'শুক্রবার')),
+                          ),
+                          DropdownMenuItem(
+                            value: 6,
+                            child: Text(context.tr('Saturday', 'শনিবার')),
+                          ),
+                          DropdownMenuItem(
+                            value: 7,
+                            child: Text(context.tr('Sunday', 'রবিবার')),
+                          ),
                         ],
                         onChanged: (value) => setState(() => _payDay = value),
                       ),
@@ -351,16 +433,24 @@ class _WorkJobFormScreenState extends ConsumerState<WorkJobFormScreen> {
                       const SizedBox(height: 12),
                       DropdownButtonFormField<int?>(
                         initialValue: _payDay,
-                        decoration: const InputDecoration(
-                          labelText: 'Pay day of month',
-                          helperText:
-                              'Short months use their last day '
-                              '(31 becomes 28/29 in February).',
+                        decoration: InputDecoration(
+                          labelText: context.tr(
+                            'Pay day of month',
+                            'মাসের বেতনের তারিখ',
+                          ),
+                          helperText: context.tr(
+                            'Short months use their last day '
+                                '(31 becomes 28/29 in February).',
+                            'ছোট মাসে শেষ তারিখটাই ধরা হবে '
+                                '(ফেব্রুয়ারিতে 31 হয়ে যাবে 28/29)।',
+                          ),
                         ),
                         items: [
-                          const DropdownMenuItem<int?>(
+                          DropdownMenuItem<int?>(
                             value: null,
-                            child: Text('Same day as start'),
+                            child: Text(
+                              context.tr('Same day as start', 'শুরুর তারিখেই'),
+                            ),
                           ),
                           for (var day = 1; day <= 31; day++)
                             DropdownMenuItem(value: day, child: Text('$day')),
@@ -370,12 +460,12 @@ class _WorkJobFormScreenState extends ConsumerState<WorkJobFormScreen> {
                     ],
                     const SizedBox(height: 8),
                     _dateTile(
-                      'Start date',
+                      context.tr('Start date', 'শুরুর তারিখ'),
                       _startDate,
                       (date) => setState(() => _startDate = date!),
                     ),
                     _dateTile(
-                      'End date (optional)',
+                      context.tr('End date (optional)', 'শেষের তারিখ (ঐচ্ছিক)'),
                       _endDate,
                       (date) => setState(() => _endDate = date),
                       clearable: true,
@@ -384,8 +474,11 @@ class _WorkJobFormScreenState extends ConsumerState<WorkJobFormScreen> {
                     TextFormField(
                       controller: _note,
                       maxLines: 2,
-                      decoration: const InputDecoration(
-                        labelText: 'Note (optional)',
+                      decoration: InputDecoration(
+                        labelText: context.tr(
+                          'Note (optional)',
+                          'নোট (ঐচ্ছিক)',
+                        ),
                       ),
                     ),
                     const SizedBox(height: 20),
@@ -393,7 +486,11 @@ class _WorkJobFormScreenState extends ConsumerState<WorkJobFormScreen> {
                       width: double.infinity,
                       child: FilledButton(
                         onPressed: _saving ? null : _save,
-                        child: Text(_saving ? 'Saving…' : 'Save job'),
+                        child: Text(
+                          _saving
+                              ? context.tr('Saving…', 'সেভ হচ্ছে…')
+                              : context.tr('Save job', 'চাকরি সেভ করুন'),
+                        ),
                       ),
                     ),
                   ],

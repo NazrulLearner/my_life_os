@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/i18n/language_scope.dart';
 import '../../../../core/utils/app_dates.dart';
 import '../../../../core/utils/error_text.dart';
 import '../../../../core/utils/money.dart';
@@ -69,7 +70,7 @@ class _SavingsGoalFormScreenState extends ConsumerState<SavingsGoalFormScreen> {
       initialDate: initial,
       firstDate: today,
       lastDate: DateTime(2100, 12, 31),
-      helpText: 'Choose the deadline',
+      helpText: context.tr('Choose the deadline', 'শেষ তারিখ বেছে নিন'),
     );
     if (picked != null) {
       setState(() {
@@ -87,7 +88,12 @@ class _SavingsGoalFormScreenState extends ConsumerState<SavingsGoalFormScreen> {
     if (target == null || target <= 0) return;
     final deadline = _targetDate;
     if (deadline == null) {
-      setState(() => _dateError = 'Choose a deadline');
+      setState(
+        () => _dateError = context.tr(
+          'Choose a deadline',
+          'একটি শেষ তারিখ বেছে নিন',
+        ),
+      );
       return;
     }
 
@@ -118,9 +124,12 @@ class _SavingsGoalFormScreenState extends ConsumerState<SavingsGoalFormScreen> {
     } catch (error) {
       if (!mounted) return;
       setState(() => _isSaving = false);
-      final message = error is InvalidSavingsException
-          ? error.message
-          : ErrorText.friendly(error, action: 'save the goal');
+      final message = context.tr(
+        error is InvalidSavingsException
+            ? error.message
+            : ErrorText.friendly(error, action: 'save the goal'),
+        'লক্ষ্যটি সেভ করা যায়নি। আবার চেষ্টা করুন।',
+      );
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(message)));
     }
@@ -131,7 +140,13 @@ class _SavingsGoalFormScreenState extends ConsumerState<SavingsGoalFormScreen> {
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: Text(_isEditing ? 'Edit goal' : 'Add goal')),
+      appBar: AppBar(
+        title: Text(
+          _isEditing
+              ? context.tr('Edit goal', 'লক্ষ্য বদলান')
+              : context.tr('Add goal', 'লক্ষ্য যোগ করুন'),
+        ),
+      ),
       body: SafeArea(
         child: Form(
           key: _formKey,
@@ -144,13 +159,17 @@ class _SavingsGoalFormScreenState extends ConsumerState<SavingsGoalFormScreen> {
                 enabled: !_isSaving,
                 textCapitalization: TextCapitalization.sentences,
                 maxLength: 60,
-                decoration: const InputDecoration(
-                  labelText: 'Goal name',
-                  hintText: 'For example: Emergency fund',
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: context.tr('Goal name', 'লক্ষ্যের নাম'),
+                  hintText: context.tr(
+                    'For example: Emergency fund',
+                    'যেমন: জরুরি তহবিল',
+                  ),
+                  border: const OutlineInputBorder(),
                 ),
-                validator: (value) =>
-                    (value ?? '').trim().isEmpty ? 'Enter a goal name' : null,
+                validator: (value) => (value ?? '').trim().isEmpty
+                    ? context.tr('Enter a goal name', 'লক্ষ্যের নাম দিন')
+                    : null,
               ),
               const SizedBox(height: 8),
               TextFormField(
@@ -163,22 +182,26 @@ class _SavingsGoalFormScreenState extends ConsumerState<SavingsGoalFormScreen> {
                   FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
                 ],
                 decoration: InputDecoration(
-                  labelText: 'Target amount',
+                  labelText: context.tr('Target amount', 'লক্ষ্যের পরিমাণ'),
                   prefixText: '${AppConstants.defaultCurrency} ',
                   border: const OutlineInputBorder(),
                 ),
-                validator: Money.validateAmountText,
+                validator: (value) =>
+                    _trAmountError(context, Money.validateAmountText(value)),
               ),
               const SizedBox(height: 16),
-              Text('Deadline (required)', style: theme.textTheme.titleSmall),
+              Text(
+                context.tr('Deadline (required)', 'শেষ তারিখ (অবশ্যই লাগবে)'),
+                style: theme.textTheme.titleSmall,
+              ),
               const SizedBox(height: 8),
               OutlinedButton.icon(
                 onPressed: _isSaving ? null : _pickDate,
                 icon: const Icon(Icons.event_outlined),
                 label: Text(
                   _targetDate == null
-                      ? 'Choose a deadline'
-                      : AppDates.display(_targetDate!),
+                      ? context.tr('Choose a deadline', 'শেষ তারিখ বেছে নিন')
+                      : _dateLabel(context, _targetDate!),
                 ),
               ),
               if (_dateError != null)
@@ -197,9 +220,9 @@ class _SavingsGoalFormScreenState extends ConsumerState<SavingsGoalFormScreen> {
                 enabled: !_isSaving,
                 maxLength: 200,
                 maxLines: 2,
-                decoration: const InputDecoration(
-                  labelText: 'Note (optional)',
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: context.tr('Note (optional)', 'নোট (ঐচ্ছিক)'),
+                  border: const OutlineInputBorder(),
                 ),
               ),
               const SizedBox(height: 16),
@@ -211,7 +234,11 @@ class _SavingsGoalFormScreenState extends ConsumerState<SavingsGoalFormScreen> {
                         height: 20,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : Text(_isEditing ? 'Save changes' : 'Save goal'),
+                    : Text(
+                        _isEditing
+                            ? context.tr('Save changes', 'পরিবর্তন সেভ করুন')
+                            : context.tr('Save goal', 'লক্ষ্য সেভ করুন'),
+                      ),
               ),
             ],
           ),
@@ -220,3 +247,18 @@ class _SavingsGoalFormScreenState extends ConsumerState<SavingsGoalFormScreen> {
     );
   }
 }
+
+/// Date with a Bangla month name in Bangla mode (Western digits stay).
+String _dateLabel(BuildContext context, DateTime date) => context.tr(
+  AppDates.display(date),
+  '${date.day} ${const ['জানু', 'ফেব্রু', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টে', 'অক্টো', 'নভে', 'ডিসে'][date.month - 1]} ${date.year}',
+);
+
+/// Bangla for the amount validator messages from Money (core).
+String? _trAmountError(BuildContext context, String? message) => message == null
+    ? null
+    : context.tr(message, switch (message) {
+        'Enter an amount' => 'টাকার পরিমাণ দিন',
+        'The amount must be greater than zero' => 'পরিমাণ শূন্যের বেশি হতে হবে',
+        _ => 'সঠিক পরিমাণ দিন, যেমন 1250.50',
+      });

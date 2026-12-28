@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../../core/theme/finance_colors.dart';
+import '../../../../../core/i18n/language_scope.dart';
 import '../../../../../core/utils/money.dart';
 import '../../../domain/finance_insights.dart';
 import '../../../domain/monthly_report.dart';
@@ -31,14 +32,17 @@ class MonthSummaryCard extends StatelessWidget {
     return DashboardCard(
       title: monthLabel,
       icon: Icons.calendar_month_outlined,
-      actionLabel: 'Monthly',
+      actionLabel: context.tr('Monthly', 'মাসিক'),
       onAction: onOpenMonthly,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (visible.isEmpty)
             Text(
-              'Nothing recorded this month.',
+              context.tr(
+                'Nothing recorded this month.',
+                'এই মাসে কিছু লেখা হয়নি।',
+              ),
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -51,7 +55,10 @@ class MonthSummaryCard extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Text(
-              'Counted up to today. Transfers are not included.',
+              context.tr(
+                'Counted up to today. Transfers are not included.',
+                'আজ পর্যন্ত ধরা হয়েছে। ট্রান্সফার ধরা হয়নি।',
+              ),
               style: theme.textTheme.labelSmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -90,7 +97,7 @@ class _CurrencySummary extends StatelessWidget {
             Expanded(
               child: _Stat(
                 icon: Icons.arrow_downward,
-                label: 'Income',
+                label: context.tr('Income', 'আয়'),
                 amount: totals.incomeMinor,
                 currency: totals.currency,
                 color: colors.income,
@@ -100,7 +107,7 @@ class _CurrencySummary extends StatelessWidget {
             Expanded(
               child: _Stat(
                 icon: Icons.arrow_upward,
-                label: 'Expenses',
+                label: context.tr('Expenses', 'খরচ'),
                 amount: totals.expenseMinor,
                 currency: totals.currency,
                 color: colors.expense,
@@ -117,8 +124,11 @@ class _CurrencySummary extends StatelessWidget {
         const SizedBox(height: 6),
         Text(
           totals.incomeMinor > 0
-              ? 'Spent ${(spentFraction * 100).round()}% of income'
-              : 'No income recorded yet',
+              ? context.tr(
+                  'Spent ${(spentFraction * 100).round()}% of income',
+                  'আয়ের ${(spentFraction * 100).round()}% খরচ হয়েছে',
+                )
+              : context.tr('No income recorded yet', 'এখনো আয় লেখা হয়নি'),
           style: theme.textTheme.bodySmall?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
@@ -127,7 +137,10 @@ class _CurrencySummary extends StatelessWidget {
         Row(
           children: [
             Expanded(
-              child: Text('Net cash flow', style: theme.textTheme.labelLarge),
+              child: Text(
+                context.tr('Net cash flow', 'নেট টাকা আসা-যাওয়া'),
+                style: theme.textTheme.labelLarge,
+              ),
             ),
             Text(
               '${net > 0 ? '+' : ''}${Money.format(net, currency: totals.currency)}',
@@ -142,7 +155,12 @@ class _CurrencySummary extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(top: 2),
             child: Text(
-              rate >= 0 ? 'Saving rate $rate%' : 'Spending is above income',
+              rate >= 0
+                  ? context.tr('Saving rate $rate%', 'সঞ্চয়ের হার $rate%')
+                  : context.tr(
+                      'Spending is above income',
+                      'খরচ আয়ের চেয়ে বেশি',
+                    ),
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),

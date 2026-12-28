@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/i18n/language_scope.dart';
 import '../../../../core/utils/app_dates.dart';
 import '../../../../core/utils/error_text.dart';
 import '../../../../core/utils/money.dart';
@@ -39,7 +40,7 @@ class WorkJobDetailScreen extends ConsumerWidget {
         actions: [
           IconButton(
             icon: const Icon(Icons.receipt_long),
-            tooltip: 'Export slip',
+            tooltip: context.tr('Export slip', 'স্লিপ এক্সপোর্ট'),
             onPressed: () =>
                 context.push(AppRoutes.workSlipExport, extra: current),
           ),
@@ -138,11 +139,20 @@ class _Body extends ConsumerWidget {
     );
 
     final rateText = job.rateMinor == null
-        ? 'Rate not entered'
+        ? context.tr('Rate not entered', 'রেট দেওয়া হয়নি')
         : switch (job.payType) {
-            WorkPayType.hourly => '${Money.format(job.rateMinor!)} per hour',
-            WorkPayType.daily => '${Money.format(job.rateMinor!)} per day',
-            WorkPayType.monthly => '${Money.format(job.rateMinor!)} per month',
+            WorkPayType.hourly => context.tr(
+              '${Money.format(job.rateMinor!)} per hour',
+              'ঘণ্টায় ${Money.format(job.rateMinor!)}',
+            ),
+            WorkPayType.daily => context.tr(
+              '${Money.format(job.rateMinor!)} per day',
+              'দিনে ${Money.format(job.rateMinor!)}',
+            ),
+            WorkPayType.monthly => context.tr(
+              '${Money.format(job.rateMinor!)} per month',
+              'মাসে ${Money.format(job.rateMinor!)}',
+            ),
           };
 
     return Column(
@@ -166,13 +176,20 @@ class _Body extends ConsumerWidget {
                         ),
                       ),
                     ),
-                    if (!job.isActive) const Chip(label: Text('Archived')),
+                    if (!job.isActive)
+                      Chip(label: Text(context.tr('Archived', 'আর্কাইভ করা'))),
                   ],
                 ),
                 const SizedBox(height: 8),
                 if (job.site != null) line(Icons.place_outlined, job.site!),
                 if (job.contactName != null)
-                  line(Icons.person_outline, 'Through ${job.contactName}'),
+                  line(
+                    Icons.person_outline,
+                    context.tr(
+                      'Through ${job.contactName}',
+                      '${job.contactName}-এর মাধ্যমে',
+                    ),
+                  ),
                 if (job.contactPhone != null)
                   InkWell(
                     onTap: () async {
@@ -181,37 +198,67 @@ class _Body extends ConsumerWidget {
                       );
                       if (context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Phone number copied.')),
+                          SnackBar(
+                            content: Text(
+                              context.tr(
+                                'Phone number copied.',
+                                'ফোন নম্বর কপি করা হয়েছে।',
+                              ),
+                            ),
+                          ),
                         );
                       }
                     },
                     child: line(
                       Icons.phone_outlined,
-                      '${job.contactPhone}  (tap to copy)',
+                      context.tr(
+                        '${job.contactPhone}  (tap to copy)',
+                        '${job.contactPhone}  (কপি করতে চাপুন)',
+                      ),
                     ),
                   ),
                 line(Icons.payments_outlined, rateText),
                 if (job.overtimeRateMinor != null)
                   line(
                     Icons.schedule_outlined,
-                    'Overtime ${Money.format(job.overtimeRateMinor!)} per hour',
+                    context.tr(
+                      'Overtime ${Money.format(job.overtimeRateMinor!)} per hour',
+                      'ওভারটাইম ঘণ্টায় ${Money.format(job.overtimeRateMinor!)}',
+                    ),
                   ),
                 line(
                   Icons.event_outlined,
-                  'Pay: ${job.paySchedule.label} · next '
-                  '${AppDates.display(AppDates.fromDb(nextPay))}',
+                  context.tr(
+                    'Pay: ${job.paySchedule.label} · next '
+                        '${AppDates.display(AppDates.fromDb(nextPay))}',
+                    'বেতন: ${switch (job.paySchedule) {
+                          WorkPaySchedule.daily => 'প্রতিদিন',
+                          WorkPaySchedule.weekly => 'সাপ্তাহিক',
+                          WorkPaySchedule.every15Days => 'প্রতি 15 দিনে',
+                          WorkPaySchedule.monthlyDate => 'মাসের নির্দিষ্ট তারিখে',
+                        }} · পরের '
+                        '${AppDates.display(AppDates.fromDb(nextPay))}',
+                  ),
                 ),
                 line(
                   Icons.calendar_today_outlined,
-                  'Started ${AppDates.display(AppDates.fromDb(job.startDate))}'
-                  '${job.endDate != null ? ' · ended ${AppDates.display(AppDates.fromDb(job.endDate!))}' : ''}',
+                  context.tr(
+                    'Started ${AppDates.display(AppDates.fromDb(job.startDate))}'
+                        '${job.endDate != null ? ' · ended ${AppDates.display(AppDates.fromDb(job.endDate!))}' : ''}',
+                    'শুরু ${AppDates.display(AppDates.fromDb(job.startDate))}'
+                        '${job.endDate != null ? ' · শেষ ${AppDates.display(AppDates.fromDb(job.endDate!))}' : ''}',
+                  ),
                 ),
                 if (job.note != null) line(Icons.note_outlined, job.note!),
                 if (payDue) ...[
                   const SizedBox(height: 8),
                   Text(
-                    'Pay day reached — ${Money.format(summary.owedMinor)} '
-                    'still owed.',
+                    context.tr(
+                      'Pay day reached — ${Money.format(summary.owedMinor)} '
+                          'still owed.',
+                      'বেতনের দিন এসেছে — ${Money.format(summary.owedMinor)} '
+                          'এখনো বাকি।',
+                    ),
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: theme.colorScheme.error,
                       fontWeight: FontWeight.w700,
@@ -230,7 +277,7 @@ class _Body extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'This job so far',
+                  context.tr('This job so far', 'এই চাকরিতে এখন পর্যন্ত'),
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
@@ -238,26 +285,41 @@ class _Body extends ConsumerWidget {
                 const SizedBox(height: 12),
                 Row(
                   children: [
-                    stat('Duty days', '${summary.dutyDays}'),
                     stat(
-                      'Hours',
+                      context.tr('Duty days', 'ডিউটির দিন'),
+                      '${summary.dutyDays}',
+                    ),
+                    stat(
+                      context.tr('Hours', 'ঘণ্টা'),
                       WorkMath.formatMinutes(
                         summary.basicMinutes + summary.overtimeMinutes,
                       ),
                     ),
                     stat(
-                      'Overtime',
+                      context.tr('Overtime', 'ওভারটাইম'),
                       WorkMath.formatMinutes(summary.overtimeMinutes),
                     ),
-                    stat('Extra jobs', '${summary.extraJobs}'),
+                    stat(
+                      context.tr('Extra jobs', 'অতিরিক্ত কাজ'),
+                      '${summary.extraJobs}',
+                    ),
                   ],
                 ),
                 const SizedBox(height: 16),
                 Row(
                   children: [
-                    stat('Promised', Money.format(summary.promisedMinor)),
-                    stat('Received', Money.format(summary.receivedMinor)),
-                    stat('Still owed', Money.format(summary.owedMinor)),
+                    stat(
+                      context.tr('Promised', 'প্রতিশ্রুত'),
+                      Money.format(summary.promisedMinor),
+                    ),
+                    stat(
+                      context.tr('Received', 'পাওয়া'),
+                      Money.format(summary.receivedMinor),
+                    ),
+                    stat(
+                      context.tr('Still owed', 'এখনো বাকি'),
+                      Money.format(summary.owedMinor),
+                    ),
                   ],
                 ),
               ],
@@ -275,7 +337,7 @@ class _Body extends ConsumerWidget {
                 refreshWorkData(ref);
               },
               icon: const Icon(Icons.edit_outlined),
-              label: const Text('Edit'),
+              label: Text(context.tr('Edit', 'এডিট করুন')),
             ),
             OutlinedButton.icon(
               onPressed: () => _run(
@@ -284,37 +346,53 @@ class _Body extends ConsumerWidget {
                 () => ref
                     .read(workRepositoryProvider)
                     .setJobActive(job.id, isActive: !job.isActive),
-                job.isActive ? 'Job archived.' : 'Job is active again.',
+                job.isActive
+                    ? context.tr('Job archived.', 'চাকরি আর্কাইভ করা হয়েছে।')
+                    : context.tr(
+                        'Job is active again.',
+                        'চাকরি আবার চালু করা হয়েছে।',
+                      ),
               ),
               icon: Icon(
                 job.isActive
                     ? Icons.archive_outlined
                     : Icons.unarchive_outlined,
               ),
-              label: Text(job.isActive ? 'Archive (finished)' : 'Unarchive'),
+              label: Text(
+                job.isActive
+                    ? context.tr('Archive (finished)', 'আর্কাইভ করুন (শেষ)')
+                    : context.tr('Unarchive', 'আর্কাইভ থেকে ফেরান'),
+              ),
             ),
             OutlinedButton.icon(
               onPressed: () async {
                 final confirmed = await showDialog<bool>(
                   context: context,
                   builder: (context) => AlertDialog(
-                    title: const Text('Delete this job?'),
-                    content: const Text(
-                      'Only a job with no linked entries can be deleted. '
-                      'If entries are linked, archive it instead so the '
-                      'history stays.',
+                    title: Text(
+                      context.tr('Delete this job?', 'এই চাকরি মুছে ফেলবেন?'),
+                    ),
+                    content: Text(
+                      context.tr(
+                        'Only a job with no linked entries can be deleted. '
+                            'If entries are linked, archive it instead so the '
+                            'history stays.',
+                        'শুধু যে চাকরির সঙ্গে কোনো এন্ট্রি যুক্ত নেই সেটাই '
+                            'মোছা যাবে। এন্ট্রি যুক্ত থাকলে আর্কাইভ করুন, '
+                            'তাহলে ইতিহাস থেকে যাবে।',
+                      ),
                     ),
                     actions: [
                       TextButton(
                         onPressed: () => Navigator.of(context).pop(false),
-                        child: const Text('Cancel'),
+                        child: Text(context.tr('Cancel', 'বাতিল')),
                       ),
                       FilledButton(
                         style: FilledButton.styleFrom(
                           backgroundColor: Theme.of(context).colorScheme.error,
                         ),
                         onPressed: () => Navigator.of(context).pop(true),
-                        child: const Text('Delete'),
+                        child: Text(context.tr('Delete', 'মুছে ফেলুন')),
                       ),
                     ],
                   ),
@@ -324,13 +402,13 @@ class _Body extends ConsumerWidget {
                     context,
                     ref,
                     () => ref.read(workRepositoryProvider).deleteJob(job.id),
-                    'Job deleted.',
+                    context.tr('Job deleted.', 'চাকরি মুছে ফেলা হয়েছে।'),
                     pop: true,
                   );
                 }
               },
               icon: const Icon(Icons.delete_outline),
-              label: const Text('Delete'),
+              label: Text(context.tr('Delete', 'মুছে ফেলুন')),
             ),
           ],
         ),

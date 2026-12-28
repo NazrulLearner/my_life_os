@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../../../core/theme/finance_colors.dart';
+import '../../../../core/i18n/language_scope.dart';
 import '../../../../core/utils/error_text.dart';
 import '../../../../core/utils/money.dart';
 import '../../../work/domain/work_entry.dart';
@@ -51,7 +52,11 @@ class _MonthlyReportScreenState extends ConsumerState<MonthlyReportScreen> {
         ),
       );
     } catch (error) {
-      _showError(error, 'share the report');
+      _showError(
+        error,
+        'share the report',
+        'রিপোর্টটি শেয়ার করা যায়নি। আবার চেষ্টা করুন।',
+      );
     } finally {
       if (mounted) setState(() => _sharing = false);
     }
@@ -61,20 +66,26 @@ class _MonthlyReportScreenState extends ConsumerState<MonthlyReportScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Export CSV for Excel?'),
-        content: const Text(
-          'This file contains all your transactions for the month — '
-          'your money data. Share it only to your own Drive, email '
-          'or computer, like a backup.',
+        title: Text(
+          context.tr('Export CSV for Excel?', 'Excel-এর জন্য CSV পাঠাবেন?'),
+        ),
+        content: Text(
+          context.tr(
+            'This file contains all your transactions for the month — '
+                'your money data. Share it only to your own Drive, email '
+                'or computer, like a backup.',
+            'এই ফাইলে মাসের সব লেনদেন আছে — আপনার টাকার তথ্য। ব্যাকআপের '
+                'মতো শুধু নিজের Drive, ইমেইল বা কম্পিউটারে শেয়ার করুন।',
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
+            child: Text(context.tr('Cancel', 'বাতিল')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Share CSV'),
+            child: Text(context.tr('Share CSV', 'CSV শেয়ার করুন')),
           ),
         ],
       ),
@@ -100,16 +111,24 @@ class _MonthlyReportScreenState extends ConsumerState<MonthlyReportScreen> {
         ),
       );
     } catch (error) {
-      _showError(error, 'export the CSV');
+      _showError(
+        error,
+        'export the CSV',
+        'CSV পাঠানো যায়নি। আবার চেষ্টা করুন।',
+      );
     } finally {
       if (mounted) setState(() => _sharing = false);
     }
   }
 
-  void _showError(Object error, String action) {
+  void _showError(Object error, String action, String bangla) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(ErrorText.friendly(error, action: action))),
+      SnackBar(
+        content: Text(
+          context.tr(ErrorText.friendly(error, action: action), bangla),
+        ),
+      ),
     );
   }
 
@@ -117,7 +136,9 @@ class _MonthlyReportScreenState extends ConsumerState<MonthlyReportScreen> {
   Widget build(BuildContext context) {
     final report = ref.watch(monthlyReportProvider(_month));
     return Scaffold(
-      appBar: AppBar(title: const Text('Monthly report')),
+      appBar: AppBar(
+        title: Text(context.tr('Monthly report', 'মাসিক রিপোর্ট')),
+      ),
       body: RefreshIndicator(
         onRefresh: () async {
           ref.invalidate(monthlyReportProvider(_month));
@@ -144,17 +165,25 @@ class _MonthlyReportScreenState extends ConsumerState<MonthlyReportScreen> {
                 child: Center(child: CircularProgressIndicator()),
               ),
               error: (error, _) => DashboardCard(
-                title: 'Could not load the report',
+                title: context.tr(
+                  'Could not load the report',
+                  'রিপোর্ট লোড করা যায়নি',
+                ),
                 icon: Icons.error_outline,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(ErrorText.friendly(error, action: 'load the report')),
+                    Text(
+                      context.tr(
+                        ErrorText.friendly(error, action: 'load the report'),
+                        'রিপোর্ট লোড করা যায়নি। আবার চেষ্টা করুন।',
+                      ),
+                    ),
                     const SizedBox(height: 12),
                     OutlinedButton(
                       onPressed: () =>
                           ref.invalidate(monthlyReportProvider(_month)),
-                      child: const Text('Try again'),
+                      child: Text(context.tr('Try again', 'আবার চেষ্টা করুন')),
                     ),
                   ],
                 ),
@@ -195,12 +224,12 @@ class _MonthPicker extends StatelessWidget {
           children: [
             IconButton(
               onPressed: month.hasPrevious ? onPrevious : null,
-              tooltip: 'Previous month',
+              tooltip: context.tr('Previous month', 'আগের মাস'),
               icon: const Icon(Icons.chevron_left),
             ),
             Expanded(
               child: Text(
-                month.label,
+                _monthLabel(context, month),
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.titleMedium
                     ?.copyWith(fontWeight: FontWeight.w600),
@@ -208,7 +237,7 @@ class _MonthPicker extends StatelessWidget {
             ),
             IconButton(
               onPressed: canGoNext && month.hasNext ? onNext : null,
-              tooltip: 'Next month',
+              tooltip: context.tr('Next month', 'পরের মাস'),
               icon: const Icon(Icons.chevron_right),
             ),
           ],
@@ -243,7 +272,7 @@ class _ReportBody extends StatelessWidget {
               child: FilledButton.icon(
                 onPressed: sharing ? null : onShareText,
                 icon: const Icon(Icons.share_outlined, size: 18),
-                label: const Text('Share report'),
+                label: Text(context.tr('Share report', 'রিপোর্ট শেয়ার করুন')),
               ),
             ),
             const SizedBox(width: 10),
@@ -251,7 +280,7 @@ class _ReportBody extends StatelessWidget {
               child: OutlinedButton.icon(
                 onPressed: sharing ? null : onShareCsv,
                 icon: const Icon(Icons.table_view_outlined, size: 18),
-                label: const Text('CSV for Excel'),
+                label: Text(context.tr('CSV for Excel', 'Excel-এর জন্য CSV')),
               ),
             ),
           ],
@@ -260,14 +289,14 @@ class _ReportBody extends StatelessWidget {
         _MoneyCard(report: report),
         gap,
         _CategoryCard(
-          title: 'Expense by category',
+          title: context.tr('Expense by category', 'ক্যাটাগরি অনুযায়ী খরচ'),
           icon: Icons.arrow_upward,
           rows: report.expenseByCategory,
           color: FinanceColors.of(context).expense,
         ),
         gap,
         _CategoryCard(
-          title: 'Income by category',
+          title: context.tr('Income by category', 'ক্যাটাগরি অনুযায়ী আয়'),
           icon: Icons.arrow_downward,
           rows: report.incomeByCategory,
           color: FinanceColors.of(context).income,
@@ -285,10 +314,16 @@ class _ReportBody extends StatelessWidget {
         if (report.changes.isNotEmpty) ...[gap, _ChangeCard(report: report)],
         const SizedBox(height: 12),
         Text(
-          'Transfers are not counted as income or expense. '
-          'Future-dated entries count when their date arrives. '
-          'Money sent home counts once, as its expense. '
-          'Different currencies are never added together.',
+          context.tr(
+            'Transfers are not counted as income or expense. '
+                'Future-dated entries count when their date arrives. '
+                'Money sent home counts once, as its expense. '
+                'Different currencies are never added together.',
+            'ট্রান্সফার আয় বা খরচ হিসেবে ধরা হয় না। '
+                'ভবিষ্যৎ তারিখের লেখা তারিখ এলে ধরা হয়। '
+                'বাড়িতে পাঠানো টাকা একবারই, তার খরচ হিসেবে ধরা হয়। '
+                'ভিন্ন মুদ্রা কখনো একসঙ্গে যোগ করা হয় না।',
+          ),
           style: Theme.of(context).textTheme.bodySmall
               ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
         ),
@@ -302,7 +337,7 @@ class _Nothing extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Text(
-    'Nothing recorded this month.',
+    context.tr('Nothing recorded this month.', 'এই মাসে কিছু লেখা হয়নি।'),
     style: Theme.of(context).textTheme.bodyMedium
         ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
   );
@@ -341,7 +376,7 @@ class _MoneyCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = FinanceColors.of(context);
     return DashboardCard(
-      title: 'Money in and out',
+      title: context.tr('Money in and out', 'টাকা আসা-যাওয়া'),
       icon: Icons.account_balance_wallet_outlined,
       child: !report.hasMoneyData
           ? const _Nothing()
@@ -349,17 +384,20 @@ class _MoneyCard extends StatelessWidget {
               children: [
                 for (final t in report.totals) ...[
                   _Line(
-                    'Income (${t.currency})',
+                    context.tr('Income (${t.currency})', 'আয় (${t.currency})'),
                     Money.format(t.incomeMinor, currency: t.currency),
                     color: colors.income,
                   ),
                   _Line(
-                    'Expense (${t.currency})',
+                    context.tr(
+                      'Expense (${t.currency})',
+                      'খরচ (${t.currency})',
+                    ),
                     Money.format(t.expenseMinor, currency: t.currency),
                     color: colors.expense,
                   ),
                   _Line(
-                    'Net (${t.currency})',
+                    context.tr('Net (${t.currency})', 'নেট (${t.currency})'),
                     Money.format(t.netMinor, currency: t.currency),
                     bold: true,
                   ),
@@ -454,19 +492,35 @@ class _WorkCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final w = report.work;
     return DashboardCard(
-      title: 'Work',
+      title: context.tr('Work', 'কাজ'),
       icon: Icons.work_outline,
       child: !report.hasWork
           ? const _Nothing()
           : Column(
               children: [
-                _Line('Duty days', '${w.dutyDays}'),
-                _Line('Basic hours', WorkMath.formatMinutes(w.basicMinutes)),
-                _Line('Overtime', WorkMath.formatMinutes(w.overtimeMinutes)),
-                _Line('Extra jobs', '${w.extraJobs}'),
-                _Line('Promised', Money.format(w.promisedMinor)),
-                _Line('Received', Money.format(w.receivedMinor)),
-                _Line('Still owed', Money.format(w.owedMinor), bold: true),
+                _Line(context.tr('Duty days', 'ডিউটির দিন'), '${w.dutyDays}'),
+                _Line(
+                  context.tr('Basic hours', 'মূল ঘণ্টা'),
+                  WorkMath.formatMinutes(w.basicMinutes),
+                ),
+                _Line(
+                  context.tr('Overtime', 'ওভারটাইম'),
+                  WorkMath.formatMinutes(w.overtimeMinutes),
+                ),
+                _Line(context.tr('Extra jobs', 'বাড়তি কাজ'), '${w.extraJobs}'),
+                _Line(
+                  context.tr('Promised', 'কথা ছিল'),
+                  Money.format(w.promisedMinor),
+                ),
+                _Line(
+                  context.tr('Received', 'পেয়েছেন'),
+                  Money.format(w.receivedMinor),
+                ),
+                _Line(
+                  context.tr('Still owed', 'এখনো বাকি'),
+                  Money.format(w.owedMinor),
+                  bold: true,
+                ),
               ],
             ),
     );
@@ -480,23 +534,35 @@ class _RemittanceCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DashboardCard(
-      title: 'Remittance sent home',
+      title: context.tr('Remittance sent home', 'বাড়িতে পাঠানো রেমিট্যান্স'),
       icon: Icons.send_outlined,
       child: !report.hasRemittance
           ? const _Nothing()
           : Column(
               children: [
-                _Line('Times sent', '${report.remittanceCount}'),
-                _Line('Sent', Money.format(report.remittanceSentMinor)),
-                _Line('Fee', Money.format(report.remittanceFeeMinor)),
                 _Line(
-                  'Received at home',
+                  context.tr('Times sent', 'কতবার পাঠানো'),
+                  '${report.remittanceCount}',
+                ),
+                _Line(
+                  context.tr('Sent', 'পাঠানো'),
+                  Money.format(report.remittanceSentMinor),
+                ),
+                _Line(
+                  context.tr('Fee', 'ফি'),
+                  Money.format(report.remittanceFeeMinor),
+                ),
+                _Line(
+                  context.tr('Received at home', 'বাড়িতে পেয়েছে'),
                   Money.format(report.remittanceReceivedMinor, currency: 'BDT'),
                   bold: true,
                 ),
                 if (report.remittancePendingCount > 0)
                   _Line(
-                    'Still marked sent (not received yet)',
+                    context.tr(
+                      'Still marked sent (not received yet)',
+                      'এখনো পাঠানো চিহ্ন দেওয়া (পায়নি)',
+                    ),
                     '${report.remittancePendingCount}',
                   ),
               ],
@@ -516,7 +582,7 @@ class _FoodCard extends StatelessWidget {
         .where((row) => row.currency == 'QAR')
         .fold<int>(0, (sum, row) => sum + row.spentMinor);
     return DashboardCard(
-      title: 'Food',
+      title: context.tr('Food', 'খাবার'),
       icon: Icons.restaurant_outlined,
       child: !report.hasFood
           ? const _Nothing()
@@ -525,15 +591,26 @@ class _FoodCard extends StatelessWidget {
               children: [
                 for (final row in report.foodSpentByCurrency)
                   _Line(
-                    'Spent (${row.currency})',
+                    context.tr(
+                      'Spent (${row.currency})',
+                      'খরচ (${row.currency})',
+                    ),
                     Money.format(row.spentMinor, currency: row.currency),
                   ),
                 if (budget == null)
-                  const _Line('Budget', 'No Food budget set')
-                else ...[
-                  _Line('Budget', Money.format(budget)),
                   _Line(
-                    spentQar > budget ? 'Over budget' : 'Left',
+                    context.tr('Budget', 'বাজেট'),
+                    context.tr(
+                      'No Food budget set',
+                      'খাবারের বাজেট ঠিক করা নেই',
+                    ),
+                  )
+                else ...[
+                  _Line(context.tr('Budget', 'বাজেট'), Money.format(budget)),
+                  _Line(
+                    spentQar > budget
+                        ? context.tr('Over budget', 'বাজেটের বেশি')
+                        : context.tr('Left', 'বাকি'),
                     Money.format((budget - spentQar).abs()),
                     bold: true,
                     color: spentQar > budget
@@ -570,7 +647,7 @@ class _RecurringCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DashboardCard(
-      title: 'Recurring',
+      title: context.tr('Recurring', 'রিকারিং'),
       icon: Icons.repeat_outlined,
       child: report.recurring.isEmpty
           ? const _Nothing()
@@ -580,8 +657,8 @@ class _RecurringCard extends StatelessWidget {
                   _Line(
                     line.title,
                     line.confirmedAmountMinor == null
-                        ? line.status
-                        : '${line.status} · '
+                        ? _statusLabel(context, line.status)
+                        : '${_statusLabel(context, line.status)} · '
                               '${Money.format(line.confirmedAmountMinor!, currency: line.currency ?? 'QAR')}',
                   ),
               ],
@@ -597,7 +674,7 @@ class _SavingsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DashboardCard(
-      title: 'Savings set aside',
+      title: context.tr('Savings set aside', 'আলাদা রাখা সঞ্চয়'),
       icon: Icons.flag_outlined,
       child: !report.hasSavings
           ? const _Nothing()
@@ -605,8 +682,11 @@ class _SavingsCard extends StatelessWidget {
               children: [
                 for (final row in report.savingsByCurrency)
                   _Line(
-                    'Net (${row.currency}) · '
-                    '${row.count} ${row.count == 1 ? 'entry' : 'entries'}',
+                    context.tr(
+                      'Net (${row.currency}) · '
+                          '${row.count} ${row.count == 1 ? 'entry' : 'entries'}',
+                      'নেট (${row.currency}) · ${row.count}টি লেখা',
+                    ),
                     Money.format(row.netMinor, currency: row.currency),
                   ),
               ],
@@ -630,13 +710,19 @@ class _ChangeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DashboardCard(
-      title: 'Compared with ${report.previousMonthLabel}',
+      title: context.tr(
+        'Compared with ${report.previousMonthLabel}',
+        '${report.month.previous == null ? report.previousMonthLabel : _monthLabel(context, report.month.previous!)}-এর সঙ্গে তুলনা',
+      ),
       icon: Icons.compare_arrows_outlined,
       child: Column(
         children: [
           for (final change in report.changes) ...[
             _Line(
-              'Income (${change.currency})',
+              context.tr(
+                'Income (${change.currency})',
+                'আয় (${change.currency})',
+              ),
               _delta(
                 change.incomeDeltaMinor,
                 change.currency,
@@ -644,7 +730,10 @@ class _ChangeCard extends StatelessWidget {
               ),
             ),
             _Line(
-              'Expense (${change.currency})',
+              context.tr(
+                'Expense (${change.currency})',
+                'খরচ (${change.currency})',
+              ),
               _delta(
                 change.expenseDeltaMinor,
                 change.currency,
@@ -652,7 +741,10 @@ class _ChangeCard extends StatelessWidget {
               ),
             ),
             _Line(
-              'Net (${change.currency})',
+              context.tr(
+                'Net (${change.currency})',
+                'নেট (${change.currency})',
+              ),
               _delta(
                 change.netDeltaMinor,
                 change.currency,
@@ -666,3 +758,18 @@ class _ChangeCard extends StatelessWidget {
     );
   }
 }
+
+/// Month name in Bangla in Bangla mode (Western digits stay).
+String _monthLabel(BuildContext context, BudgetMonth month) => context.tr(
+  month.label,
+  '${const ['জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর'][month.month - 1]} ${month.year}',
+);
+
+/// Recurring status code shown on screen (English keeps the raw code).
+String _statusLabel(BuildContext context, String status) =>
+    context.tr(status, switch (status) {
+      'pending' => 'বাকি আছে',
+      'confirmed' => 'নিশ্চিত করা',
+      'skipped' => 'বাদ দেওয়া',
+      _ => status,
+    });

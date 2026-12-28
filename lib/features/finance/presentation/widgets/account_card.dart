@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/finance_colors.dart';
+import '../../../../core/i18n/language_scope.dart';
 import '../../../../core/utils/money.dart';
 import '../../domain/account.dart';
 
@@ -37,16 +38,35 @@ class AccountCard extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    Text(account.type.label, style: theme.textTheme.bodySmall),
+                    Text(
+                      context.tr(
+                        account.type.label,
+                        switch (account.type.code) {
+                          'cash' => 'নগদ',
+                          'bank' => 'ব্যাংক',
+                          'wallet' => 'ওয়ালেট',
+                          _ => account.type.label,
+                        },
+                      ),
+                      style: theme.textTheme.bodySmall,
+                    ),
                     if (item.setAsideMinor > 0)
                       Padding(
                         padding: const EdgeInsets.only(top: 2),
                         child: Text(
                           item.isOverAllocated
-                              ? 'Set aside ${Money.format(item.setAsideMinor)} '
-                                  '· Over by ${Money.format(-item.availableMinor)}'
-                              : 'Set aside ${Money.format(item.setAsideMinor)} '
-                                  '· Available ${Money.format(item.availableMinor)}',
+                              ? context.tr(
+                                  'Set aside ${Money.format(item.setAsideMinor)} '
+                                      '· Over by ${Money.format(-item.availableMinor)}',
+                                  'আলাদা রাখা ${Money.format(item.setAsideMinor)} '
+                                      '· বেশি হয়েছে ${Money.format(-item.availableMinor)}',
+                                )
+                              : context.tr(
+                                  'Set aside ${Money.format(item.setAsideMinor)} '
+                                      '· Available ${Money.format(item.availableMinor)}',
+                                  'আলাদা রাখা ${Money.format(item.setAsideMinor)} '
+                                      '· খরচ করা যাবে ${Money.format(item.availableMinor)}',
+                                ),
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: item.isOverAllocated
                                 ? FinanceColors.of(context).expense

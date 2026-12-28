@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/i18n/language_scope.dart';
 import '../../../../core/utils/app_dates.dart';
 import '../../../../core/utils/error_text.dart';
 import '../../../../core/utils/money.dart';
@@ -81,27 +82,41 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Delete this work entry?'),
+        title: Text(
+          context.tr(
+            'Delete this work entry?',
+            'এই কাজের এন্ট্রি মুছে ফেলবেন?',
+          ),
+        ),
         content: Text(
           entry.receiptCount > 0
-              ? 'This also deletes ${entry.receiptCount} '
-                    '${entry.receiptCount == 1 ? 'payment' : 'payments'} '
-                    '(${Money.format(entry.receivedMinor)}) and the income '
-                    'recorded for them. This cannot be undone. '
-                    'Tip: export a backup first.'
-              : 'This cannot be undone. Tip: export a backup first.',
+              ? context.tr(
+                  'This also deletes ${entry.receiptCount} '
+                      '${entry.receiptCount == 1 ? 'payment' : 'payments'} '
+                      '(${Money.format(entry.receivedMinor)}) and the income '
+                      'recorded for them. This cannot be undone. '
+                      'Tip: export a backup first.',
+                  'এতে ${entry.receiptCount}টি পেমেন্ট '
+                      '(${Money.format(entry.receivedMinor)}) এবং সেগুলোর জন্য '
+                      'রেকর্ড করা আয়ও মুছে যাবে। এটি আর ফেরানো যাবে না। '
+                      'পরামর্শ: আগে ব্যাকআপ এক্সপোর্ট করে নিন।',
+                )
+              : context.tr(
+                  'This cannot be undone. Tip: export a backup first.',
+                  'এটি আর ফেরানো যাবে না। পরামর্শ: আগে ব্যাকআপ এক্সপোর্ট করে নিন।',
+                ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
+            child: Text(context.tr('Cancel', 'বাতিল')),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
               backgroundColor: Theme.of(context).colorScheme.error,
             ),
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Delete'),
+            child: Text(context.tr('Delete', 'মুছে ফেলুন')),
           ),
         ],
       ),
@@ -109,7 +124,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
     if (confirmed == true) {
       await _run(
         () => ref.read(workRepositoryProvider).deleteEntry(entry.id),
-        'Work entry deleted.',
+        context.tr('Work entry deleted.', 'কাজের এন্ট্রি মুছে ফেলা হয়েছে।'),
       );
     }
   }
@@ -123,11 +138,11 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Work'),
+        title: Text(context.tr('Work', 'কাজ')),
         actions: [
           IconButton(
             icon: const Icon(Icons.receipt_long),
-            tooltip: 'Export slip',
+            tooltip: context.tr('Export slip', 'স্লিপ এক্সপোর্ট'),
             onPressed: () => context.push(AppRoutes.workSlipExport),
           ),
         ],
@@ -135,7 +150,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _openForm(kind: WorkKind.extra),
         icon: const Icon(Icons.add),
-        label: const Text('Extra work'),
+        label: Text(context.tr('Extra work', 'অতিরিক্ত কাজ')),
       ),
       body: RefreshIndicator(
         onRefresh: () async {
@@ -168,13 +183,13 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
                           () => ref
                               .read(workRepositoryProvider)
                               .setDutyDay(today, overtimeMinutes: minutes),
-                          'Duty saved.',
+                          context.tr('Duty saved.', 'ডিউটি সেভ করা হয়েছে।'),
                         ),
                         onUndo: () => _run(
                           () => ref
                               .read(workRepositoryProvider)
                               .removeDutyDay(today),
-                          'Duty removed.',
+                          context.tr('Duty removed.', 'ডিউটি সরানো হয়েছে।'),
                         ),
                         onAddExtra: () => _openForm(kind: WorkKind.extra),
                       ),
@@ -189,7 +204,10 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
                           () => ref
                               .read(workRepositoryProvider)
                               .setJobActive(job.id, isActive: true),
-                          'Job is active again.',
+                          context.tr(
+                            'Job is active again.',
+                            'চাকরি আবার চালু করা হয়েছে।',
+                          ),
                         ),
                       ),
                       const SizedBox(height: 16),
@@ -251,7 +269,10 @@ class _TodayCard extends StatelessWidget {
                 const Icon(Icons.work_outline),
                 const SizedBox(width: 8),
                 Text(
-                  'Today · ${AppDates.display(AppDates.fromDb(today))}',
+                  context.tr(
+                    'Today · ${AppDates.display(AppDates.fromDb(today))}',
+                    'আজ · ${AppDates.display(AppDates.fromDb(today))}',
+                  ),
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
@@ -260,23 +281,34 @@ class _TodayCard extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             if (isFriday && entry == null) ...[
-              const Text(
-                'Friday — weekly holiday. No duty today. '
-                'Extra work can still be recorded.',
+              Text(
+                context.tr(
+                  'Friday — weekly holiday. No duty today. '
+                      'Extra work can still be recorded.',
+                  'শুক্রবার — সাপ্তাহিক ছুটি। আজ ডিউটি নেই। '
+                      'তবু অতিরিক্ত কাজ রেকর্ড করা যাবে।',
+                ),
               ),
               const SizedBox(height: 12),
               OutlinedButton.icon(
                 onPressed: onAddExtra,
                 icon: const Icon(Icons.add),
-                label: const Text('Add extra work'),
+                label: Text(
+                  context.tr('Add extra work', 'অতিরিক্ত কাজ যোগ করুন'),
+                ),
               ),
             ] else if (entry == null) ...[
-              const Text('Basic duty is 10 hours, starting 5 AM.'),
+              Text(
+                context.tr(
+                  'Basic duty is 10 hours, starting 5 AM.',
+                  'বেসিক ডিউটি 10 ঘণ্টা, সকাল 5টা থেকে শুরু।',
+                ),
+              ),
               const SizedBox(height: 12),
               FilledButton.icon(
                 onPressed: () => onSetOvertime(0),
                 icon: const Icon(Icons.check),
-                label: const Text('Basic duty done'),
+                label: Text(context.tr('Basic duty done', 'বেসিক ডিউটি শেষ')),
               ),
             ] else ...[
               Row(
@@ -289,20 +321,28 @@ class _TodayCard extends StatelessWidget {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Basic duty done '
-                      '(${WorkMath.formatMinutes(entry!.basicMinutes)})'
-                      '${overtime > 0 ? ' + ${WorkMath.formatMinutes(overtime)} overtime' : ''}',
+                      context.tr(
+                        'Basic duty done '
+                            '(${WorkMath.formatMinutes(entry!.basicMinutes)})'
+                            '${overtime > 0 ? ' + ${WorkMath.formatMinutes(overtime)} overtime' : ''}',
+                        'বেসিক ডিউটি শেষ '
+                            '(${WorkMath.formatMinutes(entry!.basicMinutes)})'
+                            '${overtime > 0 ? ' + ${WorkMath.formatMinutes(overtime)} ওভারটাইম' : ''}',
+                      ),
                     ),
                   ),
-                  TextButton(onPressed: onUndo, child: const Text('Undo')),
+                  TextButton(
+                    onPressed: onUndo,
+                    child: Text(context.tr('Undo', 'ফেরান')),
+                  ),
                 ],
               ),
               const SizedBox(height: 8),
               Row(
                 children: [
-                  const Expanded(child: Text('Overtime')),
+                  Expanded(child: Text(context.tr('Overtime', 'ওভারটাইম'))),
                   IconButton(
-                    tooltip: 'Less overtime',
+                    tooltip: context.tr('Less overtime', 'ওভারটাইম কমান'),
                     onPressed: overtime <= 0
                         ? null
                         : () => onSetOvertime(overtime - 30),
@@ -317,7 +357,7 @@ class _TodayCard extends StatelessWidget {
                     ),
                   ),
                   IconButton(
-                    tooltip: 'More overtime',
+                    tooltip: context.tr('More overtime', 'ওভারটাইম বাড়ান'),
                     onPressed: overtime >= 720
                         ? null
                         : () => onSetOvertime(overtime + 30),
@@ -361,7 +401,7 @@ class _JobsSection extends StatelessWidget {
           children: [
             Expanded(
               child: Text(
-                'Jobs',
+                context.tr('Jobs', 'চাকরি'),
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w700,
                 ),
@@ -370,7 +410,7 @@ class _JobsSection extends StatelessWidget {
             TextButton.icon(
               onPressed: onAddJob,
               icon: const Icon(Icons.add),
-              label: const Text('Add job'),
+              label: Text(context.tr('Add job', 'চাকরি যোগ করুন')),
             ),
           ],
         ),
@@ -386,9 +426,14 @@ class _JobsSection extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsets.all(16),
                   child: Text(
-                    'No job added yet. Add your company once — '
-                    'site, contact, rate and pay day — and daily '
-                    'duty will use it automatically.',
+                    context.tr(
+                      'No job added yet. Add your company once — '
+                          'site, contact, rate and pay day — and daily '
+                          'duty will use it automatically.',
+                      'এখনো কোনো চাকরি যোগ করা হয়নি। আপনার কোম্পানি একবার '
+                          'যোগ করুন — সাইট, যোগাযোগ, রেট আর বেতনের দিন — '
+                          'তারপর প্রতিদিনের ডিউটি নিজে থেকেই সেটা ব্যবহার করবে।',
+                    ),
                     style: theme.textTheme.bodyMedium,
                   ),
                 ),
@@ -401,7 +446,7 @@ class _JobsSection extends StatelessWidget {
                 if (archived.isNotEmpty) ...[
                   const SizedBox(height: 8),
                   Text(
-                    'Archived jobs',
+                    context.tr('Archived jobs', 'আর্কাইভ করা চাকরি'),
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w700,
                       color: theme.colorScheme.onSurfaceVariant,
@@ -418,13 +463,19 @@ class _JobsSection extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                         ),
                         subtitle: Text(
-                          job.site ?? 'Finished job',
+                          job.site ??
+                              context.tr(
+                                'Finished job',
+                                'শেষ হয়ে যাওয়া চাকরি',
+                              ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
                         trailing: TextButton(
                           onPressed: () => onUnarchive(job),
-                          child: const Text('Unarchive'),
+                          child: Text(
+                            context.tr('Unarchive', 'আর্কাইভ থেকে ফেরান'),
+                          ),
                         ),
                         onTap: () => onOpenJob(job),
                       ),
@@ -448,11 +499,24 @@ class _JobsSection extends StatelessWidget {
       owedMinor: summary.owedMinor,
     );
     final rate = job.rateMinor == null
-        ? job.payType.label
+        ? context.tr(job.payType.label, switch (job.payType) {
+            WorkPayType.hourly => 'ঘণ্টা হিসেবে',
+            WorkPayType.daily => 'দিন হিসেবে',
+            WorkPayType.monthly => 'মাসিক নির্দিষ্ট',
+          })
         : switch (job.payType) {
-            WorkPayType.hourly => '${Money.format(job.rateMinor!)}/hour',
-            WorkPayType.daily => '${Money.format(job.rateMinor!)}/day',
-            WorkPayType.monthly => '${Money.format(job.rateMinor!)}/month',
+            WorkPayType.hourly => context.tr(
+              '${Money.format(job.rateMinor!)}/hour',
+              '${Money.format(job.rateMinor!)}/ঘণ্টা',
+            ),
+            WorkPayType.daily => context.tr(
+              '${Money.format(job.rateMinor!)}/day',
+              '${Money.format(job.rateMinor!)}/দিন',
+            ),
+            WorkPayType.monthly => context.tr(
+              '${Money.format(job.rateMinor!)}/month',
+              '${Money.format(job.rateMinor!)}/মাস',
+            ),
           };
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
@@ -468,9 +532,15 @@ class _JobsSection extends StatelessWidget {
             [
               if (job.site != null) job.site!,
               rate,
-              'next pay ${AppDates.display(AppDates.fromDb(nextPay))}',
+              context.tr(
+                'next pay ${AppDates.display(AppDates.fromDb(nextPay))}',
+                'পরের বেতন ${AppDates.display(AppDates.fromDb(nextPay))}',
+              ),
               if (summary.owedMinor > 0)
-                'owed ${Money.format(summary.owedMinor)}',
+                context.tr(
+                  'owed ${Money.format(summary.owedMinor)}',
+                  'বাকি ${Money.format(summary.owedMinor)}',
+                ),
             ].join(' · '),
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
@@ -542,7 +612,7 @@ class _MonthCard extends StatelessWidget {
             Row(
               children: [
                 IconButton(
-                  tooltip: 'Previous month',
+                  tooltip: context.tr('Previous month', 'আগের মাস'),
                   onPressed: onPrevious,
                   icon: const Icon(Icons.chevron_left),
                 ),
@@ -556,7 +626,7 @@ class _MonthCard extends StatelessWidget {
                   ),
                 ),
                 IconButton(
-                  tooltip: 'Next month',
+                  tooltip: context.tr('Next month', 'পরের মাস'),
                   onPressed: onNext,
                   icon: const Icon(Icons.chevron_right),
                 ),
@@ -565,30 +635,48 @@ class _MonthCard extends StatelessWidget {
             const SizedBox(height: 8),
             Row(
               children: [
-                stat('Duty days', '${summary.dutyDays}'),
                 stat(
-                  'Duty hours',
+                  context.tr('Duty days', 'ডিউটির দিন'),
+                  '${summary.dutyDays}',
+                ),
+                stat(
+                  context.tr('Duty hours', 'ডিউটির ঘণ্টা'),
                   WorkMath.formatMinutes(summary.totalDutyMinutes),
                 ),
                 stat(
-                  'Overtime',
+                  context.tr('Overtime', 'ওভারটাইম'),
                   WorkMath.formatMinutes(summary.overtimeMinutes),
                 ),
-                stat('Extra jobs', '${summary.extraJobs}'),
+                stat(
+                  context.tr('Extra jobs', 'অতিরিক্ত কাজ'),
+                  '${summary.extraJobs}',
+                ),
               ],
             ),
             const SizedBox(height: 16),
             Row(
               children: [
-                stat('Promised', Money.format(summary.promisedMinor)),
-                stat('Received', Money.format(summary.receivedMinor)),
-                stat('Still owed', Money.format(summary.owedMinor)),
+                stat(
+                  context.tr('Promised', 'প্রতিশ্রুত'),
+                  Money.format(summary.promisedMinor),
+                ),
+                stat(
+                  context.tr('Received', 'পাওয়া'),
+                  Money.format(summary.receivedMinor),
+                ),
+                stat(
+                  context.tr('Still owed', 'এখনো বাকি'),
+                  Money.format(summary.owedMinor),
+                ),
               ],
             ),
             if (totalOwedMinor != summary.owedMinor) ...[
               const SizedBox(height: 8),
               Text(
-                'Still owed from all months: ${Money.format(totalOwedMinor)}',
+                context.tr(
+                  'Still owed from all months: ${Money.format(totalOwedMinor)}',
+                  'সব মাস মিলিয়ে এখনো বাকি: ${Money.format(totalOwedMinor)}',
+                ),
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -597,7 +685,7 @@ class _MonthCard extends StatelessWidget {
             if (summary.owedByPerson.isNotEmpty) ...[
               const Divider(height: 24),
               Text(
-                'Who still owes',
+                context.tr('Who still owes', 'কার কাছে এখনো বাকি'),
                 style: theme.textTheme.titleSmall?.copyWith(
                   fontWeight: FontWeight.w700,
                 ),
@@ -648,8 +736,12 @@ class _EntryList extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Text(
-            'No work recorded yet. Tap "Basic duty done" above, '
-            'or add an extra job.',
+            context.tr(
+              'No work recorded yet. Tap "Basic duty done" above, '
+                  'or add an extra job.',
+              'এখনো কোনো কাজ রেকর্ড করা হয়নি। উপরে "বেসিক ডিউটি শেষ" '
+                  'চাপুন, অথবা অতিরিক্ত কাজ যোগ করুন।',
+            ),
             style: theme.textTheme.bodyMedium,
           ),
         ),
@@ -682,18 +774,18 @@ class _EntryList extends StatelessWidget {
             ),
             title: Text(
               entry.isDuty
-                  ? 'Duty'
+                  ? context.tr('Duty', 'ডিউটি')
                   : '${entry.displayTitle} · ${entry.personName ?? ''}',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
             subtitle: Text(
-              _subtitle(entry),
+              _subtitle(context, entry),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
             ),
             trailing: PopupMenuButton<String>(
-              tooltip: 'Work actions',
+              tooltip: context.tr('Work actions', 'কাজের অপশন'),
               onSelected: (action) {
                 switch (action) {
                   case 'receive':
@@ -704,10 +796,19 @@ class _EntryList extends StatelessWidget {
                     onDelete(entry);
                 }
               },
-              itemBuilder: (context) => const [
-                PopupMenuItem(value: 'receive', child: Text('Receive payment')),
-                PopupMenuItem(value: 'edit', child: Text('Edit')),
-                PopupMenuItem(value: 'delete', child: Text('Delete')),
+              itemBuilder: (context) => [
+                PopupMenuItem(
+                  value: 'receive',
+                  child: Text(context.tr('Receive payment', 'পেমেন্ট নিন')),
+                ),
+                PopupMenuItem(
+                  value: 'edit',
+                  child: Text(context.tr('Edit', 'এডিট করুন')),
+                ),
+                PopupMenuItem(
+                  value: 'delete',
+                  child: Text(context.tr('Delete', 'মুছে ফেলুন')),
+                ),
               ],
             ),
             onTap: () => onEdit(entry),
@@ -722,21 +823,36 @@ class _EntryList extends StatelessWidget {
     );
   }
 
-  String _subtitle(WorkEntry entry) {
+  String _subtitle(BuildContext context, WorkEntry entry) {
     final date = AppDates.display(AppDates.fromDb(entry.workDate));
     final hours = entry.isDuty
-        ? '${WorkMath.formatMinutes(entry.basicMinutes)} basic'
-              '${entry.overtimeMinutes > 0 ? ' + ${WorkMath.formatMinutes(entry.overtimeMinutes)} overtime' : ''}'
+        ? context.tr(
+            '${WorkMath.formatMinutes(entry.basicMinutes)} basic'
+                '${entry.overtimeMinutes > 0 ? ' + ${WorkMath.formatMinutes(entry.overtimeMinutes)} overtime' : ''}',
+            '${WorkMath.formatMinutes(entry.basicMinutes)} বেসিক'
+                '${entry.overtimeMinutes > 0 ? ' + ${WorkMath.formatMinutes(entry.overtimeMinutes)} ওভারটাইম' : ''}',
+          )
         : entry.basicMinutes > 0
         ? WorkMath.formatMinutes(entry.basicMinutes)
         : '';
     final money = entry.promisedMinor == null
         ? entry.receivedMinor > 0
-              ? 'Received ${Money.format(entry.receivedMinor)}'
-              : 'Promised amount not entered'
-        : 'Promised ${Money.format(entry.promisedMinor!)} · '
-              'received ${Money.format(entry.receivedMinor)} · '
-              '${entry.isFullyPaid ? 'fully paid' : 'owed ${Money.format(entry.owedMinor ?? 0)}'}';
+              ? context.tr(
+                  'Received ${Money.format(entry.receivedMinor)}',
+                  'পাওয়া ${Money.format(entry.receivedMinor)}',
+                )
+              : context.tr(
+                  'Promised amount not entered',
+                  'প্রতিশ্রুত টাকার পরিমাণ দেওয়া হয়নি',
+                )
+        : context.tr(
+            'Promised ${Money.format(entry.promisedMinor!)} · '
+                'received ${Money.format(entry.receivedMinor)} · '
+                '${entry.isFullyPaid ? 'fully paid' : 'owed ${Money.format(entry.owedMinor ?? 0)}'}',
+            'প্রতিশ্রুত ${Money.format(entry.promisedMinor!)} · '
+                'পাওয়া ${Money.format(entry.receivedMinor)} · '
+                '${entry.isFullyPaid ? 'পুরো টাকা পাওয়া গেছে' : 'বাকি ${Money.format(entry.owedMinor ?? 0)}'}',
+          );
     return [date, if (hours.isNotEmpty) hours, money].join(' · ');
   }
 }

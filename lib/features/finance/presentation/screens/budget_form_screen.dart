@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/i18n/language_scope.dart';
 import '../../../../core/utils/error_text.dart';
 import '../../../../core/utils/money.dart';
 import '../../data/budget_repository.dart';
@@ -92,7 +93,14 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
       ref.invalidate(budgetSummaryProvider);
       if (mounted) context.pop();
     } catch (error) {
-      _showError(_messageFor(error, 'save the budget'));
+      if (!mounted) return;
+      _showError(
+        _messageFor(
+          error,
+          'save the budget',
+          'বাজেটটি সেভ করা যায়নি। আবার চেষ্টা করুন।',
+        ),
+      );
     }
   }
 
@@ -102,15 +110,24 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text('Delete the ${budget.categoryName} budget?'),
+        title: Text(
+          dialogContext.tr(
+            'Delete the ${budget.categoryName} budget?',
+            '${budget.categoryName} বাজেটটি মুছবেন?',
+          ),
+        ),
         content: Text(
-          'The ${_month.label} budget will be removed. '
-          'Your transactions are not affected.',
+          dialogContext.tr(
+            'The ${_month.label} budget will be removed. '
+                'Your transactions are not affected.',
+            '${_monthLabel(dialogContext, _month)}-এর বাজেটটি মুছে যাবে। '
+                'আপনার লেনদেনে কোনো প্রভাব পড়বে না।',
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
+            child: Text(dialogContext.tr('Cancel', 'বাতিল')),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
@@ -118,7 +135,7 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
               foregroundColor: Theme.of(dialogContext).colorScheme.onError,
             ),
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Delete'),
+            child: Text(dialogContext.tr('Delete', 'মুছুন')),
           ),
         ],
       ),
@@ -131,15 +148,26 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
       ref.invalidate(budgetSummaryProvider);
       if (mounted) context.pop();
     } catch (error) {
-      _showError(_messageFor(error, 'delete the budget'));
+      if (!mounted) return;
+      _showError(
+        _messageFor(
+          error,
+          'delete the budget',
+          'বাজেটটি মোছা যায়নি। আবার চেষ্টা করুন।',
+        ),
+      );
     }
   }
 
   /// Our own rule messages are shown as they are; anything else (for example
   /// a database problem) gets the friendly wording.
-  String _messageFor(Object error, String action) {
-    if (error is InvalidBudgetException) return error.message;
-    return ErrorText.friendly(error, action: action);
+  String _messageFor(Object error, String action, String bangla) {
+    return context.tr(
+      error is InvalidBudgetException
+          ? error.message
+          : ErrorText.friendly(error, action: action),
+      bangla,
+    );
   }
 
   void _showError(String message) {
@@ -158,12 +186,16 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(_isEditing ? 'Edit budget' : 'Add budget'),
+        title: Text(
+          _isEditing
+              ? context.tr('Edit budget', 'বাজেট বদলান')
+              : context.tr('Add budget', 'বাজেট যোগ করুন'),
+        ),
         actions: [
           if (_isEditing)
             IconButton(
               icon: const Icon(Icons.delete_outline),
-              tooltip: 'Delete budget',
+              tooltip: context.tr('Delete budget', 'বাজেট মুছুন'),
               onPressed: _isSaving ? null : _delete,
             ),
         ],
@@ -175,9 +207,15 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              Text(_month.label, style: theme.textTheme.titleMedium),
+              Text(
+                _monthLabel(context, _month),
+                style: theme.textTheme.titleMedium,
+              ),
               const SizedBox(height: 16),
-              Text('Category', style: theme.textTheme.titleSmall),
+              Text(
+                context.tr('Category', 'ক্যাটাগরি'),
+                style: theme.textTheme.titleSmall,
+              ),
               const SizedBox(height: 8),
               if (budget != null) ...[
                 Chip(label: Text(budget.categoryName)),
@@ -185,8 +223,12 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
                     child: Text(
-                      'This category is archived. You can still change or '
-                      'delete this budget.',
+                      context.tr(
+                        'This category is archived. You can still change or '
+                            'delete this budget.',
+                        'এই ক্যাটাগরি আর্কাইভ করা। তবু এই বাজেট বদলাতে বা '
+                            'মুছতে পারবেন।',
+                      ),
                       style: theme.textTheme.bodySmall,
                     ),
                   ),
@@ -194,7 +236,10 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
                 categories.when(
                   loading: () => const LinearProgressIndicator(),
                   error: (error, _) => Text(
-                    ErrorText.friendly(error, action: 'load categories'),
+                    context.tr(
+                      ErrorText.friendly(error, action: 'load categories'),
+                      'ক্যাটাগরি লোড করা যায়নি। আবার চেষ্টা করুন।',
+                    ),
                   ),
                   data: (list) {
                     final taken = {
@@ -210,8 +255,12 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
                     ];
                     if (choices.isEmpty) {
                       return Text(
-                        'Every expense category already has a budget for '
-                        '${_month.label}.',
+                        context.tr(
+                          'Every expense category already has a budget for '
+                              '${_month.label}.',
+                          '${_monthLabel(context, _month)}-এর জন্য সব খরচের '
+                              'ক্যাটাগরির বাজেট আগেই আছে।',
+                        ),
                         style: theme.textTheme.bodyMedium,
                       );
                     }
@@ -238,7 +287,10 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
                           Padding(
                             padding: const EdgeInsets.only(top: 8),
                             child: Text(
-                              'Choose a category',
+                              context.tr(
+                                'Choose a category',
+                                'একটি ক্যাটাগরি বেছে নিন',
+                              ),
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: theme.colorScheme.error,
                               ),
@@ -259,11 +311,12 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
                   FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
                 ],
                 decoration: InputDecoration(
-                  labelText: 'Monthly budget',
+                  labelText: context.tr('Monthly budget', 'মাসিক বাজেট'),
                   prefixText: '${AppConstants.defaultCurrency} ',
                   border: const OutlineInputBorder(),
                 ),
-                validator: Money.validateAmountText,
+                validator: (value) =>
+                    _trAmountError(context, Money.validateAmountText(value)),
                 autovalidateMode: AutovalidateMode.onUserInteraction,
               ),
               const SizedBox(height: 24),
@@ -275,7 +328,11 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
                         height: 20,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : Text(_isEditing ? 'Save changes' : 'Save budget'),
+                    : Text(
+                        _isEditing
+                            ? context.tr('Save changes', 'পরিবর্তন সেভ করুন')
+                            : context.tr('Save budget', 'বাজেট সেভ করুন'),
+                      ),
               ),
             ],
           ),
@@ -284,3 +341,18 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
     );
   }
 }
+
+/// Month name in Bangla in Bangla mode (Western digits stay).
+String _monthLabel(BuildContext context, BudgetMonth month) => context.tr(
+  month.label,
+  '${const ['জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর'][month.month - 1]} ${month.year}',
+);
+
+/// Bangla for the amount validator messages from Money (core).
+String? _trAmountError(BuildContext context, String? message) => message == null
+    ? null
+    : context.tr(message, switch (message) {
+        'Enter an amount' => 'টাকার পরিমাণ দিন',
+        'The amount must be greater than zero' => 'পরিমাণ শূন্যের বেশি হতে হবে',
+        _ => 'সঠিক পরিমাণ দিন, যেমন 1250.50',
+      });

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/i18n/language_scope.dart';
 import '../../../../core/utils/error_text.dart';
 import '../../../../core/utils/money.dart';
 import '../../../finance/domain/transaction_type.dart';
@@ -81,14 +82,14 @@ class _RecurringRuleFormScreenState
     setState(() {
       if (salary) {
         _kind = TransactionType.income;
-        _title.text = 'Salary';
+        _title.text = context.tr('Salary', 'বেতন');
         _amountVaries = true;
         _amount.clear();
         _anyDay = true;
         _categoryId = _categoryIdNamed('Salary', TransactionType.income);
       } else {
         _kind = TransactionType.expense;
-        _title.text = 'Room rent';
+        _title.text = context.tr('Room rent', 'রুম ভাড়া');
         _amountVaries = false;
         _anyDay = false;
         _dayOfMonth = 10;
@@ -177,16 +178,26 @@ class _RecurringRuleFormScreenState
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text('Delete "${rule.title}"?'),
-        content: const Text(
-          'The rule and its pending months will be removed, so the app '
-          'will stop asking. Money already confirmed stays in your '
-          'transactions and balances.\n\nThis cannot be undone.',
+        title: Text(
+          dialogContext.tr(
+            'Delete "${rule.title}"?',
+            '"${rule.title}" মুছে ফেলবেন?',
+          ),
+        ),
+        content: Text(
+          dialogContext.tr(
+            'The rule and its pending months will be removed, so the app '
+                'will stop asking. Money already confirmed stays in your '
+                'transactions and balances.\n\nThis cannot be undone.',
+            'নিয়মটা আর এর বাকি মাসগুলো সরিয়ে ফেলা হবে, ফলে অ্যাপ আর '
+                'জিজ্ঞেস করবে না। আগেই নিশ্চিত করা টাকা আপনার লেনদেন আর '
+                'ব্যালেন্সে থেকে যাবে।\n\nএটি আর ফেরানো যাবে না।',
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
+            child: Text(dialogContext.tr('Cancel', 'বাতিল')),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
@@ -194,7 +205,7 @@ class _RecurringRuleFormScreenState
               foregroundColor: Theme.of(dialogContext).colorScheme.onError,
             ),
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Delete'),
+            child: Text(dialogContext.tr('Delete', 'মুছে ফেলুন')),
           ),
         ],
       ),
@@ -226,12 +237,16 @@ class _RecurringRuleFormScreenState
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(_isEditing ? 'Edit recurring' : 'Add recurring'),
+        title: Text(
+          _isEditing
+              ? context.tr('Edit recurring', 'নিয়মিত এডিট করুন')
+              : context.tr('Add recurring', 'নিয়মিত যোগ করুন'),
+        ),
         actions: [
           if (_isEditing)
             IconButton(
               icon: const Icon(Icons.delete_outline),
-              tooltip: 'Delete rule',
+              tooltip: context.tr('Delete rule', 'নিয়ম মুছে ফেলুন'),
               onPressed: _saving ? null : _delete,
             ),
         ],
@@ -244,21 +259,28 @@ class _RecurringRuleFormScreenState
             padding: const EdgeInsets.all(16),
             children: [
               if (!_isEditing) ...[
-                Text('Start from', style: theme.textTheme.titleSmall),
+                Text(
+                  context.tr('Start from', 'এখান থেকে শুরু করুন'),
+                  style: theme.textTheme.titleSmall,
+                ),
                 const SizedBox(height: 8),
                 Wrap(
                   spacing: 8,
                   children: [
                     ActionChip(
                       avatar: const Icon(Icons.payments_outlined, size: 18),
-                      label: const Text('Salary (varies)'),
+                      label: Text(
+                        context.tr('Salary (varies)', 'বেতন (বদলায়)'),
+                      ),
                       onPressed: _saving
                           ? null
                           : () => _applyPreset(salary: true),
                     ),
                     ActionChip(
                       avatar: const Icon(Icons.home_outlined, size: 18),
-                      label: const Text('Room rent (10th)'),
+                      label: Text(
+                        context.tr('Room rent (10th)', 'রুম ভাড়া (10 তারিখ)'),
+                      ),
                       onPressed: _saving
                           ? null
                           : () => _applyPreset(salary: false),
@@ -268,16 +290,16 @@ class _RecurringRuleFormScreenState
                 const SizedBox(height: 20),
               ],
               SegmentedButton<TransactionType>(
-                segments: const [
+                segments: [
                   ButtonSegment(
                     value: TransactionType.income,
-                    icon: Icon(Icons.arrow_downward),
-                    label: Text('Income'),
+                    icon: const Icon(Icons.arrow_downward),
+                    label: Text(context.tr('Income', 'আয়')),
                   ),
                   ButtonSegment(
                     value: TransactionType.expense,
-                    icon: Icon(Icons.arrow_upward),
-                    label: Text('Expense'),
+                    icon: const Icon(Icons.arrow_upward),
+                    label: Text(context.tr('Expense', 'খরচ')),
                   ),
                 ],
                 selected: {_kind},
@@ -292,8 +314,12 @@ class _RecurringRuleFormScreenState
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
                   child: Text(
-                    'Income/expense cannot change. Delete and re-add '
-                    'the rule to change it.',
+                    context.tr(
+                      'Income/expense cannot change. Delete and re-add '
+                          'the rule to change it.',
+                      'আয়/খরচ বদলানো যাবে না। বদলাতে হলে নিয়মটা মুছে '
+                          'আবার যোগ করুন।',
+                    ),
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -304,21 +330,34 @@ class _RecurringRuleFormScreenState
                 controller: _title,
                 enabled: !_saving,
                 textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(
-                  labelText: 'Name',
-                  hintText: 'Salary, Room rent, ...',
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: context.tr('Name', 'নাম'),
+                  hintText: context.tr(
+                    'Salary, Room rent, ...',
+                    'বেতন, রুম ভাড়া, ...',
+                  ),
+                  border: const OutlineInputBorder(),
                 ),
-                validator: (value) =>
-                    (value ?? '').trim().isEmpty ? 'Give it a name' : null,
+                validator: (value) => (value ?? '').trim().isEmpty
+                    ? context.tr('Give it a name', 'একটা নাম দিন')
+                    : null,
               ),
               const SizedBox(height: 8),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Amount varies / not known'),
-                subtitle: const Text(
-                  'Like salary: the app asks each month and you enter '
-                  'the real amount then.',
+                title: Text(
+                  context.tr(
+                    'Amount varies / not known',
+                    'টাকার পরিমাণ বদলায় / জানা নেই',
+                  ),
+                ),
+                subtitle: Text(
+                  context.tr(
+                    'Like salary: the app asks each month and you enter '
+                        'the real amount then.',
+                    'বেতনের মতো: অ্যাপ প্রতি মাসে জিজ্ঞেস করবে, তখন '
+                        'আসল টাকার পরিমাণটা আপনি লিখবেন।',
+                  ),
                 ),
                 value: _amountVaries,
                 onChanged: _saving
@@ -336,29 +375,39 @@ class _RecurringRuleFormScreenState
                     FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
                   ],
                   decoration: InputDecoration(
-                    labelText: 'Expected amount each month',
+                    labelText: context.tr(
+                      'Expected amount each month',
+                      'প্রতি মাসে প্রত্যাশিত টাকার পরিমাণ',
+                    ),
                     prefixText: '${AppConstants.defaultCurrency} ',
-                    helperText:
-                        'Prefilled when you confirm; still editable then.',
+                    helperText: context.tr(
+                      'Prefilled when you confirm; still editable then.',
+                      'নিশ্চিত করার সময় আগে থেকে বসানো থাকবে; তখনো বদলানো যাবে।',
+                    ),
                     border: const OutlineInputBorder(),
                   ),
                   validator: Money.validateAmountText,
                 ),
               const SizedBox(height: 16),
-              Text('When each month', style: theme.textTheme.titleSmall),
+              Text(
+                context.tr('When each month', 'প্রতি মাসে কখন'),
+                style: theme.textTheme.titleSmall,
+              ),
               const SizedBox(height: 8),
               Wrap(
                 spacing: 8,
                 children: [
                   ChoiceChip(
-                    label: const Text('Any day (varies)'),
+                    label: Text(
+                      context.tr('Any day (varies)', 'যেকোনো দিন (বদলায়)'),
+                    ),
                     selected: _anyDay,
                     onSelected: _saving
                         ? null
                         : (_) => setState(() => _anyDay = true),
                   ),
                   ChoiceChip(
-                    label: const Text('Fixed day'),
+                    label: Text(context.tr('Fixed day', 'নির্দিষ্ট দিন')),
                     selected: !_anyDay,
                     onSelected: _saving
                         ? null
@@ -370,8 +419,12 @@ class _RecurringRuleFormScreenState
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
                   child: Text(
-                    'The app asks "expected this month?" — no date is '
-                    'assumed, you enter the real date when it happens.',
+                    context.tr(
+                      'The app asks "expected this month?" — no date is '
+                          'assumed, you enter the real date when it happens.',
+                      'অ্যাপ জিজ্ঞেস করবে "এই মাসে আসার কথা?" — কোনো তারিখ '
+                          'ধরে নেওয়া হয় না, ঘটলে আসল তারিখটা আপনি লিখবেন।',
+                    ),
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -385,9 +438,9 @@ class _RecurringRuleFormScreenState
                       child: DropdownButtonFormField<int>(
                         key: ValueKey('day-$_dayOfMonth'),
                         initialValue: _dayOfMonth,
-                        decoration: const InputDecoration(
-                          labelText: 'Day of month',
-                          border: OutlineInputBorder(),
+                        decoration: InputDecoration(
+                          labelText: context.tr('Day of month', 'মাসের তারিখ'),
+                          border: const OutlineInputBorder(),
                         ),
                         items: [
                           for (var day = 1; day <= 31; day++)
@@ -404,17 +457,38 @@ class _RecurringRuleFormScreenState
                       child: DropdownButtonFormField<int>(
                         key: ValueKey('remind-$_remindDaysBefore'),
                         initialValue: _remindDaysBefore,
-                        decoration: const InputDecoration(
-                          labelText: 'Remind before',
-                          border: OutlineInputBorder(),
+                        decoration: InputDecoration(
+                          labelText: context.tr(
+                            'Remind before',
+                            'আগে মনে করিয়ে দিন',
+                          ),
+                          border: const OutlineInputBorder(),
                         ),
-                        items: const [
-                          DropdownMenuItem(value: 0, child: Text('Same day')),
-                          DropdownMenuItem(value: 1, child: Text('1 day')),
-                          DropdownMenuItem(value: 2, child: Text('2 days')),
-                          DropdownMenuItem(value: 3, child: Text('3 days')),
-                          DropdownMenuItem(value: 5, child: Text('5 days')),
-                          DropdownMenuItem(value: 7, child: Text('7 days')),
+                        items: [
+                          DropdownMenuItem(
+                            value: 0,
+                            child: Text(context.tr('Same day', 'একই দিনে')),
+                          ),
+                          DropdownMenuItem(
+                            value: 1,
+                            child: Text(context.tr('1 day', '1 দিন আগে')),
+                          ),
+                          DropdownMenuItem(
+                            value: 2,
+                            child: Text(context.tr('2 days', '2 দিন আগে')),
+                          ),
+                          DropdownMenuItem(
+                            value: 3,
+                            child: Text(context.tr('3 days', '3 দিন আগে')),
+                          ),
+                          DropdownMenuItem(
+                            value: 5,
+                            child: Text(context.tr('5 days', '5 দিন আগে')),
+                          ),
+                          DropdownMenuItem(
+                            value: 7,
+                            child: Text(context.tr('7 days', '7 দিন আগে')),
+                          ),
                         ],
                         onChanged: _saving
                             ? null
@@ -428,8 +502,12 @@ class _RecurringRuleFormScreenState
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
                   child: Text(
-                    'In a short month the due day moves to its last day '
-                    '(day 31 in February becomes the 28th/29th).',
+                    context.tr(
+                      'In a short month the due day moves to its last day '
+                          '(day 31 in February becomes the 28th/29th).',
+                      'ছোট মাসে নির্ধারিত দিনটা শেষ তারিখে সরে যাবে '
+                          '(ফেব্রুয়ারিতে 31 তারিখ হয়ে যাবে 28/29)।',
+                    ),
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -449,13 +527,26 @@ class _RecurringRuleFormScreenState
                   return DropdownButtonFormField<int>(
                     key: ValueKey('account-$_accountId-${list.length}'),
                     initialValue: _accountId,
-                    hint: const Text('Choose an account'),
+                    hint: Text(
+                      context.tr(
+                        'Choose an account',
+                        'একটি অ্যাকাউন্ট বেছে নিন',
+                      ),
+                    ),
                     decoration: InputDecoration(
                       labelText: _kind == TransactionType.income
-                          ? 'Usually received into'
-                          : 'Usually paid from',
-                      helperText:
-                          'You can change the account when you confirm.',
+                          ? context.tr(
+                              'Usually received into',
+                              'সাধারণত যে অ্যাকাউন্টে আসে',
+                            )
+                          : context.tr(
+                              'Usually paid from',
+                              'সাধারণত যে অ্যাকাউন্ট থেকে দেওয়া হয়',
+                            ),
+                      helperText: context.tr(
+                        'You can change the account when you confirm.',
+                        'নিশ্চিত করার সময় অ্যাকাউন্ট বদলাতে পারবেন।',
+                      ),
                       border: const OutlineInputBorder(),
                     ),
                     items: [
@@ -463,7 +554,10 @@ class _RecurringRuleFormScreenState
                         DropdownMenuItem<int>(
                           value: rule.accountId,
                           child: Text(
-                            '${rule.accountName ?? 'Account'} (archived)',
+                            context.tr(
+                              '${rule.accountName ?? 'Account'} (archived)',
+                              '${rule.accountName ?? 'অ্যাকাউন্ট'} (আর্কাইভ করা)',
+                            ),
                           ),
                         ),
                       for (final item in list)
@@ -482,14 +576,17 @@ class _RecurringRuleFormScreenState
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
                   child: Text(
-                    'Choose an account',
+                    context.tr('Choose an account', 'একটি অ্যাকাউন্ট বেছে নিন'),
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.error,
                     ),
                   ),
                 ),
               const SizedBox(height: 20),
-              Text('Category', style: theme.textTheme.titleSmall),
+              Text(
+                context.tr('Category', 'ক্যাটাগরি'),
+                style: theme.textTheme.titleSmall,
+              ),
               const SizedBox(height: 8),
               categories.when(
                 loading: () => const LinearProgressIndicator(),
@@ -512,7 +609,10 @@ class _RecurringRuleFormScreenState
                       if (keepArchived)
                         ChoiceChip(
                           label: Text(
-                            '${rule.categoryName ?? 'Category'} (archived)',
+                            context.tr(
+                              '${rule.categoryName ?? 'Category'} (archived)',
+                              '${rule.categoryName ?? 'ক্যাটাগরি'} (আর্কাইভ করা)',
+                            ),
                           ),
                           selected: true,
                           onSelected: null,
@@ -534,7 +634,7 @@ class _RecurringRuleFormScreenState
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
                   child: Text(
-                    'Choose a category',
+                    context.tr('Choose a category', 'একটি ক্যাটাগরি বেছে নিন'),
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.error,
                     ),
@@ -544,16 +644,19 @@ class _RecurringRuleFormScreenState
               TextFormField(
                 controller: _note,
                 enabled: !_saving,
-                decoration: const InputDecoration(
-                  labelText: 'Note (optional)',
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: context.tr('Note (optional)', 'নোট (ঐচ্ছিক)'),
+                  border: const OutlineInputBorder(),
                 ),
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Active'),
-                subtitle: const Text(
-                  'Paused rules ask nothing until you resume them.',
+                title: Text(context.tr('Active', 'চালু')),
+                subtitle: Text(
+                  context.tr(
+                    'Paused rules ask nothing until you resume them.',
+                    'বন্ধ করা নিয়ম আবার চালু না করা পর্যন্ত কিছু জিজ্ঞেস করবে না।',
+                  ),
                 ),
                 value: _isActive,
                 onChanged: _saving
@@ -569,7 +672,11 @@ class _RecurringRuleFormScreenState
                         height: 20,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : Text(_isEditing ? 'Save changes' : 'Save recurring'),
+                    : Text(
+                        _isEditing
+                            ? context.tr('Save changes', 'পরিবর্তন সেভ করুন')
+                            : context.tr('Save recurring', 'নিয়মিত সেভ করুন'),
+                      ),
               ),
             ],
           ),

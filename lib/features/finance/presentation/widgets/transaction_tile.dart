@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/finance_colors.dart';
+import '../../../../core/i18n/language_scope.dart';
 import '../../../../core/utils/app_dates.dart';
 import '../../../../core/utils/money.dart';
 import '../../domain/finance_transaction.dart';
@@ -27,15 +28,17 @@ class TransactionTile extends StatelessWidget {
     final amountColor = isIncome
         ? colors.income
         : isExpense
-            ? colors.expense
-            : colors.transfer;
+        ? colors.expense
+        : colors.transfer;
     final sign = isIncome
         ? '+'
         : isExpense
-            ? '-'
-            : '';
+        ? '-'
+        : '';
 
-    final title = isTransfer ? 'Transfer' : (item.categoryName ?? 'No category');
+    final title = isTransfer
+        ? context.tr('Transfer', 'ট্রান্সফার')
+        : (item.categoryName ?? context.tr('No category', 'ক্যাটাগরি নেই'));
     final subtitle = isTransfer
         ? '${item.accountName} → ${item.toAccountName ?? ''}'
         : item.accountName;
@@ -92,7 +95,10 @@ class TransactionTile extends StatelessWidget {
                           const SizedBox(width: 4),
                           Flexible(
                             child: Text(
-                              'Upcoming · ${AppDates.display(item.occurredOn)}',
+                              context.tr(
+                                'Upcoming · ${AppDates.display(item.occurredOn)}',
+                                'আসছে · ${_dateLabel(context, item.occurredOn)}',
+                              ),
                               style: theme.textTheme.labelMedium?.copyWith(
                                 color: colors.upcoming,
                                 fontWeight: FontWeight.bold,
@@ -102,12 +108,15 @@ class TransactionTile extends StatelessWidget {
                         ],
                       ),
                       Text(
-                        'Not counted in balances until this date',
+                        context.tr(
+                          'Not counted in balances until this date',
+                          'এই তারিখের আগে ব্যালেন্সে ধরা হবে না',
+                        ),
                         style: theme.textTheme.labelSmall,
                       ),
                     ] else
                       Text(
-                        AppDates.display(item.occurredOn),
+                        _dateLabel(context, item.occurredOn),
                         style: theme.textTheme.labelMedium,
                       ),
                   ],
@@ -128,3 +137,9 @@ class TransactionTile extends StatelessWidget {
     );
   }
 }
+
+/// Date with a Bangla month name in Bangla mode (Western digits stay).
+String _dateLabel(BuildContext context, DateTime date) => context.tr(
+  AppDates.display(date),
+  '${date.day} ${const ['জানু', 'ফেব্রু', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টে', 'অক্টো', 'নভে', 'ডিসে'][date.month - 1]} ${date.year}',
+);

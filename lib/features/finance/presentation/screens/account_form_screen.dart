@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/i18n/language_scope.dart';
 import '../../../../core/utils/error_text.dart';
 import '../../../../core/utils/money.dart';
 import '../../data/account_repository.dart';
@@ -65,19 +66,30 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
 
   String? _validateName(String? value) {
     final name = (value ?? '').trim();
-    if (name.isEmpty) return 'Enter an account name';
+    if (name.isEmpty) {
+      return context.tr('Enter an account name', 'অ্যাকাউন্টের নাম দিন');
+    }
     if (name.length > _maxNameLength) {
-      return 'Use $_maxNameLength characters or fewer';
+      return context.tr(
+        'Use $_maxNameLength characters or fewer',
+        'সর্বোচ্চ $_maxNameLengthটি অক্ষর ব্যবহার করুন',
+      );
     }
     if (name.toLowerCase() == _duplicateName) {
-      return 'An account called "$name" already exists';
+      return context.tr(
+        'An account called "$name" already exists',
+        '"$name" নামে একটি অ্যাকাউন্ট আগেই আছে',
+      );
     }
     return null;
   }
 
   String? _validateOpeningBalance(String? value) {
     // Optional: empty means 0, and 0 is allowed.
-    return Money.validateAmountText(value, allowEmpty: true, allowZero: true);
+    return _trAmountError(
+      context,
+      Money.validateAmountText(value, allowEmpty: true, allowZero: true),
+    );
   }
 
   Future<void> _save() async {
@@ -139,27 +151,44 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
   }) async {
     final difference = newMinor - oldMinor;
     final effect = difference > 0
-        ? 'increase by ${Money.format(difference)}'
-        : 'decrease by ${Money.format(-difference)}';
+        ? context.tr(
+            'increase by ${Money.format(difference)}',
+            '${Money.format(difference)} বেড়ে যাবে',
+          )
+        : context.tr(
+            'decrease by ${Money.format(-difference)}',
+            '${Money.format(-difference)} কমে যাবে',
+          );
 
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Change opening balance?'),
+        title: Text(
+          dialogContext.tr(
+            'Change opening balance?',
+            'শুরুর ব্যালেন্স বদলাবেন?',
+          ),
+        ),
         content: Text(
-          'Opening balance: ${Money.format(oldMinor)} to '
-          '${Money.format(newMinor)}.\n\n'
-          'This changes the calculated balance of this account. '
-          'The balance will $effect.',
+          dialogContext.tr(
+            'Opening balance: ${Money.format(oldMinor)} to '
+                '${Money.format(newMinor)}.\n\n'
+                'This changes the calculated balance of this account. '
+                'The balance will $effect.',
+            'শুরুর ব্যালেন্স: ${Money.format(oldMinor)} থেকে '
+                '${Money.format(newMinor)}।\n\n'
+                'এতে এই অ্যাকাউন্টের হিসাব করা ব্যালেন্স বদলে যাবে। '
+                'ব্যালেন্স $effect।',
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancel'),
+            child: Text(dialogContext.tr('Cancel', 'বাতিল')),
           ),
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Change balance'),
+            child: Text(dialogContext.tr('Change balance', 'ব্যালেন্স বদলান')),
           ),
         ],
       ),
@@ -174,21 +203,33 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text('Archive "${account.name}"?'),
-        content: const Text(
-          'It will be hidden from your accounts list, and its balance will '
-          'no longer be part of the total. '
-          'Its transaction history is kept safely, and you can find it '
-          'again under "Archived accounts" to unarchive or delete it.',
+        title: Text(
+          dialogContext.tr(
+            'Archive "${account.name}"?',
+            '"${account.name}" আর্কাইভ করবেন?',
+          ),
+        ),
+        content: Text(
+          dialogContext.tr(
+            'It will be hidden from your accounts list, and its balance will '
+                'no longer be part of the total. '
+                'Its transaction history is kept safely, and you can find it '
+                'again under "Archived accounts" to unarchive or delete it.',
+            'এটা অ্যাকাউন্টের তালিকা থেকে লুকানো থাকবে, আর এর ব্যালেন্স '
+                'মোটের মধ্যে ধরা হবে না। '
+                'এর লেনদেনের ইতিহাস নিরাপদে থাকবে, আর "আর্কাইভ করা '
+                'অ্যাকাউন্ট"-এর নিচে আবার পেয়ে আর্কাইভ থেকে ফেরাতে বা '
+                'মুছতে পারবেন।',
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancel'),
+            child: Text(dialogContext.tr('Cancel', 'বাতিল')),
           ),
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Archive'),
+            child: Text(dialogContext.tr('Archive', 'আর্কাইভ করুন')),
           ),
         ],
       ),
@@ -220,9 +261,14 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     if (!mounted) return;
     setState(() => _isSaving = false);
     // Our own rule messages are already clear; show them as they are.
-    final message = error is AccountHasSetAsideMoneyException
-        ? error.toString()
-        : ErrorText.friendly(error, action: action);
+    final message = context.tr(
+      error is AccountHasSetAsideMoneyException
+          ? error.toString()
+          : ErrorText.friendly(error, action: action),
+      action == 'archive the account'
+          ? 'অ্যাকাউন্টটি আর্কাইভ করা যায়নি। আবার চেষ্টা করুন।'
+          : 'অ্যাকাউন্টটি সেভ করা যায়নি। আবার চেষ্টা করুন।',
+    );
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(message)));
   }
@@ -232,7 +278,13 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: Text(_isEditing ? 'Edit account' : 'Add account')),
+      appBar: AppBar(
+        title: Text(
+          _isEditing
+              ? context.tr('Edit account', 'অ্যাকাউন্ট বদলান')
+              : context.tr('Add account', 'অ্যাকাউন্ট যোগ করুন'),
+        ),
+      ),
       body: SafeArea(
         child: Form(
           key: _formKey,
@@ -245,15 +297,21 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
                 enabled: !_isSaving,
                 textCapitalization: TextCapitalization.words,
                 maxLength: _maxNameLength,
-                decoration: const InputDecoration(
-                  labelText: 'Account name',
-                  hintText: 'For example: Wallet cash, QNB',
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: context.tr('Account name', 'অ্যাকাউন্টের নাম'),
+                  hintText: context.tr(
+                    'For example: Wallet cash, QNB',
+                    'যেমন: ওয়ালেটের নগদ, QNB',
+                  ),
+                  border: const OutlineInputBorder(),
                 ),
                 validator: _validateName,
               ),
               const SizedBox(height: 16),
-              Text('Type', style: theme.textTheme.labelLarge),
+              Text(
+                context.tr('Type', 'ধরন'),
+                style: theme.textTheme.labelLarge,
+              ),
               const SizedBox(height: 8),
               Wrap(
                 spacing: 8,
@@ -262,7 +320,14 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
                   for (final type in AccountType.all)
                     ChoiceChip(
                       avatar: Icon(type.icon, size: 18),
-                      label: Text(type.label),
+                      label: Text(
+                        context.tr(type.label, switch (type.code) {
+                          'cash' => 'নগদ',
+                          'bank' => 'ব্যাংক',
+                          'wallet' => 'ওয়ালেট',
+                          _ => type.label,
+                        }),
+                      ),
                       selected: _type == type,
                       onSelected: _isSaving
                           ? null
@@ -280,11 +345,17 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
                 inputFormatters: [
                   FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
                 ],
-                decoration: const InputDecoration(
-                  labelText: 'Opening balance (optional)',
-                  helperText: 'Money in this account today. Leave empty for 0.',
+                decoration: InputDecoration(
+                  labelText: context.tr(
+                    'Opening balance (optional)',
+                    'শুরুর ব্যালেন্স (ঐচ্ছিক)',
+                  ),
+                  helperText: context.tr(
+                    'Money in this account today. Leave empty for 0.',
+                    'আজ এই অ্যাকাউন্টে থাকা টাকা। 0 হলে খালি রাখুন।',
+                  ),
                   prefixText: '${AppConstants.defaultCurrency} ',
-                  border: OutlineInputBorder(),
+                  border: const OutlineInputBorder(),
                 ),
                 validator: _validateOpeningBalance,
               ),
@@ -297,20 +368,31 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
                         height: 20,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : Text(_isEditing ? 'Save changes' : 'Add account'),
+                    : Text(
+                        _isEditing
+                            ? context.tr('Save changes', 'পরিবর্তন সেভ করুন')
+                            : context.tr('Add account', 'অ্যাকাউন্ট যোগ করুন'),
+                      ),
               ),
               if (_isEditing) ...[
                 const SizedBox(height: 12),
                 OutlinedButton.icon(
                   onPressed: _isSaving ? null : _archive,
                   icon: const Icon(Icons.archive_outlined),
-                  label: const Text('Archive account'),
+                  label: Text(
+                    context.tr('Archive account', 'অ্যাকাউন্ট আর্কাইভ করুন'),
+                  ),
                 ),
                 const SizedBox(height: 12),
                 OutlinedButton.icon(
                   onPressed: _isSaving ? null : _delete,
                   icon: const Icon(Icons.delete_outline),
-                  label: const Text('Delete account permanently'),
+                  label: Text(
+                    context.tr(
+                      'Delete account permanently',
+                      'অ্যাকাউন্ট স্থায়ীভাবে মুছুন',
+                    ),
+                  ),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: theme.colorScheme.error,
                   ),
@@ -323,3 +405,12 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     );
   }
 }
+
+/// Bangla for the amount validator messages from Money (core).
+String? _trAmountError(BuildContext context, String? message) => message == null
+    ? null
+    : context.tr(message, switch (message) {
+        'Enter an amount' => 'টাকার পরিমাণ দিন',
+        'The amount must be greater than zero' => 'পরিমাণ শূন্যের বেশি হতে হবে',
+        _ => 'সঠিক পরিমাণ দিন, যেমন 1250.50',
+      });

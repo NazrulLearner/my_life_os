@@ -116,7 +116,7 @@ void main() {
       );
       expect(
         HomeSummary.remittanceTileLine(
-          const RemittanceMonth(
+          month: const RemittanceMonth(
             count: 0,
             sentMinor: 0,
             feeMinor: 0,
@@ -146,7 +146,7 @@ void main() {
       );
       expect(
         HomeSummary.remittanceTileLine(
-          const RemittanceMonth(
+          month: const RemittanceMonth(
             count: 2,
             sentMinor: 100000,
             feeMinor: 1500,

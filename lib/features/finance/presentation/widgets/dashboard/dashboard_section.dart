@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../../core/utils/error_text.dart';
+import '../../../../../core/i18n/language_scope.dart';
 
 /// The frame shared by every dashboard card: a title, an optional
 /// "see more" link, and the content.
@@ -119,12 +120,18 @@ class AsyncBody<T> extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                ErrorText.friendly(error, action: action),
+                context.tr(
+                  ErrorText.friendly(error, action: action),
+                  'তথ্য লোড করা যায়নি। আবার চেষ্টা করুন।',
+                ),
                 style: Theme.of(context).textTheme.bodySmall
                     ?.copyWith(color: Theme.of(context).colorScheme.error),
               ),
               if (onRetry != null)
-                TextButton(onPressed: onRetry, child: const Text('Try again')),
+                TextButton(
+                  onPressed: onRetry,
+                  child: Text(context.tr('Try again', 'আবার চেষ্টা করুন')),
+                ),
             ],
           ),
         ),

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/utils/app_dates.dart';
+import '../../../../core/i18n/language_scope.dart';
 import '../../../../core/utils/error_text.dart';
 import '../../../../core/utils/money.dart';
 import '../../../../routing/app_routes.dart';
@@ -45,16 +46,25 @@ class RemittancesScreen extends ConsumerWidget {
         SnackBar(
           content: Text(
             next == RemittanceStatus.received
-                ? 'Marked as received'
-                : 'Marked as sent (not received yet)',
+                ? context.tr(
+                    'Marked as received',
+                    'পেয়েছে বলে চিহ্ন দেওয়া হয়েছে',
+                  )
+                : context.tr(
+                    'Marked as sent (not received yet)',
+                    'পাঠানো হয়েছে বলে চিহ্ন দেওয়া হয়েছে (এখনো পায়নি)',
+                  ),
           ),
         ),
       );
     } catch (error) {
       if (!context.mounted) return;
-      final message = error is InvalidRemittanceException
-          ? error.message
-          : ErrorText.friendly(error, action: 'update the remittance');
+      final message = context.tr(
+        error is InvalidRemittanceException
+            ? error.message
+            : ErrorText.friendly(error, action: 'update the remittance'),
+        'রেমিট্যান্সটি বদলানো যায়নি। আবার চেষ্টা করুন।',
+      );
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(message)));
     }
@@ -68,20 +78,33 @@ class RemittancesScreen extends ConsumerWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text('Delete remittance to ${item.receiverName}?'),
+        title: Text(
+          dialogContext.tr(
+            'Delete remittance to ${item.receiverName}?',
+            '${item.receiverName}-কে পাঠানো রেমিট্যান্স মুছবেন?',
+          ),
+        ),
         content: Text(
-          'This permanently deletes the remittance of '
-          '${Money.format(item.amountSentMinor)} sent on '
-          '${AppDates.display(AppDates.fromDb(item.sentOn))}, and its '
-          'expense transaction of ${Money.format(item.totalOutMinor)} '
-          '(sent + fee). The money will come back into the '
-          '${item.accountName} balance. This cannot be undone. '
-          'Tip: export a backup first (Settings > Backup).',
+          dialogContext.tr(
+            'This permanently deletes the remittance of '
+                '${Money.format(item.amountSentMinor)} sent on '
+                '${AppDates.display(AppDates.fromDb(item.sentOn))}, and its '
+                'expense transaction of ${Money.format(item.totalOutMinor)} '
+                '(sent + fee). The money will come back into the '
+                '${item.accountName} balance. This cannot be undone. '
+                'Tip: export a backup first (Settings > Backup).',
+            'এতে ${_dateLabel(dialogContext, AppDates.fromDb(item.sentOn))} '
+                'তারিখে পাঠানো ${Money.format(item.amountSentMinor)}-এর '
+                'রেমিট্যান্স এবং তার ${Money.format(item.totalOutMinor)} '
+                '(পাঠানো + ফি) খরচের লেনদেন স্থায়ীভাবে মুছে যাবে। টাকাটা '
+                '${item.accountName} ব্যালেন্সে ফিরে আসবে। এটা আর ফেরানো '
+                'যাবে না। পরামর্শ: আগে ব্যাকআপ নিন (সেটিংস > ব্যাকআপ)।',
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
+            child: Text(dialogContext.tr('Cancel', 'বাতিল')),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
@@ -89,7 +112,7 @@ class RemittancesScreen extends ConsumerWidget {
               foregroundColor: Theme.of(dialogContext).colorScheme.onError,
             ),
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Delete'),
+            child: Text(dialogContext.tr('Delete', 'মুছুন')),
           ),
         ],
       ),
@@ -99,13 +122,21 @@ class RemittancesScreen extends ConsumerWidget {
       await ref.read(remittanceRepositoryProvider).delete(item.id);
       refreshAllFinanceData(ref);
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Remittance deleted')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            context.tr('Remittance deleted', 'রেমিট্যান্স মুছে গেছে'),
+          ),
+        ),
+      );
     } catch (error) {
       if (!context.mounted) return;
-      final message = error is InvalidRemittanceException
-          ? error.message
-          : ErrorText.friendly(error, action: 'delete the remittance');
+      final message = context.tr(
+        error is InvalidRemittanceException
+            ? error.message
+            : ErrorText.friendly(error, action: 'delete the remittance'),
+        'রেমিট্যান্সটি মোছা যায়নি। আবার চেষ্টা করুন।',
+      );
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(message)));
     }
@@ -115,11 +146,14 @@ class RemittancesScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final remittances = ref.watch(remittancesProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Remittances')),
+      appBar: AppBar(title: Text(context.tr('Remittances', 'রেমিট্যান্স'))),
       body: remittances.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, _) => _ErrorState(
-          message: ErrorText.friendly(error, action: 'load remittances'),
+          message: context.tr(
+            ErrorText.friendly(error, action: 'load remittances'),
+            'রেমিট্যান্স লোড করা যায়নি। আবার চেষ্টা করুন।',
+          ),
           onRetry: () => ref.invalidate(remittancesProvider),
         ),
         data: (items) {
@@ -148,7 +182,7 @@ class RemittancesScreen extends ConsumerWidget {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _openForm(context, ref),
         icon: const Icon(Icons.add),
-        label: const Text('Add remittance'),
+        label: Text(context.tr('Add remittance', 'রেমিট্যান্স যোগ করুন')),
       ),
     );
   }
@@ -201,21 +235,30 @@ class _SummaryCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Sent home',
+              context.tr('Sent home', 'বাড়িতে পাঠানো'),
               style: theme.textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.w700,
               ),
             ),
             const SizedBox(height: 6),
-            line('This month sent', Money.format(summary.thisMonthSentMinor)),
-            line('This year sent', Money.format(summary.thisYearSentMinor)),
             line(
-              'Total received at home',
+              context.tr('This month sent', 'এই মাসে পাঠানো'),
+              Money.format(summary.thisMonthSentMinor),
+            ),
+            line(
+              context.tr('This year sent', 'এই বছরে পাঠানো'),
+              Money.format(summary.thisYearSentMinor),
+            ),
+            line(
+              context.tr('Total received at home', 'বাড়িতে মোট পেয়েছে'),
               Money.format(summary.totalReceivedMinor, currency: 'BDT'),
             ),
             const SizedBox(height: 4),
             Text(
-              'Sent totals do not include fees.',
+              context.tr(
+                'Sent totals do not include fees.',
+                'পাঠানোর মোটে ফি ধরা হয়নি।',
+              ),
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -244,7 +287,10 @@ class _RemittanceTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final feeText = item.feeMinor > 0
-        ? ' + fee ${Money.format(item.feeMinor)}'
+        ? context.tr(
+            ' + fee ${Money.format(item.feeMinor)}',
+            ' + ফি ${Money.format(item.feeMinor)}',
+          )
         : '';
     return Card(
       child: ListTile(
@@ -267,12 +313,20 @@ class _RemittanceTile extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
         ),
         subtitle: Text(
-          '${AppDates.display(AppDates.fromDb(item.sentOn))} · '
-          '${item.method.label} · from ${item.accountName}\n'
-          'Sent ${Money.format(item.amountSentMinor)}$feeText · '
-          'rate ${RemittanceMath.rateToPlainText(item.exchangeRateMicro)}\n'
-          '${item.isReceived ? 'Received' : 'Not received yet'}'
-          '${item.receivedOn == null ? '' : ' on ${AppDates.display(AppDates.fromDb(item.receivedOn!))}'}',
+          context.tr(
+            '${AppDates.display(AppDates.fromDb(item.sentOn))} · '
+                '${item.method.label} · from ${item.accountName}\n'
+                'Sent ${Money.format(item.amountSentMinor)}$feeText · '
+                'rate ${RemittanceMath.rateToPlainText(item.exchangeRateMicro)}\n'
+                '${item.isReceived ? 'Received' : 'Not received yet'}'
+                '${item.receivedOn == null ? '' : ' on ${AppDates.display(AppDates.fromDb(item.receivedOn!))}'}',
+            '${_dateLabel(context, AppDates.fromDb(item.sentOn))} · '
+                '${_methodLabel(context, item.method)} · ${item.accountName} থেকে\n'
+                'পাঠানো ${Money.format(item.amountSentMinor)}$feeText · '
+                'রেট ${RemittanceMath.rateToPlainText(item.exchangeRateMicro)}\n'
+                '${item.isReceived ? 'পেয়েছে' : 'এখনো পায়নি'}'
+                '${item.receivedOn == null ? '' : ' ${_dateLabel(context, AppDates.fromDb(item.receivedOn!))} তারিখে'}',
+          ),
           maxLines: 3,
           overflow: TextOverflow.ellipsis,
         ),
@@ -287,7 +341,7 @@ class _RemittanceTile extends StatelessWidget {
               ),
             ),
             PopupMenuButton<String>(
-              tooltip: 'Remittance actions',
+              tooltip: context.tr('Remittance actions', 'রেমিট্যান্সের কাজ'),
               onSelected: (action) {
                 switch (action) {
                   case 'edit':
@@ -299,14 +353,28 @@ class _RemittanceTile extends StatelessWidget {
                 }
               },
               itemBuilder: (context) => [
-                const PopupMenuItem(value: 'edit', child: Text('Edit')),
+                PopupMenuItem(
+                  value: 'edit',
+                  child: Text(context.tr('Edit', 'বদলান')),
+                ),
                 PopupMenuItem(
                   value: 'toggle',
                   child: Text(
-                    item.isReceived ? 'Mark as sent' : 'Mark as received',
+                    item.isReceived
+                        ? context.tr(
+                            'Mark as sent',
+                            'পাঠানো হয়েছে বলে চিহ্ন দিন',
+                          )
+                        : context.tr(
+                            'Mark as received',
+                            'পেয়েছে বলে চিহ্ন দিন',
+                          ),
                   ),
                 ),
-                const PopupMenuItem(value: 'delete', child: Text('Delete')),
+                PopupMenuItem(
+                  value: 'delete',
+                  child: Text(context.tr('Delete', 'মুছুন')),
+                ),
               ],
             ),
           ],
@@ -337,15 +405,20 @@ class _EmptyState extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             Text(
-              'No remittances yet',
+              context.tr('No remittances yet', 'এখনো রেমিট্যান্স নেই'),
               style: theme.textTheme.titleMedium,
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 8),
             Text(
-              'When you send money home, record it here. The amount '
-              'leaves your account as one expense, and you can see how '
-              'much arrived and at what rate.',
+              context.tr(
+                'When you send money home, record it here. The amount '
+                    'leaves your account as one expense, and you can see how '
+                    'much arrived and at what rate.',
+                'বাড়িতে টাকা পাঠালে এখানে লিখুন। পরিমাণটা একটি খরচ হিসেবে '
+                    'আপনার অ্যাকাউন্ট থেকে যাবে, আর কত পৌঁছেছে ও কোন রেটে '
+                    'তা দেখতে পাবেন।',
+              ),
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -355,7 +428,7 @@ class _EmptyState extends StatelessWidget {
             FilledButton.icon(
               onPressed: onAdd,
               icon: const Icon(Icons.add),
-              label: const Text('Add remittance'),
+              label: Text(context.tr('Add remittance', 'রেমিট্যান্স যোগ করুন')),
             ),
           ],
         ),
@@ -380,10 +453,28 @@ class _ErrorState extends StatelessWidget {
           children: [
             Text(message, textAlign: TextAlign.center),
             const SizedBox(height: 16),
-            FilledButton(onPressed: onRetry, child: const Text('Try again')),
+            FilledButton(
+              onPressed: onRetry,
+              child: Text(context.tr('Try again', 'আবার চেষ্টা করুন')),
+            ),
           ],
         ),
       ),
     );
   }
 }
+
+String _methodLabel(BuildContext context, RemittanceMethod method) =>
+    context.tr(method.label, switch (method) {
+      RemittanceMethod.bank => 'ব্যাংক',
+      RemittanceMethod.mobileBanking => 'মোবাইল ব্যাংকিং',
+      RemittanceMethod.exchangeHouse => 'এক্সচেঞ্জ হাউস',
+      RemittanceMethod.cash => 'নগদ / হাতে',
+      RemittanceMethod.other => 'অন্য',
+    });
+
+/// Date with a Bangla month name in Bangla mode (Western digits stay).
+String _dateLabel(BuildContext context, DateTime date) => context.tr(
+  AppDates.display(date),
+  '${date.day} ${const ['জানু', 'ফেব্রু', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টে', 'অক্টো', 'নভে', 'ডিসে'][date.month - 1]} ${date.year}',
+);

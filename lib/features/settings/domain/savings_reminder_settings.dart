@@ -11,12 +11,16 @@ class SettingKeys {
   static const String savingsRemindersEnabled = 'savings_reminders_enabled';
   static const String savingsReminderTime = 'savings_reminder_time';
   static const String dutySlipEmployeeName = 'duty_slip_employee_name';
+  static const String appTheme = 'app_theme';
+  static const String appLanguage = 'app_language';
 
   static const Set<String> all = {
     currency,
     savingsRemindersEnabled,
     savingsReminderTime,
     dutySlipEmployeeName,
+    appTheme,
+    appLanguage,
   };
 }
 

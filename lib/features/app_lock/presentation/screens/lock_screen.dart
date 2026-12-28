@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/i18n/language_scope.dart';
 import '../providers/app_lock_provider.dart';
 import '../widgets/pin_pad.dart';
 
@@ -62,18 +63,28 @@ class _LockScreenState extends ConsumerState<LockScreen> {
         final state = ref.read(appLockProvider);
         final wait = state.lockoutRemaining(DateTime.now());
         _message = wait > Duration.zero
-            ? 'Too many wrong tries. Please wait ${_waitLabel(wait)} '
-                  'and try again.'
-            : 'Wrong PIN. Please try again.';
+            ? context.tr(
+                'Too many wrong tries. Please wait ${_waitLabel(wait)} '
+                    'and try again.',
+                'অনেকবার ভুল চেষ্টা হয়েছে। অনুগ্রহ করে '
+                    '${_waitLabel(wait)} অপেক্ষা করে আবার চেষ্টা করুন।',
+              )
+            : context.tr(
+                'Wrong PIN. Please try again.',
+                'ভুল PIN। আবার চেষ্টা করুন।',
+              );
       }
     });
   }
 
   String _waitLabel(Duration wait) {
     if (wait.inMinutes >= 1) {
-      return '${wait.inMinutes} min ${wait.inSeconds % 60} sec';
+      return context.tr(
+        '${wait.inMinutes} min ${wait.inSeconds % 60} sec',
+        '${wait.inMinutes} মিনিট ${wait.inSeconds % 60} সেকেন্ড',
+      );
     }
-    return '${wait.inSeconds} seconds';
+    return context.tr('${wait.inSeconds} seconds', '${wait.inSeconds} সেকেন্ড');
   }
 
   @override
@@ -104,9 +115,16 @@ class _LockScreenState extends ConsumerState<LockScreen> {
                 const SizedBox(height: 8),
                 Text(
                   waiting
-                      ? 'Too many wrong tries. Please wait '
-                            '${_waitLabel(wait)}.'
-                      : 'Enter your PIN to unlock',
+                      ? context.tr(
+                          'Too many wrong tries. Please wait '
+                              '${_waitLabel(wait)}.',
+                          'অনেকবার ভুল চেষ্টা হয়েছে। অনুগ্রহ করে '
+                              '${_waitLabel(wait)} অপেক্ষা করুন।',
+                        )
+                      : context.tr(
+                          'Enter your PIN to unlock',
+                          'আনলক করতে আপনার PIN দিন',
+                        ),
                   style: theme.textTheme.bodyLarge?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
@@ -132,7 +150,10 @@ class _LockScreenState extends ConsumerState<LockScreen> {
                       // PinPad), and Tooltip would throw.
                       ? Semantics(
                           button: true,
-                          label: 'Unlock with fingerprint',
+                          label: context.tr(
+                            'Unlock with fingerprint',
+                            'ফিঙ্গারপ্রিন্ট দিয়ে আনলক করুন',
+                          ),
                           child: IconButton(
                             onPressed: _busy ? null : _tryBiometric,
                             icon: const Icon(Icons.fingerprint, size: 36),

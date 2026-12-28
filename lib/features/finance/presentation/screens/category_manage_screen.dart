@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/utils/error_text.dart';
+import '../../../../core/i18n/language_scope.dart';
 import '../../data/category_repository.dart';
 import '../../domain/category.dart';
 import '../../domain/transaction_type.dart';
@@ -26,7 +27,14 @@ class CategoryManageScreen extends ConsumerWidget {
     final categories = ref.watch(categoriesProvider);
 
     return Scaffold(
-      appBar: AppBar(title: Text('${kind.label} categories')),
+      appBar: AppBar(
+        title: Text(
+          context.tr(
+            '${kind.label} categories',
+            '${kind.code == 'income' ? 'আয়ের' : 'খরচের'} ক্যাটাগরি',
+          ),
+        ),
+      ),
       body: categories.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, _) => Center(
@@ -36,13 +44,16 @@ class CategoryManageScreen extends ConsumerWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  ErrorText.friendly(error, action: 'load categories'),
+                  context.tr(
+                    ErrorText.friendly(error, action: 'load categories'),
+                    'ক্যাটাগরি লোড করা যায়নি। আবার চেষ্টা করুন।',
+                  ),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 16),
                 OutlinedButton(
                   onPressed: () => ref.invalidate(categoriesProvider),
-                  child: const Text('Try again'),
+                  child: Text(context.tr('Try again', 'আবার চেষ্টা করুন')),
                 ),
               ],
             ),
@@ -56,10 +67,16 @@ class CategoryManageScreen extends ConsumerWidget {
               Padding(
                 padding: const EdgeInsets.all(16),
                 child: Text(
-                  'Rename a category any time. Old transactions and reports '
-                  'keep their link and show the new name. Archive hides a '
-                  'category; delete removes it permanently (you will see '
-                  'how many transactions and budgets go with it).',
+                  context.tr(
+                    'Rename a category any time. Old transactions and reports '
+                        'keep their link and show the new name. Archive hides a '
+                        'category; delete removes it permanently (you will see '
+                        'how many transactions and budgets go with it).',
+                    'যেকোনো সময় ক্যাটাগরির নাম বদলাতে পারবেন। পুরনো লেনদেন '
+                        'ও রিপোর্টে নতুন নাম দেখাবে। আর্কাইভ করলে ক্যাটাগরি '
+                        'লুকানো থাকবে; মুছলে স্থায়ীভাবে যাবে (কয়টি লেনদেন ও '
+                        'বাজেট সঙ্গে যাবে তা দেখতে পাবেন)।',
+                  ),
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               ),
@@ -71,18 +88,26 @@ class CategoryManageScreen extends ConsumerWidget {
                     overflow: TextOverflow.ellipsis,
                   ),
                   trailing: PopupMenuButton<String>(
-                    tooltip: 'Category actions',
+                    tooltip: context.tr('Category actions', 'ক্যাটাগরির কাজ'),
                     onSelected: (action) => switch (action) {
                       'rename' => _rename(context, ref, category),
                       'archive' => _archive(context, ref, category),
                       _ => confirmAndDeleteCategory(context, ref, category),
                     },
-                    itemBuilder: (context) => const [
-                      PopupMenuItem(value: 'rename', child: Text('Rename')),
-                      PopupMenuItem(value: 'archive', child: Text('Archive')),
+                    itemBuilder: (context) => [
+                      PopupMenuItem(
+                        value: 'rename',
+                        child: Text(context.tr('Rename', 'নাম বদলান')),
+                      ),
+                      PopupMenuItem(
+                        value: 'archive',
+                        child: Text(context.tr('Archive', 'আর্কাইভ করুন')),
+                      ),
                       PopupMenuItem(
                         value: 'delete',
-                        child: Text('Delete permanently'),
+                        child: Text(
+                          context.tr('Delete permanently', 'স্থায়ীভাবে মুছুন'),
+                        ),
                       ),
                     ],
                   ),
@@ -96,7 +121,7 @@ class CategoryManageScreen extends ConsumerWidget {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => addCategory(context, ref, kind),
         icon: const Icon(Icons.add),
-        label: const Text('New category'),
+        label: Text(context.tr('New category', 'নতুন ক্যাটাগরি')),
       ),
     );
   }
@@ -109,11 +134,13 @@ class CategoryManageScreen extends ConsumerWidget {
     final repository = ref.read(categoryRepositoryProvider);
     final saved = await CategoryNameDialog.show(
       context,
-      title: 'Rename category',
+      title: context.tr('Rename category', 'ক্যাটাগরির নাম বদলান'),
       initialName: category.name,
       submit: (name) => _guard(
+        context,
         () => repository.renameCategory(id: category.id, name: name),
         'rename the category',
+        'ক্যাটাগরির নাম বদলানো যায়নি। আবার চেষ্টা করুন।',
       ),
     );
     if (saved == true) refreshCategoryData(ref);
@@ -131,8 +158,12 @@ class CategoryManageScreen extends ConsumerWidget {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Category "${category.name}" archived. Find it under '
-            '"Archived categories" below.',
+            context.tr(
+              'Category "${category.name}" archived. Find it under '
+                  '"Archived categories" below.',
+              '"${category.name}" ক্যাটাগরি আর্কাইভ হয়েছে। নিচে '
+                  '"আর্কাইভ করা ক্যাটাগরি"-তে পাবেন।',
+            ),
           ),
         ),
       );
@@ -141,9 +172,12 @@ class CategoryManageScreen extends ConsumerWidget {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            error is InvalidCategoryException
-                ? error.message
-                : ErrorText.friendly(error, action: 'archive the category'),
+            context.tr(
+              error is InvalidCategoryException
+                  ? error.message
+                  : ErrorText.friendly(error, action: 'archive the category'),
+              'ক্যাটাগরিটি আর্কাইভ করা যায়নি। আবার চেষ্টা করুন।',
+            ),
           ),
         ),
       );
@@ -179,15 +213,22 @@ class _ArchivedCategoriesSection extends ConsumerWidget {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 24, 16, 4),
           child: Text(
-            'Archived categories (${list.length})',
+            context.tr(
+              'Archived categories (${list.length})',
+              'আর্কাইভ করা ক্যাটাগরি (${list.length})',
+            ),
             style: theme.textTheme.titleSmall,
           ),
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
           child: Text(
-            'Hidden from the pickers. Unarchive to use one again, '
-            'or delete it permanently.',
+            context.tr(
+              'Hidden from the pickers. Unarchive to use one again, '
+                  'or delete it permanently.',
+              'বাছাইয়ের তালিকায় দেখাবে না। আবার ব্যবহার করতে আর্কাইভ '
+                  'থেকে ফেরান, অথবা স্থায়ীভাবে মুছে ফেলুন।',
+            ),
             style: theme.textTheme.bodySmall,
           ),
         ),
@@ -200,12 +241,15 @@ class _ArchivedCategoriesSection extends ConsumerWidget {
               children: [
                 IconButton(
                   icon: const Icon(Icons.unarchive_outlined),
-                  tooltip: 'Unarchive',
+                  tooltip: context.tr('Unarchive', 'আর্কাইভ থেকে ফেরান'),
                   onPressed: () => _unarchive(context, ref, category),
                 ),
                 IconButton(
                   icon: const Icon(Icons.delete_outline),
-                  tooltip: 'Delete permanently',
+                  tooltip: context.tr(
+                    'Delete permanently',
+                    'স্থায়ীভাবে মুছুন',
+                  ),
                   onPressed: () =>
                       confirmAndDeleteCategory(context, ref, category),
                 ),
@@ -226,16 +270,26 @@ class _ArchivedCategoriesSection extends ConsumerWidget {
       refreshAllFinanceData(ref);
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Category "${category.name}" unarchived')),
+        SnackBar(
+          content: Text(
+            context.tr(
+              'Category "${category.name}" unarchived',
+              '"${category.name}" ক্যাটাগরি আর্কাইভ থেকে ফিরেছে',
+            ),
+          ),
+        ),
       );
     } catch (error) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            error is InvalidCategoryException
-                ? error.message
-                : ErrorText.friendly(error, action: 'unarchive the category'),
+            context.tr(
+              error is InvalidCategoryException
+                  ? error.message
+                  : ErrorText.friendly(error, action: 'unarchive the category'),
+              'ক্যাটাগরিটি আর্কাইভ থেকে ফেরানো যায়নি। আবার চেষ্টা করুন।',
+            ),
           ),
         ),
       );
@@ -254,11 +308,19 @@ Future<Category?> addCategory(
   Category? created;
   final saved = await CategoryNameDialog.show(
     context,
-    title: 'New ${kind.label.toLowerCase()} category',
-    actionLabel: 'Add',
-    submit: (name) => _guard(() async {
-      created = await repository.addCategory(kind: kind, name: name);
-    }, 'add the category'),
+    title: context.tr(
+      'New ${kind.label.toLowerCase()} category',
+      'নতুন ${kind.code == 'income' ? 'আয়ের' : 'খরচের'} ক্যাটাগরি',
+    ),
+    actionLabel: context.tr('Add', 'যোগ করুন'),
+    submit: (name) => _guard(
+      context,
+      () async {
+        created = await repository.addCategory(kind: kind, name: name);
+      },
+      'add the category',
+      'ক্যাটাগরি যোগ করা যায়নি। আবার চেষ্টা করুন।',
+    ),
   );
   if (saved == true && created != null) {
     refreshCategoryData(ref);
@@ -268,14 +330,19 @@ Future<Category?> addCategory(
 }
 
 /// Runs a save and turns a failure into a message for the dialog.
-Future<String?> _guard(Future<void> Function() action, String what) async {
+Future<String?> _guard(
+  BuildContext context,
+  Future<void> Function() action,
+  String what,
+  String bangla,
+) async {
   try {
     await action();
     return null;
   } on InvalidCategoryException catch (error) {
-    return error.message;
+    return context.tr(error.message, bangla);
   } catch (error) {
-    return ErrorText.friendly(error, action: what);
+    return context.tr(ErrorText.friendly(error, action: what), bangla);
   }
 }
 

@@ -198,6 +198,24 @@ choose a PIN you will remember.
   testing only — do not treat a debug-signed APK as the final
   install.
 
+## Updating the app on your phone (IMPORTANT)
+
+**NEVER use `flutter install` to update.** It uninstalls the app
+first, which deletes all app data AND the backups stored inside the
+app folder (this happened on 2026-12-28).
+
+Safe update, data kept:
+
+```powershell
+flutter build apk --release
+adb install -r build\app\outputs\flutter-apk\app-release.apk
+```
+
+`-r` means replace/update in place. Or copy the APK to the phone and
+tap it, then choose **Update**. Before every update, export a backup
+and use **Save copy to Downloads** (or share to Drive) — backups kept
+only inside the app are deleted if the app is ever uninstalled.
+
 ## Roadmap
 
 1. **Foundation + backup** — backup/export/restore, docs *(this stage)*

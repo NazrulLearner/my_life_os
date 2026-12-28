@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/i18n/language_scope.dart';
 import '../../../../core/utils/app_dates.dart';
 import '../../../../core/utils/error_text.dart';
 import '../../../../core/utils/money.dart';
@@ -115,9 +116,12 @@ class _SavingsAllocationFormScreenState
     } catch (error) {
       if (!mounted) return;
       setState(() => _isSaving = false);
-      final message = error is InvalidSavingsException
-          ? error.message
-          : ErrorText.friendly(error, action: 'save this change');
+      final message = context.tr(
+        error is InvalidSavingsException
+            ? error.message
+            : ErrorText.friendly(error, action: 'save this change'),
+        'এই পরিবর্তন সেভ করা যায়নি। আবার চেষ্টা করুন।',
+      );
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(message)));
     }
@@ -130,7 +134,13 @@ class _SavingsAllocationFormScreenState
     final accounts = ref.watch(accountsProvider);
 
     return Scaffold(
-      appBar: AppBar(title: Text(_isRelease ? 'Take money out' : 'Add money')),
+      appBar: AppBar(
+        title: Text(
+          _isRelease
+              ? context.tr('Take money out', 'টাকা তুলে নিন')
+              : context.tr('Add money', 'টাকা যোগ করুন'),
+        ),
+      ),
       body: SafeArea(
         child: Form(
           key: _formKey,
@@ -142,15 +152,25 @@ class _SavingsAllocationFormScreenState
               const SizedBox(height: 4),
               Text(
                 _isRelease
-                    ? 'The money goes back to the free money of the account '
-                          'you choose.'
-                    : 'This does not move any money. It reserves part of an '
-                          "account's balance for this goal.",
+                    ? context.tr(
+                        'The money goes back to the free money of the account '
+                            'you choose.',
+                        'টাকাটা আপনার বেছে নেওয়া অ্যাকাউন্টের খরচ করা যায় '
+                            'এমন টাকায় ফিরে যাবে।',
+                      )
+                    : context.tr(
+                        'This does not move any money. It reserves part of an '
+                            "account's balance for this goal.",
+                        'এতে টাকা কোথাও যায় না। এটা একটি অ্যাকাউন্টের '
+                            'ব্যালেন্সের অংশ এই লক্ষ্যের জন্য আলাদা রাখে।',
+                      ),
                 style: theme.textTheme.bodySmall,
               ),
               const SizedBox(height: 16),
               Text(
-                _isRelease ? 'Take it out of' : 'From account',
+                _isRelease
+                    ? context.tr('Take it out of', 'যেখান থেকে তুলবেন')
+                    : context.tr('From account', 'যে অ্যাকাউন্ট থেকে'),
                 style: theme.textTheme.titleSmall,
               ),
               const SizedBox(height: 8),
@@ -159,8 +179,12 @@ class _SavingsAllocationFormScreenState
               else
                 accounts.when(
                   loading: () => const LinearProgressIndicator(),
-                  error: (error, _) =>
-                      Text(ErrorText.friendly(error, action: 'load accounts')),
+                  error: (error, _) => Text(
+                    context.tr(
+                      ErrorText.friendly(error, action: 'load accounts'),
+                      'অ্যাকাউন্ট লোড করা যায়নি। আবার চেষ্টা করুন।',
+                    ),
+                  ),
                   data: (list) => _buildAccountChoices(theme, list),
                 ),
               const SizedBox(height: 16),
@@ -174,32 +198,33 @@ class _SavingsAllocationFormScreenState
                   FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
                 ],
                 decoration: InputDecoration(
-                  labelText: 'Amount',
+                  labelText: context.tr('Amount', 'পরিমাণ'),
                   prefixText: '${AppConstants.defaultCurrency} ',
                   border: const OutlineInputBorder(),
                   suffixIcon: TextButton(
                     onPressed: _isSaving
                         ? null
                         : () => _useMax(_maxFor(accounts.value)),
-                    child: const Text('Max'),
+                    child: Text(context.tr('Max', 'সর্বোচ্চ')),
                   ),
                 ),
-                validator: Money.validateAmountText,
+                validator: (value) =>
+                    _trAmountError(context, Money.validateAmountText(value)),
               ),
               const SizedBox(height: 16),
               OutlinedButton.icon(
                 onPressed: _isSaving ? null : _pickDate,
                 icon: const Icon(Icons.event_outlined),
-                label: Text(AppDates.display(_date)),
+                label: Text(_dateLabel(context, _date)),
               ),
               const SizedBox(height: 16),
               TextFormField(
                 controller: _noteController,
                 enabled: !_isSaving,
                 maxLength: 200,
-                decoration: const InputDecoration(
-                  labelText: 'Note (optional)',
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: context.tr('Note (optional)', 'নোট (ঐচ্ছিক)'),
+                  border: const OutlineInputBorder(),
                 ),
               ),
               const SizedBox(height: 8),
@@ -211,7 +236,11 @@ class _SavingsAllocationFormScreenState
                         height: 20,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : Text(_isRelease ? 'Take money out' : 'Set money aside'),
+                    : Text(
+                        _isRelease
+                            ? context.tr('Take money out', 'টাকা তুলে নিন')
+                            : context.tr('Set money aside', 'টাকা আলাদা রাখুন'),
+                      ),
               ),
             ],
           ),
@@ -240,7 +269,9 @@ class _SavingsAllocationFormScreenState
 
   Widget _buildAccountChoices(ThemeData theme, List<AccountWithBalance> list) {
     if (list.isEmpty) {
-      return const Text('Add an account first.');
+      return Text(
+        context.tr('Add an account first.', 'আগে একটি অ্যাকাউন্ট যোগ করুন।'),
+      );
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -252,8 +283,12 @@ class _SavingsAllocationFormScreenState
             for (final item in list)
               ChoiceChip(
                 label: Text(
-                  '${item.account.name} · '
-                  '${Money.format(item.availableMinor < 0 ? 0 : item.availableMinor)} free',
+                  context.tr(
+                    '${item.account.name} · '
+                        '${Money.format(item.availableMinor < 0 ? 0 : item.availableMinor)} free',
+                    '${item.account.name} · '
+                        '${Money.format(item.availableMinor < 0 ? 0 : item.availableMinor)} খরচ করা যাবে',
+                  ),
                 ),
                 selected: _accountId == item.account.id,
                 // An account with nothing free cannot receive more.
@@ -271,7 +306,12 @@ class _SavingsAllocationFormScreenState
   Widget _buildReleaseChoices(ThemeData theme) {
     final saved = widget.args.savedByAccount;
     if (saved.isEmpty) {
-      return const Text('This goal has no money set aside.');
+      return Text(
+        context.tr(
+          'This goal has no money set aside.',
+          'এই লক্ষ্যের জন্য টাকা আলাদা রাখা হয়নি।',
+        ),
+      );
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -283,7 +323,10 @@ class _SavingsAllocationFormScreenState
             for (final item in saved)
               ChoiceChip(
                 label: Text(
-                  '${item.accountName} · ${Money.format(item.savedMinor)} saved',
+                  context.tr(
+                    '${item.accountName} · ${Money.format(item.savedMinor)} saved',
+                    '${item.accountName} · ${Money.format(item.savedMinor)} জমেছে',
+                  ),
                 ),
                 selected: _accountId == item.accountId,
                 onSelected: _isSaving
@@ -302,7 +345,7 @@ class _SavingsAllocationFormScreenState
     return Padding(
       padding: const EdgeInsets.only(top: 8),
       child: Text(
-        'Choose an account',
+        context.tr('Choose an account', 'একটি অ্যাকাউন্ট বেছে নিন'),
         style: theme.textTheme.bodySmall?.copyWith(
           color: theme.colorScheme.error,
         ),
@@ -310,3 +353,18 @@ class _SavingsAllocationFormScreenState
     );
   }
 }
+
+/// Date with a Bangla month name in Bangla mode (Western digits stay).
+String _dateLabel(BuildContext context, DateTime date) => context.tr(
+  AppDates.display(date),
+  '${date.day} ${const ['জানু', 'ফেব্রু', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টে', 'অক্টো', 'নভে', 'ডিসে'][date.month - 1]} ${date.year}',
+);
+
+/// Bangla for the amount validator messages from Money (core).
+String? _trAmountError(BuildContext context, String? message) => message == null
+    ? null
+    : context.tr(message, switch (message) {
+        'Enter an amount' => 'টাকার পরিমাণ দিন',
+        'The amount must be greater than zero' => 'পরিমাণ শূন্যের বেশি হতে হবে',
+        _ => 'সঠিক পরিমাণ দিন, যেমন 1250.50',
+      });

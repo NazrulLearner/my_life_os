@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../../core/utils/money.dart';
+import '../../../../../core/i18n/language_scope.dart';
 import '../../../domain/account.dart';
 import '../../../domain/transaction_type.dart';
 
@@ -52,7 +53,7 @@ class BalanceCard extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'Total balance',
+                  context.tr('Total balance', 'মোট ব্যালেন্স'),
                   style: theme.textTheme.labelLarge?.copyWith(
                     color: on.withValues(alpha: 0.9),
                   ),
@@ -69,7 +70,10 @@ class BalanceCard extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        '${accounts.length} ${accounts.length == 1 ? 'account' : 'accounts'}',
+                        context.tr(
+                          '${accounts.length} ${accounts.length == 1 ? 'account' : 'accounts'}',
+                          '${accounts.length}টি অ্যাকাউন্ট',
+                        ),
                       ),
                       const Icon(Icons.chevron_right, size: 18),
                     ],
@@ -80,7 +84,10 @@ class BalanceCard extends StatelessWidget {
           if (accounts.isEmpty) ...[
             const SizedBox(height: 8),
             Text(
-              'Add your first account to start tracking your money.',
+              context.tr(
+                'Add your first account to start tracking your money.',
+                'টাকার হিসাব শুরু করতে প্রথম অ্যাকাউন্ট যোগ করুন।',
+              ),
               style: theme.textTheme.bodyMedium?.copyWith(color: on),
             ),
             const SizedBox(height: 14),
@@ -91,7 +98,7 @@ class BalanceCard extends StatelessWidget {
                 foregroundColor: scheme.primary,
               ),
               icon: const Icon(Icons.add),
-              label: const Text('Add account'),
+              label: Text(context.tr('Add account', 'অ্যাকাউন্ট যোগ করুন')),
             ),
           ] else ...[
             const SizedBox(height: 4),
@@ -112,13 +119,16 @@ class BalanceCard extends StatelessWidget {
               runSpacing: 8,
               children: [
                 _Pill(
-                  label: 'Available',
+                  label: context.tr('Available', 'খরচ করা যাবে'),
                   value: Money.format(available),
                   color: on,
                 ),
                 if (setAside > 0)
                   _Pill(
-                    label: 'Set aside for savings',
+                    label: context.tr(
+                      'Set aside for savings',
+                      'সঞ্চয়ের জন্য আলাদা রাখা',
+                    ),
                     value: Money.format(setAside),
                     color: on,
                   ),
@@ -130,7 +140,7 @@ class BalanceCard extends StatelessWidget {
                 Expanded(
                   child: _QuickButton(
                     icon: Icons.arrow_downward,
-                    label: 'Income',
+                    label: context.tr('Income', 'আয়'),
                     onPressed: () => onQuickAdd(TransactionType.income),
                   ),
                 ),
@@ -138,7 +148,7 @@ class BalanceCard extends StatelessWidget {
                 Expanded(
                   child: _QuickButton(
                     icon: Icons.arrow_upward,
-                    label: 'Expense',
+                    label: context.tr('Expense', 'খরচ'),
                     onPressed: () => onQuickAdd(TransactionType.expense),
                   ),
                 ),
@@ -146,7 +156,7 @@ class BalanceCard extends StatelessWidget {
                 Expanded(
                   child: _QuickButton(
                     icon: Icons.swap_horiz,
-                    label: 'Transfer',
+                    label: context.tr('Transfer', 'ট্রান্সফার'),
                     onPressed: () => onQuickAdd(TransactionType.transfer),
                   ),
                 ),

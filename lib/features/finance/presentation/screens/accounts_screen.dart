@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/i18n/language_scope.dart';
 import '../../../../core/utils/error_text.dart';
 import '../../../../core/utils/money.dart';
 import '../../../../routing/app_routes.dart';
@@ -23,21 +24,21 @@ class AccountsScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Accounts'),
+        title: Text(context.tr('Accounts', 'অ্যাকাউন্ট')),
         actions: [
           IconButton(
             icon: const Icon(Icons.flag_outlined),
-            tooltip: 'Savings goals',
+            tooltip: context.tr('Savings goals', 'সঞ্চয়ের লক্ষ্য'),
             onPressed: () => context.push(AppRoutes.savingsGoals),
           ),
           IconButton(
             icon: const Icon(Icons.savings_outlined),
-            tooltip: 'Budgets',
+            tooltip: context.tr('Budgets', 'বাজেট'),
             onPressed: () => context.push(AppRoutes.budgets),
           ),
           IconButton(
             icon: const Icon(Icons.receipt_long_outlined),
-            tooltip: 'Transactions',
+            tooltip: context.tr('Transactions', 'লেনদেন'),
             onPressed: () => context.push(AppRoutes.transactions),
           ),
         ],
@@ -45,7 +46,10 @@ class AccountsScreen extends ConsumerWidget {
       body: accounts.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, _) => _ErrorState(
-          message: ErrorText.friendly(error, action: 'load accounts'),
+          message: context.tr(
+            ErrorText.friendly(error, action: 'load accounts'),
+            'অ্যাকাউন্ট লোড করা যায়নি। আবার চেষ্টা করুন।',
+          ),
           onRetry: () => ref.invalidate(accountsProvider),
         ),
         // Archived accounts stay visible below, even with no active
@@ -57,7 +61,7 @@ class AccountsScreen extends ConsumerWidget {
           ? FloatingActionButton.extended(
               onPressed: () => context.push(AppRoutes.accountForm),
               icon: const Icon(Icons.add),
-              label: const Text('Add account'),
+              label: Text(context.tr('Add account', 'অ্যাকাউন্ট যোগ করুন')),
             )
           : null,
     );
@@ -89,7 +93,7 @@ class _AccountList extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Total balance',
+                    context.tr('Total balance', 'মোট ব্যালেন্স'),
                     style: theme.textTheme.labelLarge?.copyWith(
                       color: theme.colorScheme.onPrimaryContainer,
                     ),
@@ -104,10 +108,15 @@ class _AccountList extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Across ${accounts.length} '
-                    '${accounts.length == 1 ? 'account' : 'accounts'} '
-                    '(${AppConstants.defaultCurrency}). '
-                    'Counts transactions dated up to today.',
+                    context.tr(
+                      'Across ${accounts.length} '
+                          '${accounts.length == 1 ? 'account' : 'accounts'} '
+                          '(${AppConstants.defaultCurrency}). '
+                          'Counts transactions dated up to today.',
+                      '${accounts.length}টি অ্যাকাউন্ট মিলিয়ে '
+                          '(${AppConstants.defaultCurrency})। '
+                          'আজ পর্যন্ত তারিখের লেনদেন ধরা হয়েছে।',
+                    ),
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onPrimaryContainer,
                     ),
@@ -154,15 +163,22 @@ class _ArchivedAccountsSection extends ConsumerWidget {
         Padding(
           padding: const EdgeInsets.fromLTRB(4, 24, 4, 4),
           child: Text(
-            'Archived accounts (${list.length})',
+            context.tr(
+              'Archived accounts (${list.length})',
+              'আর্কাইভ করা অ্যাকাউন্ট (${list.length})',
+            ),
             style: theme.textTheme.titleSmall,
           ),
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
           child: Text(
-            'Hidden from the total above. Unarchive to use one again, '
-            'or delete it permanently.',
+            context.tr(
+              'Hidden from the total above. Unarchive to use one again, '
+                  'or delete it permanently.',
+              'উপরের মোটে ধরা হয়নি। আবার ব্যবহার করতে আর্কাইভ থেকে '
+                  'ফেরান, অথবা স্থায়ীভাবে মুছে ফেলুন।',
+            ),
             style: theme.textTheme.bodySmall,
           ),
         ),
@@ -175,18 +191,26 @@ class _ArchivedAccountsSection extends ConsumerWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
-              subtitle: Text('Balance ${Money.format(item.balanceMinor)}'),
+              subtitle: Text(
+                context.tr(
+                  'Balance ${Money.format(item.balanceMinor)}',
+                  'ব্যালেন্স ${Money.format(item.balanceMinor)}',
+                ),
+              ),
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   IconButton(
                     icon: const Icon(Icons.unarchive_outlined),
-                    tooltip: 'Unarchive',
+                    tooltip: context.tr('Unarchive', 'আর্কাইভ থেকে ফেরান'),
                     onPressed: () => _unarchive(context, ref, item.account),
                   ),
                   IconButton(
                     icon: const Icon(Icons.delete_outline),
-                    tooltip: 'Delete permanently',
+                    tooltip: context.tr(
+                      'Delete permanently',
+                      'স্থায়ীভাবে মুছুন',
+                    ),
                     onPressed: () =>
                         confirmAndDeleteAccount(context, ref, item.account),
                   ),
@@ -208,14 +232,24 @@ class _ArchivedAccountsSection extends ConsumerWidget {
       refreshAllFinanceData(ref);
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Account "${account.name}" unarchived')),
+        SnackBar(
+          content: Text(
+            context.tr(
+              'Account "${account.name}" unarchived',
+              '"${account.name}" অ্যাকাউন্ট আর্কাইভ থেকে ফিরেছে',
+            ),
+          ),
+        ),
       );
     } catch (error) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            ErrorText.friendly(error, action: 'unarchive the account'),
+            context.tr(
+              ErrorText.friendly(error, action: 'unarchive the account'),
+              'অ্যাকাউন্টটি আর্কাইভ থেকে ফেরানো যায়নি। আবার চেষ্টা করুন।',
+            ),
           ),
         ),
       );
@@ -244,11 +278,18 @@ class _EmptyState extends StatelessWidget {
               color: theme.colorScheme.primary,
             ),
             const SizedBox(height: 16),
-            Text('No accounts yet', style: theme.textTheme.titleLarge),
+            Text(
+              context.tr('No accounts yet', 'এখনো অ্যাকাউন্ট নেই'),
+              style: theme.textTheme.titleLarge,
+            ),
             const SizedBox(height: 8),
             Text(
-              'Add the places where your money lives, like your cash, '
-              'your bank account or a wallet.',
+              context.tr(
+                'Add the places where your money lives, like your cash, '
+                    'your bank account or a wallet.',
+                'যেখানে আপনার টাকা থাকে সেগুলো যোগ করুন, যেমন নগদ টাকা, '
+                    'ব্যাংক অ্যাকাউন্ট বা ওয়ালেট।',
+              ),
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium,
             ),
@@ -256,7 +297,7 @@ class _EmptyState extends StatelessWidget {
             FilledButton.icon(
               onPressed: onAdd,
               icon: const Icon(Icons.add),
-              label: const Text('Add account'),
+              label: Text(context.tr('Add account', 'অ্যাকাউন্ট যোগ করুন')),
             ),
           ],
         ),
@@ -285,7 +326,10 @@ class _ErrorState extends StatelessWidget {
             const SizedBox(height: 16),
             Text(message, textAlign: TextAlign.center),
             const SizedBox(height: 24),
-            OutlinedButton(onPressed: onRetry, child: const Text('Try again')),
+            OutlinedButton(
+              onPressed: onRetry,
+              child: Text(context.tr('Try again', 'আবার চেষ্টা করুন')),
+            ),
           ],
         ),
       ),

@@ -346,6 +346,8 @@ void main() {
       {'key': SettingKeys.savingsRemindersEnabled, 'value': '1'},
       {'key': SettingKeys.savingsReminderTime, 'value': '09:00'},
       {'key': SettingKeys.dutySlipEmployeeName, 'value': 'Nazrul'},
+      {'key': SettingKeys.appTheme, 'value': 'gold'},
+      {'key': SettingKeys.appLanguage, 'value': 'bn'},
     ];
     // Guard: this test must cover every known key, so a future key
     // added to SettingKeys.all fails here until it is exercised.
@@ -359,8 +361,8 @@ void main() {
       tables: tables,
     );
     final backup = BackupFile.decode(text, appSchemaVersion: 10);
-    expect(backup.tables['app_settings'], hasLength(4));
-    expect(backup.tables['app_settings']!.last['value'], 'Nazrul');
+    expect(backup.tables['app_settings'], hasLength(6));
+    expect(backup.tables['app_settings']![3]['value'], 'Nazrul');
   });
 
   test('refuses unknown or poisoned app_settings values', () {
@@ -375,6 +377,8 @@ void main() {
         'key': SettingKeys.savingsReminderTime,
         'value': '24:00',
       },
+      'bad theme': {'key': SettingKeys.appTheme, 'value': 'pink'},
+      'bad language': {'key': SettingKeys.appLanguage, 'value': 'fr'},
       'name too long': {
         'key': SettingKeys.dutySlipEmployeeName,
         'value': 'x' * 201,

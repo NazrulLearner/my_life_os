@@ -6,6 +6,7 @@ import '../../../../core/utils/money.dart';
 import '../../../finance/domain/finance_transaction.dart';
 import '../../../finance/domain/transaction_type.dart';
 import '../../domain/home_summary.dart';
+import '../../../../core/i18n/language_scope.dart';
 
 /// Calm home pieces (2026-12-22 simplification): four big quick
 /// actions, one Today card, a 2-column "More" tile grid and three
@@ -116,7 +117,7 @@ class HomeTodayCard extends StatelessWidget {
                 Icon(Icons.wb_sunny_outlined, size: 20, color: scheme.primary),
                 const SizedBox(width: 8),
                 Text(
-                  'Today',
+                  context.tr('Today', 'আজ'),
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w800,
                   ),
@@ -142,8 +143,11 @@ class HomeTodayCard extends StatelessWidget {
                     Expanded(
                       child: Text(
                         hasError
-                            ? 'Could not load. Pull down to try again.'
-                            : 'All clear today',
+                            ? context.tr(
+                                'Could not load. Pull down to try again.',
+                                'লোড করা যায়নি। নিচে টেনে আবার চেষ্টা করুন।',
+                              )
+                            : context.tr('All clear today', 'আজ সব ঠিক আছে'),
                         style: theme.textTheme.titleSmall,
                       ),
                     ),
@@ -221,7 +225,7 @@ class HomeMoreTiles extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'More',
+          context.tr('More', 'আরও'),
           style: theme.textTheme.titleMedium?.copyWith(
             fontWeight: FontWeight.w800,
           ),
@@ -342,7 +346,7 @@ class HomeRecentRows extends StatelessWidget {
           children: [
             Expanded(
               child: Text(
-                'Recent',
+                context.tr('Recent', 'সাম্প্রতিক'),
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w800,
                 ),
@@ -351,7 +355,7 @@ class HomeRecentRows extends StatelessWidget {
             TextButton(
               onPressed: onOpenAll,
               style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-              child: const Text('View all'),
+              child: Text(context.tr('View all', 'সব দেখুন')),
             ),
           ],
         ),
@@ -359,7 +363,7 @@ class HomeRecentRows extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 4),
             child: Text(
-              'No transactions yet',
+              context.tr('No transactions yet', 'এখনো কোনো লেনদেন নেই'),
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -390,8 +394,12 @@ class HomeRecentRows extends StatelessWidget {
                         children: [
                           Text(
                             item.type == TransactionType.transfer
-                                ? 'Transfer'
-                                : (item.categoryName ?? 'No category'),
+                                ? context.tr('Transfer', 'স্থানান্তর')
+                                : (item.categoryName ??
+                                      context.tr(
+                                        'No category',
+                                        'কোনো বিভাগ নেই',
+                                      )),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.titleSmall,

@@ -560,6 +560,13 @@ class BackupFile {
         ).hasMatch(value),
         // A person's name as typed (may be empty = use the default).
         SettingKeys.dutySlipEmployeeName => value.length <= 200,
+        SettingKeys.appTheme => const {
+          'green',
+          'blue',
+          'gold',
+          'dark',
+        }.contains(value),
+        SettingKeys.appLanguage => value == 'en' || value == 'bn',
         _ => false,
       };
       if (!validValue) _damaged(table, 'value');

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/i18n/language_scope.dart';
+
 /// Minimum length for a backup export password (his choice: 6).
 const int backupPasswordMinLength = 6;
 
@@ -46,10 +48,10 @@ class _PasswordTextFieldState extends State<PasswordTextField> {
         helperText: widget.helperText,
         border: const OutlineInputBorder(),
         suffixIcon: IconButton(
-          icon: Icon(
-            _visible ? Icons.visibility_off : Icons.visibility,
-          ),
-          tooltip: _visible ? 'Hide password' : 'Show password',
+          icon: Icon(_visible ? Icons.visibility_off : Icons.visibility),
+          tooltip: _visible
+              ? context.tr('Hide password', 'পাসওয়ার্ড লুকান')
+              : context.tr('Show password', 'পাসওয়ার্ড দেখান'),
           onPressed: () => setState(() => _visible = !_visible),
         ),
       ),

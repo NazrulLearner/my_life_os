@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/i18n/language_scope.dart';
 import '../../../../core/utils/app_dates.dart';
 import '../../../../core/utils/error_text.dart';
 import '../../../../core/utils/money.dart';
@@ -29,7 +30,14 @@ Future<bool> showConfirmOccurrenceSheet(
   if (confirmed == true && context.mounted) {
     refreshRecurringData(ref);
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('${item.rule.title} confirmed and posted.')),
+      SnackBar(
+        content: Text(
+          context.tr(
+            '${item.rule.title} confirmed and posted.',
+            '${item.rule.title} নিশ্চিত করে পোস্ট করা হয়েছে।',
+          ),
+        ),
+      ),
     );
     return true;
   }
@@ -77,7 +85,14 @@ class _ConfirmSheetState extends ConsumerState<_ConfirmSheet> {
     final accountId = _accountId;
     if (accountId == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please choose an account.')),
+        SnackBar(
+          content: Text(
+            context.tr(
+              'Please choose an account.',
+              'একটি অ্যাকাউন্ট বেছে নিন।',
+            ),
+          ),
+        ),
       );
       return;
     }
@@ -125,7 +140,11 @@ class _ConfirmSheetState extends ConsumerState<_ConfirmSheet> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                RecurringMath.confirmQuestion(widget.item, today),
+                RecurringMath.confirmQuestion(
+                  widget.item,
+                  today,
+                  bangla: context.isBangla,
+                ),
                 style: theme.textTheme.titleLarge?.copyWith(
                   fontWeight: FontWeight.w700,
                 ),
@@ -133,12 +152,30 @@ class _ConfirmSheetState extends ConsumerState<_ConfirmSheet> {
               const SizedBox(height: 4),
               Text(
                 _rule.amountVaries
-                    ? 'The amount varies, so enter what really '
-                          '${_isIncome ? 'arrived' : 'was paid'} and on '
-                          'which date. Nothing posts until you confirm.'
-                    : 'Check the amount and date, change them if the '
-                          'real ${_isIncome ? 'payment' : 'bill'} was '
-                          'different. Nothing posts until you confirm.',
+                    ? context.tr(
+                        'The amount varies, so enter what really '
+                        '${_isIncome ? 'arrived' : 'was paid'} and on '
+                        'which date. Nothing posts until you confirm.',
+                        _isIncome
+                            ? 'টাকার পরিমাণ বদলায়, তাই আসলে কত এসেছে আর কোন '
+                                  'তারিখে এসেছে তা লিখুন। নিশ্চিত না করা পর্যন্ত '
+                                  'কিছু পোস্ট হবে না।'
+                            : 'টাকার পরিমাণ বদলায়, তাই আসলে কত দেওয়া হয়েছে আর '
+                                  'কোন তারিখে দেওয়া হয়েছে তা লিখুন। নিশ্চিত না '
+                                  'করা পর্যন্ত কিছু পোস্ট হবে না।',
+                      )
+                    : context.tr(
+                        'Check the amount and date, change them if the '
+                        'real ${_isIncome ? 'payment' : 'bill'} was '
+                        'different. Nothing posts until you confirm.',
+                        _isIncome
+                            ? 'টাকার পরিমাণ আর তারিখ দেখে নিন, আসল পেমেন্ট '
+                                  'আলাদা হলে বদলে দিন। নিশ্চিত না করা পর্যন্ত '
+                                  'কিছু পোস্ট হবে না।'
+                            : 'টাকার পরিমাণ আর তারিখ দেখে নিন, আসল বিল '
+                                  'আলাদা হলে বদলে দিন। নিশ্চিত না করা পর্যন্ত '
+                                  'কিছু পোস্ট হবে না।',
+                      ),
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -154,7 +191,9 @@ class _ConfirmSheetState extends ConsumerState<_ConfirmSheet> {
                   FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
                 ],
                 decoration: InputDecoration(
-                  labelText: _isIncome ? 'Amount received' : 'Amount paid',
+                  labelText: _isIncome
+                      ? context.tr('Amount received', 'পাওয়া টাকার পরিমাণ')
+                      : context.tr('Amount paid', 'দেওয়া টাকার পরিমাণ'),
                   prefixText: '${AppConstants.defaultCurrency} ',
                   border: const OutlineInputBorder(),
                 ),
@@ -165,7 +204,11 @@ class _ConfirmSheetState extends ConsumerState<_ConfirmSheet> {
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.calendar_today_outlined),
-                title: Text(_isIncome ? 'Received on' : 'Paid on'),
+                title: Text(
+                  _isIncome
+                      ? context.tr('Received on', 'পাওয়ার তারিখ')
+                      : context.tr('Paid on', 'দেওয়ার তারিখ'),
+                ),
                 subtitle: Text(AppDates.display(_date)),
                 trailing: const Icon(Icons.edit_outlined),
                 onTap: _saving
@@ -200,7 +243,12 @@ class _ConfirmSheetState extends ConsumerState<_ConfirmSheet> {
                     key: ValueKey(effective),
                     initialValue: effective,
                     decoration: InputDecoration(
-                      labelText: _isIncome ? 'Received into' : 'Paid from',
+                      labelText: _isIncome
+                          ? context.tr('Received into', 'যে অ্যাকাউন্টে এসেছে')
+                          : context.tr(
+                              'Paid from',
+                              'যে অ্যাকাউন্ট থেকে দেওয়া হয়েছে',
+                            ),
                       border: const OutlineInputBorder(),
                     ),
                     items: [
@@ -224,7 +272,7 @@ class _ConfirmSheetState extends ConsumerState<_ConfirmSheet> {
                       onPressed: _saving
                           ? null
                           : () => Navigator.of(context).pop(false),
-                      child: const Text('Not yet'),
+                      child: Text(context.tr('Not yet', 'এখনো নয়')),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -237,7 +285,14 @@ class _ConfirmSheetState extends ConsumerState<_ConfirmSheet> {
                               height: 20,
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
-                          : Text(_isIncome ? 'Yes, received' : 'Yes, paid'),
+                          : Text(
+                              _isIncome
+                                  ? context.tr(
+                                      'Yes, received',
+                                      'হ্যাঁ, পেয়েছি',
+                                    )
+                                  : context.tr('Yes, paid', 'হ্যাঁ, দিয়েছি'),
+                            ),
                     ),
                   ),
                 ],

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/i18n/language_scope.dart';
 import '../../domain/app_lock.dart';
 
 /// Big friendly numeric pad with dots, shared by the lock screen and
@@ -42,7 +43,10 @@ class PinPad extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Semantics(
-          label: '${pin.length} digits entered',
+          label: context.tr(
+            '${pin.length} digits entered',
+            '${pin.length}টি সংখ্যা দেওয়া হয়েছে',
+          ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -90,7 +94,7 @@ class PinPad extends StatelessWidget {
               // widget found", painting a red error box here.
               child: Semantics(
                 button: true,
-                label: 'Delete digit',
+                label: context.tr('Delete digit', 'সংখ্যা মুছুন'),
                 child: IconButton(
                   onPressed: enabled && pin.isNotEmpty ? _backspace : null,
                   icon: const Icon(Icons.backspace_outlined, size: 28),
@@ -105,7 +109,13 @@ class PinPad extends StatelessWidget {
               ? onSubmit
               : null,
           icon: const Icon(Icons.lock_open_outlined),
-          label: Text(submitLabel),
+          label: Text(
+            // The default label is translated here; callers pass an
+            // already-translated label.
+            submitLabel == 'Unlock'
+                ? context.tr('Unlock', 'আনলক করুন')
+                : submitLabel,
+          ),
         ),
       ],
     );

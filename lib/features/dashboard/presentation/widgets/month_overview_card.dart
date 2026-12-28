@@ -4,6 +4,7 @@ import '../../../../core/theme/finance_colors.dart';
 import '../../../../core/utils/money.dart';
 import '../../../finance/presentation/widgets/dashboard/dashboard_section.dart';
 import '../../domain/dashboard_stats.dart';
+import '../../../../core/i18n/language_scope.dart';
 
 /// This month at a glance: income vs expense as two big bars and a
 /// big net number. Tap opens the Monthly Report, where the detail
@@ -55,7 +56,10 @@ class MonthOverviewCard extends StatelessWidget {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'This month · $monthLabel',
+                      context.tr(
+                        'This month · $monthLabel',
+                        'এই মাস · $monthLabel',
+                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.titleMedium?.copyWith(
@@ -69,7 +73,7 @@ class MonthOverviewCard extends StatelessWidget {
               const SizedBox(height: 14),
               if (totals.isEmpty)
                 Text(
-                  'Nothing yet this month',
+                  context.tr('Nothing yet this month', 'এ মাসে এখনো কিছু নেই'),
                   style: theme.textTheme.titleSmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
@@ -77,7 +81,7 @@ class MonthOverviewCard extends StatelessWidget {
               else ...[
                 _PairedBar(
                   icon: Icons.arrow_downward,
-                  label: 'Income',
+                  label: context.tr('Income', 'আয়'),
                   amountMinor: totals.incomeMinor,
                   fraction: totals.incomeFraction,
                   color: colors.income,
@@ -85,7 +89,7 @@ class MonthOverviewCard extends StatelessWidget {
                 const SizedBox(height: 14),
                 _PairedBar(
                   icon: Icons.arrow_upward,
-                  label: 'Expenses',
+                  label: context.tr('Expenses', 'খরচ'),
                   amountMinor: totals.expenseMinor,
                   fraction: totals.expenseFraction,
                   color: colors.expense,
@@ -95,7 +99,9 @@ class MonthOverviewCard extends StatelessWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        net >= 0 ? 'Net saved' : 'Over income',
+                        net >= 0
+                            ? context.tr('Net saved', 'নিট জমা')
+                            : context.tr('Over income', 'আয়ের বেশি খরচ'),
                         style: theme.textTheme.titleSmall,
                       ),
                     ),
@@ -194,13 +200,16 @@ class SpendingByCategoryCard extends StatelessWidget {
     ];
 
     return DashboardCard(
-      title: 'Spending by category',
+      title: context.tr('Spending by category', 'বিভাগ অনুযায়ী খরচ'),
       icon: Icons.pie_chart_outline,
-      actionLabel: 'Reports',
+      actionLabel: context.tr('Reports', 'রিপোর্ট'),
       onAction: onOpenReports,
       child: shares.isEmpty
           ? Text(
-              'No spending recorded yet this month.',
+              context.tr(
+                'No spending recorded yet this month.',
+                'এ মাসে এখনো খরচ লেখা হয়নি।',
+              ),
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: scheme.onSurfaceVariant,
               ),

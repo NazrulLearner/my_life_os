@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/utils/money.dart';
 import '../../domain/dashboard_stats.dart';
+import '../../../../core/i18n/language_scope.dart';
 
 /// The big card at the top of Home: total balance per currency (never
 /// mixed together). The per-account breakdown is folded away behind
@@ -47,7 +48,7 @@ class BalanceHeroCard extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'Total balance',
+                  context.tr('Total balance', 'মোট ব্যালান্স'),
                   style: theme.textTheme.labelLarge?.copyWith(
                     color: on.withValues(alpha: 0.9),
                   ),
@@ -60,11 +61,11 @@ class BalanceHeroCard extends StatelessWidget {
                     foregroundColor: on,
                     minimumSize: const Size(48, 48),
                   ),
-                  child: const Row(
+                  child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text('Accounts'),
-                      Icon(Icons.chevron_right, size: 18),
+                      Text(context.tr('Accounts', 'অ্যাকাউন্ট')),
+                      const Icon(Icons.chevron_right, size: 18),
                     ],
                   ),
                 ),
@@ -73,7 +74,10 @@ class BalanceHeroCard extends StatelessWidget {
           if (balances.isEmpty) ...[
             const SizedBox(height: 8),
             Text(
-              'Add your first account to start tracking your money.',
+              context.tr(
+                'Add your first account to start tracking your money.',
+                'টাকার হিসাব শুরু করতে প্রথম অ্যাকাউন্ট যোগ করুন।',
+              ),
               style: theme.textTheme.bodyMedium?.copyWith(color: on),
             ),
             const SizedBox(height: 14),
@@ -84,7 +88,7 @@ class BalanceHeroCard extends StatelessWidget {
                 foregroundColor: scheme.primary,
               ),
               icon: const Icon(Icons.add),
-              label: const Text('Add account'),
+              label: Text(context.tr('Add account', 'অ্যাকাউন্ট যোগ করুন')),
             ),
           ] else ...[
             for (var i = 0; i < balances.length; i++) ...[
@@ -145,7 +149,7 @@ class _CurrencyBlockState extends State<_CurrencyBlock> {
             runSpacing: 8,
             children: [
               _Pill(
-                label: 'Available',
+                label: context.tr('Available', 'ব্যবহারযোগ্য'),
                 value: Money.format(
                   balance.availableMinor,
                   currency: balance.currency,
@@ -153,7 +157,7 @@ class _CurrencyBlockState extends State<_CurrencyBlock> {
                 color: on,
               ),
               _Pill(
-                label: 'Set aside',
+                label: context.tr('Set aside', 'আলাদা রাখা'),
                 value: Money.format(
                   balance.setAsideMinor,
                   currency: balance.currency,

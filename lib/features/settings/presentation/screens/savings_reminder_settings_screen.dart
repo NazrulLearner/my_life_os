@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/i18n/language_scope.dart';
 import '../../../../core/theme/finance_colors.dart';
 import '../../../../core/utils/error_text.dart';
 import '../../../../shared/services/reminder_scheduler.dart';
@@ -61,7 +62,12 @@ class _SavingsReminderSettingsScreenState
       final result = await action();
       _askedAndDenied = result == ReminderSyncResult.permissionDenied;
       if (_askedAndDenied) {
-        _show('Notifications are blocked, so the reminder stayed off.');
+        _show(
+          context.tr(
+            'Notifications are blocked, so the reminder stayed off.',
+            'নোটিফিকেশন বন্ধ আছে, তাই রিমাইন্ডার চালু হয়নি।',
+          ),
+        );
       }
     } catch (error) {
       _show(ErrorText.friendly(error, action: 'change the reminder'));
@@ -81,7 +87,7 @@ class _SavingsReminderSettingsScreenState
     final picked = await showTimePicker(
       context: context,
       initialTime: TimeOfDay(hour: settings.hour, minute: settings.minute),
-      helpText: 'Daily reminder time',
+      helpText: context.tr('Daily reminder time', 'দৈনিক রিমাইন্ডারের সময়'),
     );
     if (picked == null || !mounted) return;
     final service = ref.read(savingsReminderServiceProvider);
@@ -95,7 +101,9 @@ class _SavingsReminderSettingsScreenState
     final permission = ref.watch(notificationPermissionProvider).value;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Savings reminders')),
+      appBar: AppBar(
+        title: Text(context.tr('Savings reminders', 'সঞ্চয়ের রিমাইন্ডার')),
+      ),
       body: settingsAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, _) => Center(
@@ -112,22 +120,32 @@ class _SavingsReminderSettingsScreenState
                 OutlinedButton(
                   onPressed: () =>
                       ref.invalidate(savingsReminderSettingsProvider),
-                  child: const Text('Try again'),
+                  child: Text(context.tr('Try again', 'আবার চেষ্টা করুন')),
                 ),
               ],
             ),
           ),
         ),
         data: (settings) {
-          final blocked = permission == ReminderPermission.denied &&
+          final blocked =
+              permission == ReminderPermission.denied &&
               (settings.enabled || _askedAndDenied);
           return ListView(
             children: [
               SwitchListTile(
-                title: const Text('Daily savings reminder'),
-                subtitle: const Text(
-                  'One notification a day with how much to save for all '
-                  'your goals together.',
+                title: Text(
+                  context.tr(
+                    'Daily savings reminder',
+                    'দৈনিক সঞ্চয়ের রিমাইন্ডার',
+                  ),
+                ),
+                subtitle: Text(
+                  context.tr(
+                    'One notification a day with how much to save for all '
+                        'your goals together.',
+                    'সব লক্ষ্য মিলিয়ে কত সঞ্চয় করতে হবে, তা নিয়ে '
+                        'প্রতিদিন একটি নোটিফিকেশন।',
+                  ),
                 ),
                 value: settings.enabled,
                 onChanged: _busy ? null : _toggle,
@@ -135,21 +153,31 @@ class _SavingsReminderSettingsScreenState
               ListTile(
                 enabled: !_busy,
                 leading: const Icon(Icons.schedule),
-                title: const Text('Reminder time'),
+                title: Text(context.tr('Reminder time', 'রিমাইন্ডারের সময়')),
                 subtitle: Text(settings.timeLabel),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: _busy ? null : () => _pickTime(settings),
               ),
-              if (blocked) _PermissionCard(onAllow: _busy ? null : () => _toggle(true)),
+              if (blocked)
+                _PermissionCard(onAllow: _busy ? null : () => _toggle(true)),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
                 child: Text(
-                  'The amounts are a plan only. Nothing is taken out of your '
-                  'accounts. The reminder is refreshed whenever you open the '
-                  'app or change a goal, so keep opening the app now and '
-                  'then. Some phones (like Xiaomi) stop background '
-                  'notifications unless you allow Autostart and set battery '
-                  'saver to "No restrictions" for My Life OS.',
+                  context.tr(
+                    'The amounts are a plan only. Nothing is taken out of your '
+                        'accounts. The reminder is refreshed whenever you open the '
+                        'app or change a goal, so keep opening the app now and '
+                        'then. Some phones (like Xiaomi) stop background '
+                        'notifications unless you allow Autostart and set battery '
+                        'saver to "No restrictions" for My Life OS.',
+                    'পরিমাণগুলো শুধু একটি পরিকল্পনা। আপনার অ্যাকাউন্ট '
+                        'থেকে কিছুই কাটা হয় না। অ্যাপ খুললে বা লক্ষ্য '
+                        'বদলালে রিমাইন্ডার নতুন হয়, তাই মাঝে মাঝে অ্যাপ '
+                        'খুলুন। কিছু ফোন (যেমন Xiaomi) ব্যাকগ্রাউন্ড '
+                        'নোটিফিকেশন বন্ধ করে দেয়, যদি না Autostart অনুমতি '
+                        'দেন এবং My Life OS-এর জন্য ব্যাটারি সেভার '
+                        '"No restrictions"-এ রাখেন।',
+                  ),
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
@@ -184,22 +212,36 @@ class _PermissionCard extends StatelessWidget {
               children: [
                 Icon(Icons.notifications_off_outlined, color: warning),
                 const SizedBox(width: 8),
-                Text('Notifications are blocked',
-                    style: theme.textTheme.titleSmall),
+                Text(
+                  context.tr(
+                    'Notifications are blocked',
+                    'নোটিফিকেশন বন্ধ আছে',
+                  ),
+                  style: theme.textTheme.titleSmall,
+                ),
               ],
             ),
             const SizedBox(height: 8),
-            const Text(
-              'Your phone is not allowing My Life OS to show notifications, '
-              'so no reminder can appear.\n\n'
-              'Tap "Allow notifications". If nothing appears, open your '
-              "phone's Settings > Apps > My Life OS > Notifications, turn "
-              'them on, then come back here.',
+            Text(
+              context.tr(
+                'Your phone is not allowing My Life OS to show notifications, '
+                    'so no reminder can appear.\n\n'
+                    'Tap "Allow notifications". If nothing appears, open your '
+                    "phone's Settings > Apps > My Life OS > Notifications, turn "
+                    'them on, then come back here.',
+                'আপনার ফোন My Life OS-কে নোটিফিকেশন দেখাতে দিচ্ছে না, '
+                    'তাই কোনো রিমাইন্ডার আসতে পারবে না।\n\n'
+                    '"নোটিফিকেশন অনুমতি দিন"-এ ট্যাপ করুন। কিছু না এলে '
+                    'ফোনের Settings > Apps > My Life OS > Notifications '
+                    'খুলে চালু করুন, তারপর এখানে ফিরে আসুন।',
+              ),
             ),
             const SizedBox(height: 12),
             FilledButton(
               onPressed: onAllow,
-              child: const Text('Allow notifications'),
+              child: Text(
+                context.tr('Allow notifications', 'নোটিফিকেশন অনুমতি দিন'),
+              ),
             ),
           ],
         ),

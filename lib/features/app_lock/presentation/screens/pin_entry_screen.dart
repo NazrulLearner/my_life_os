@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/i18n/language_scope.dart';
 import '../widgets/pin_pad.dart';
 
 /// One PIN entry step (choose a PIN, repeat it, or enter the current
@@ -71,7 +72,9 @@ class _PinEntryScreenState extends State<PinEntryScreen> {
                 const SizedBox(height: 32),
                 PinPad(
                   pin: _pin,
-                  submitLabel: widget.submitLabel,
+                  submitLabel: widget.submitLabel == 'Continue'
+                      ? context.tr('Continue', 'এগিয়ে যান')
+                      : widget.submitLabel,
                   onChanged: (pin) => setState(() => _pin = pin),
                   onSubmit: _submit,
                 ),

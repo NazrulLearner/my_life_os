@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/finance_colors.dart';
+import '../../../../core/i18n/language_scope.dart';
 import '../../../../core/utils/error_text.dart';
 import '../../../../core/utils/money.dart';
 import '../../../../routing/app_routes.dart';
@@ -38,21 +39,29 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
       await showDialog<void>(
         context: context,
         builder: (dialogContext) => AlertDialog(
-          title: const Text('Copy finished'),
-          content: Text(result.describe(previous.label)),
+          title: Text(dialogContext.tr('Copy finished', 'কপি শেষ হয়েছে')),
+          content: Text(
+            dialogContext.tr(
+              result.describe(previous.label),
+              _describeCopyBn(result, _monthLabel(dialogContext, previous)),
+            ),
+          ),
           actions: [
             FilledButton(
               onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('OK'),
+              child: Text(dialogContext.tr('OK', 'ঠিক আছে')),
             ),
           ],
         ),
       );
     } catch (error) {
       if (!mounted) return;
-      final message = error is InvalidBudgetException
-          ? error.message
-          : ErrorText.friendly(error, action: "copy last month's budgets");
+      final message = context.tr(
+        error is InvalidBudgetException
+            ? error.message
+            : ErrorText.friendly(error, action: "copy last month's budgets"),
+        'গত মাসের বাজেট কপি করা যায়নি। আবার চেষ্টা করুন।',
+      );
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(message)));
     } finally {
@@ -74,17 +83,22 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Budgets'),
+        title: Text(context.tr('Budgets', 'বাজেট')),
         actions: [
           PopupMenuButton<String>(
-            tooltip: 'More',
+            tooltip: context.tr('More', 'আরও'),
             enabled: !_isCopying,
             onSelected: (_) => _copyPreviousMonth(),
-            itemBuilder: (_) => [
+            itemBuilder: (menuContext) => [
               PopupMenuItem(
                 value: 'copy',
                 enabled: previous != null,
-                child: const Text("Copy last month's budgets"),
+                child: Text(
+                  menuContext.tr(
+                    "Copy last month's budgets",
+                    'গত মাসের বাজেট কপি করুন',
+                  ),
+                ),
               ),
             ],
           ),
@@ -105,7 +119,10 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
             child: summary.when(
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (error, _) => _ErrorState(
-                message: ErrorText.friendly(error, action: 'load budgets'),
+                message: context.tr(
+                  ErrorText.friendly(error, action: 'load budgets'),
+                  'বাজেট লোড করা যায়নি। আবার চেষ্টা করুন।',
+                ),
                 onRetry: () => ref.invalidate(budgetSummaryProvider),
               ),
               data: (data) => data.budgets.isEmpty
@@ -124,7 +141,7 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _openForm(),
         icon: const Icon(Icons.add),
-        label: const Text('Add budget'),
+        label: Text(context.tr('Add budget', 'বাজেট যোগ করুন')),
       ),
     );
   }
@@ -149,19 +166,19 @@ class _MonthSwitcher extends StatelessWidget {
         children: [
           IconButton(
             icon: const Icon(Icons.chevron_left),
-            tooltip: 'Previous month',
+            tooltip: context.tr('Previous month', 'আগের মাস'),
             onPressed: onPrevious,
           ),
           Expanded(
             child: Text(
-              month.label,
+              _monthLabel(context, month),
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.titleMedium,
             ),
           ),
           IconButton(
             icon: const Icon(Icons.chevron_right),
-            tooltip: 'Next month',
+            tooltip: context.tr('Next month', 'পরের মাস'),
             onPressed: onNext,
           ),
         ],
@@ -171,14 +188,23 @@ class _MonthSwitcher extends StatelessWidget {
 }
 
 /// One sentence that says what "spent" means for this month.
-String _phaseNote(BudgetMonthPhase phase) {
+String _phaseNote(BuildContext context, BudgetMonthPhase phase) {
   switch (phase) {
     case BudgetMonthPhase.past:
-      return "Past month: the full month's expenses are counted.";
+      return context.tr(
+        "Past month: the full month's expenses are counted.",
+        'গত মাস: পুরো মাসের খরচ ধরা হয়েছে।',
+      );
     case BudgetMonthPhase.current:
-      return 'Counting expenses up to today. Upcoming ones are not counted yet.';
+      return context.tr(
+        'Counting expenses up to today. Upcoming ones are not counted yet.',
+        'আজ পর্যন্ত খরচ ধরা হয়েছে। আসন্ন খরচ এখনো ধরা হয়নি।',
+      );
     case BudgetMonthPhase.future:
-      return 'Future month: nothing is counted as spent yet.';
+      return context.tr(
+        'Future month: nothing is counted as spent yet.',
+        'ভবিষ্যতের মাস: এখনো কিছু খরচ হিসেবে ধরা হয়নি।',
+      );
   }
 }
 
@@ -206,7 +232,7 @@ class _BudgetList extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Total budget',
+                  context.tr('Total budget', 'মোট বাজেট'),
                   style: theme.textTheme.labelLarge?.copyWith(
                     color: theme.colorScheme.onPrimaryContainer,
                   ),
@@ -232,7 +258,10 @@ class _BudgetList extends StatelessWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        'Spent ${Money.format(data.totalSpentMinor)}',
+                        context.tr(
+                          'Spent ${Money.format(data.totalSpentMinor)}',
+                          'খরচ হয়েছে ${Money.format(data.totalSpentMinor)}',
+                        ),
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: theme.colorScheme.onPrimaryContainer,
                         ),
@@ -240,8 +269,14 @@ class _BudgetList extends StatelessWidget {
                     ),
                     Text(
                       over
-                          ? 'Over by ${Money.format(-data.remainingMinor)}'
-                          : '${Money.format(data.remainingMinor)} left',
+                          ? context.tr(
+                              'Over by ${Money.format(-data.remainingMinor)}',
+                              'বেশি হয়েছে ${Money.format(-data.remainingMinor)}',
+                            )
+                          : context.tr(
+                              '${Money.format(data.remainingMinor)} left',
+                              '${Money.format(data.remainingMinor)} বাকি',
+                            ),
                       style: theme.textTheme.bodyMedium?.copyWith(
                         fontWeight: FontWeight.w600,
                         color: over
@@ -257,7 +292,10 @@ class _BudgetList extends StatelessWidget {
         ),
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Text(_phaseNote(data.phase), style: theme.textTheme.bodySmall),
+          child: Text(
+            _phaseNote(context, data.phase),
+            style: theme.textTheme.bodySmall,
+          ),
         ),
         for (final budget in data.budgets)
           _BudgetTile(budget: budget, onTap: () => onTap(budget)),
@@ -265,8 +303,12 @@ class _BudgetList extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Text(
-              'Spent in categories without a budget: '
-              '${Money.format(data.unbudgetedSpentMinor)}',
+              context.tr(
+                'Spent in categories without a budget: '
+                    '${Money.format(data.unbudgetedSpentMinor)}',
+                'বাজেট ছাড়া ক্যাটাগরিতে খরচ: '
+                    '${Money.format(data.unbudgetedSpentMinor)}',
+              ),
               style: theme.textTheme.bodySmall,
             ),
           ),
@@ -307,7 +349,10 @@ class _BudgetTile extends StatelessWidget {
                   Expanded(
                     child: Text(
                       budget.categoryArchived
-                          ? '${budget.categoryName} (archived)'
+                          ? context.tr(
+                              '${budget.categoryName} (archived)',
+                              '${budget.categoryName} (আর্কাইভ করা)',
+                            )
                           : budget.categoryName,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -325,15 +370,25 @@ class _BudgetTile extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      '${Money.format(budget.spentMinor)} of '
-                      '${Money.format(budget.amountMinor)}',
+                      context.tr(
+                        '${Money.format(budget.spentMinor)} of '
+                            '${Money.format(budget.amountMinor)}',
+                        '${Money.format(budget.amountMinor)}-এর মধ্যে '
+                            '${Money.format(budget.spentMinor)}',
+                      ),
                       style: theme.textTheme.bodySmall,
                     ),
                   ),
                   Text(
                     budget.isOver
-                        ? 'Over by ${Money.format(budget.overMinor)}'
-                        : '${Money.format(budget.remainingMinor)} left',
+                        ? context.tr(
+                            'Over by ${Money.format(budget.overMinor)}',
+                            'বেশি হয়েছে ${Money.format(budget.overMinor)}',
+                          )
+                        : context.tr(
+                            '${Money.format(budget.remainingMinor)} left',
+                            '${Money.format(budget.remainingMinor)} বাকি',
+                          ),
                     style: theme.textTheme.bodySmall?.copyWith(
                       fontWeight: FontWeight.w600,
                       color: budget.isOver ? colors.expense : null,
@@ -400,20 +455,30 @@ class _EmptyState extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             Text(
-              'No budgets for ${month.label}',
+              context.tr(
+                'No budgets for ${month.label}',
+                '${_monthLabel(context, month)}-এর জন্য বাজেট নেই',
+              ),
               style: theme.textTheme.titleMedium,
             ),
             const SizedBox(height: 8),
             Text(
-              'Set a monthly limit for a category, for example Food, '
-              'and watch how much is left.',
+              context.tr(
+                'Set a monthly limit for a category, for example Food, '
+                    'and watch how much is left.',
+                'একটি ক্যাটাগরির জন্য মাসিক সীমা ঠিক করুন, যেমন খাবার, '
+                    'আর দেখুন কত বাকি থাকে।',
+              ),
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium,
             ),
             if (unbudgetedSpentMinor > 0) ...[
               const SizedBox(height: 8),
               Text(
-                'Spent this month: ${Money.format(unbudgetedSpentMinor)}',
+                context.tr(
+                  'Spent this month: ${Money.format(unbudgetedSpentMinor)}',
+                  'এই মাসে খরচ: ${Money.format(unbudgetedSpentMinor)}',
+                ),
                 style: theme.textTheme.bodySmall,
               ),
             ],
@@ -421,12 +486,17 @@ class _EmptyState extends StatelessWidget {
             FilledButton.icon(
               onPressed: onAdd,
               icon: const Icon(Icons.add),
-              label: const Text('Add budget'),
+              label: Text(context.tr('Add budget', 'বাজেট যোগ করুন')),
             ),
             const SizedBox(height: 12),
             OutlinedButton(
               onPressed: canCopy ? onCopy : null,
-              child: const Text("Copy last month's budgets"),
+              child: Text(
+                context.tr(
+                  "Copy last month's budgets",
+                  'গত মাসের বাজেট কপি করুন',
+                ),
+              ),
             ),
           ],
         ),
@@ -457,10 +527,44 @@ class _ErrorState extends StatelessWidget {
             const SizedBox(height: 16),
             Text(message, textAlign: TextAlign.center),
             const SizedBox(height: 24),
-            OutlinedButton(onPressed: onRetry, child: const Text('Try again')),
+            OutlinedButton(
+              onPressed: onRetry,
+              child: Text(context.tr('Try again', 'আবার চেষ্টা করুন')),
+            ),
           ],
         ),
       ),
     );
   }
+}
+
+/// Month name in Bangla in Bangla mode (Western digits stay).
+String _monthLabel(BuildContext context, BudgetMonth month) => context.tr(
+  month.label,
+  '${const ['জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর'][month.month - 1]} ${month.year}',
+);
+
+/// Bangla version of CopyBudgetsResult.describe (the domain builds English).
+String _describeCopyBn(CopyBudgetsResult result, String fromLabel) {
+  if (result.sourceCount == 0) {
+    return '$fromLabel-এ কপি করার মতো বাজেট নেই।';
+  }
+  final parts = <String>[];
+  if (result.copied == 0) {
+    parts.add('$fromLabel থেকে কিছু কপি হয়নি।');
+  } else {
+    parts.add('$fromLabel থেকে ${result.copied}টি বাজেট কপি হয়েছে।');
+  }
+  if (result.skippedExisting > 0) {
+    parts.add(
+      'এই মাসে আগেই আছে বলে ${result.skippedExisting}টি বাদ দেওয়া হয়েছে '
+      '(কিছু বদলানো হয়নি)।',
+    );
+  }
+  if (result.skippedArchived > 0) {
+    parts.add(
+      'আর্কাইভ করা ক্যাটাগরির জন্য ${result.skippedArchived}টি বাদ দেওয়া হয়েছে।',
+    );
+  }
+  return parts.join(' ');
 }
