@@ -28,6 +28,37 @@ Built and working:
   repayment is not income: each loan/payment records one linked
   `loan_out`/`loan_in` transaction that moves the account balance
   but never enters income/expense reports or budgets
+- **Cash milano** — count the cash in hand per account (Finance >
+  Cash milano): app balance vs counted amount, difference shown
+  plainly, record-only or adjust with a reason. An adjustment is
+  one linked `adjustment_in`/`adjustment_out` transaction that
+  moves the balance to the counted amount but never enters
+  income/expense reports or budgets; deleting the count reverses
+  it exactly
+- **Documents & expiry** — QID, passport and other papers (More >
+  Documents): holder, masked number, issue/expiry dates, reminder
+  days, expired / expiring-soon shown clearly, renewal keeps the
+  old expiry as history, phone reminder before expiry
+- **Bill calendar** — regular bills (Finance > Bill calendar):
+  monthly/weekly/yearly, fixed or variable amount, dues grouped
+  by date with overdue / due-soon summary and reminders. Mark
+  paid records exactly one linked expense per period, so a bill
+  can never be counted twice
+- **Salary slips** — one slip per month per job (Work > Salary
+  slips): expected vs deductions vs actual received, overdue
+  when the month is over and it is not marked received, yearly
+  comparison. Marking received never double-counts income: link
+  an existing income, say it is already recorded (work receipts /
+  recurring), or create exactly one income transaction
+- **Barir hishab** — the family book at home, in BDT (Finance >
+  Barir hishab): income / expense / opening balance by category
+  (bazar, rent, electricity, ...) and member, month view with
+  carry-forward and closing balance, monthly category budgets vs
+  actual. It is a separate book: nothing here changes personal
+  account balances, budgets or reports. A remittance's received
+  BDT amount can be added once as home income; that entry then
+  follows the remittance if it is edited, and removing it only
+  unlinks it — the remittance itself is untouched
 - **Recurring (ask first)** — monthly income/expense the app asks
   about before posting anything (Finance > Recurring, home Today
   card and Recurring tile).
@@ -99,9 +130,11 @@ Built and working:
   Reports (Monthly only; the old cross-currency Finance Reports
   screen was removed 2026-12-25), this month's per-currency
   summary and the latest three transactions
-- **Backup** — export all data to one JSON file, share it to your
-  own Google Drive/email so it survives losing the phone, import a
-  backup picked from anywhere, and restore it back (Settings > Backup)
+- **Backup** — export all data to one JSON file, optionally
+  password-encrypted (AES-256-GCM; no password = plain file, as
+  before), share it to your own Google Drive/email so it survives
+  losing the phone, import a backup picked from anywhere, and
+  restore it back (Settings > Backup)
 - **App lock** — optional PIN (4-6 digits) + fingerprint unlock
   (Settings > App lock), off until you turn it on; auto-lock after
   0 / 1 / 5 minutes in the background, wrong-PIN waiting time, and
@@ -120,7 +153,10 @@ Not built yet:
 - Money is stored as whole minor units (dirhams; 100 = 1 QAR), never as
   decimals
 - Database structure changes only through numbered migrations in
-  `lib/core/database/migrations.dart` (never edit an old migration)
+  `lib/core/database/migrations.dart` (never edit an old migration);
+  current schema is v12 (one migration added the Cash milano,
+  documents, bill calendar, salary slip and barir hishab tables)
+- App version 1.2.0+13
 
 ## Run it
 
@@ -162,15 +198,20 @@ below: backup (Save to Downloads) → `flutter build apk --release`
 Your data lives only on the phone, so export a backup regularly and keep
 a copy somewhere safe.
 
-- **Export:** Settings > Backup > "Export backup now". The file
+- **Export:** Settings > Backup > "Export backup now". A password
+  is optional: leave it empty for a plain backup, or set one to
+  lock the file (AES-256-GCM encryption; without the password the
+  backup cannot be restored and there is no reset, so keep it
+  safe). The file
   (`my_life_os_backup_YYYYMMDD_HHMMSS.json`) is written to the backup
   folder shown on that screen — on Android that is
   `Android/data/<app package>/files/backups`, visible in a file manager.
 - **Share:** after exporting, tap "Share this backup" (or the share
   icon next to any backup file) and send it to your own Google Drive,
   your own email, or your own other phone. The app warns first: the
-  file contains all your money data and is not password-protected, so
-  never send it to another person.
+  file contains all your money data, and a plain (no-password)
+  backup can be read by anyone who gets it, so never send it to
+  another person.
 - **Import:** Settings > Backup > "Import backup file" picks a backup
   from anywhere (Google Drive, Downloads, WhatsApp files). It goes
   through the same checks and confirmation as a folder restore.
@@ -182,11 +223,13 @@ a copy somewhere safe.
   automatically saves a safety backup of the current data before
   restoring, so a wrong restore can be undone.
 - A backup contains all user data (accounts, transactions, categories,
-  budgets, savings, remittances, tasks, work, recurring, settings)
-  as readable JSON. It
-  is **not** password-protected: anyone who gets the file can read it.
-  Treat it like your financial records: keep it private, never commit
-  it to git (backup filenames are git-ignored).
+  budgets, savings, remittances, loans, cash counts, documents,
+  bills, salary slips, barir hishab, tasks, work, recurring,
+  settings). Without a password it is readable JSON: anyone who
+  gets the file can read it. With a password it is encrypted and
+  only that password opens it. Either way, treat it like your
+  financial records: keep it private, never commit it to git
+  (backup filenames are git-ignored).
 
 ## App lock
 

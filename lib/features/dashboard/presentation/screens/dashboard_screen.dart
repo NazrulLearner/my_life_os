@@ -11,17 +11,23 @@ import '../../../finance/domain/budget_month.dart';
 import '../../../finance/domain/finance_insights.dart';
 import '../../../finance/domain/finance_transaction.dart';
 import '../../../finance/domain/transaction_type.dart';
+import '../../../documents/presentation/providers/document_provider.dart';
+import '../../../finance/domain/bill.dart';
 import '../../../finance/presentation/providers/account_provider.dart';
+import '../../../finance/presentation/providers/bill_provider.dart';
 import '../../../finance/presentation/providers/remittance_provider.dart';
 import '../../../finance/presentation/providers/transaction_provider.dart';
 import '../../../finance/presentation/widgets/dashboard/dashboard_section.dart';
 import '../../../planner/presentation/providers/task_provider.dart';
 import '../../../recurring/presentation/providers/recurring_provider.dart';
 import '../../../work/domain/work_entry.dart';
+import '../../../work/presentation/providers/salary_slip_provider.dart';
 import '../../../work/presentation/providers/work_provider.dart';
 import '../../domain/dashboard_stats.dart';
+import '../../domain/home_alerts.dart';
 import '../../domain/home_summary.dart';
 import '../widgets/balance_hero_card.dart';
+import '../widgets/home_alerts_card.dart';
 import '../widgets/home_simple_widgets.dart';
 import '../widgets/month_overview_card.dart';
 
@@ -67,6 +73,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
     ref.invalidate(tasksProvider);
     ref.invalidate(workEntriesProvider);
     ref.invalidate(recurringOverviewProvider);
+    ref.invalidate(documentsProvider);
+    ref.invalidate(billsOverviewProvider);
+    ref.invalidate(salarySlipsProvider);
   }
 
   Future<void> _refresh() async {
@@ -103,6 +112,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
     final tasks = ref.watch(tasksProvider);
     final workEntries = ref.watch(workEntriesProvider);
     final recurring = ref.watch(recurringOverviewProvider);
+    final documents = ref.watch(documentsProvider);
+    final bills = ref.watch(billsOverviewProvider);
+    final salarySlips = ref.watch(salarySlipsProvider);
 
     const gap = SizedBox(height: 20);
 
@@ -161,6 +173,28 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
         TodayKind.task => context.go(AppRoutes.planner),
         TodayKind.recurring => _open(AppRoutes.recurring),
         TodayKind.duty => _open(AppRoutes.work),
+      },
+    );
+
+    // Alert summary: expiring documents, overdue/due-soon
+    // bills, overdue salary slips. Only shown when something
+    // needs attention (or a check failed).
+    final alerts = HomeAlerts.from(
+      documents: documents.value ?? const [],
+      bills: bills.value ?? const BillOverview(bills: [], payments: []),
+      salarySlips: salarySlips.value ?? const [],
+      today: today,
+    );
+    final alertsHasError =
+        documents.hasError || bills.hasError || salarySlips.hasError;
+    final showAlerts = alerts.hasAny || alertsHasError;
+    final alertsCard = HomeAlertsCard(
+      alerts: alerts,
+      hasError: alertsHasError,
+      onOpen: (kind) => switch (kind) {
+        HomeAlertKind.documents => _open(AppRoutes.documents),
+        HomeAlertKind.bills => _open(AppRoutes.bills),
+        HomeAlertKind.salarySlips => _open(AppRoutes.salarySlips),
       },
     );
 
@@ -298,6 +332,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                     quickActions,
                     gap,
                     todayCard,
+                    if (showAlerts) ...[gap, alertsCard],
                     gap,
                     monthCard,
                     gap,

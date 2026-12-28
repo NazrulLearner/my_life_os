@@ -764,3 +764,55 @@ Removed unreferenced widgets (old home cards, progress/status/today-tasks cards,
   restore (tables empty); restore cross-checks loan/payment
   transactions and refuses payments past the principal.
 - No interest, no notifications in v1.
+
+## Five modules (2026-12-28, schema v12, version 1.2.0+13)
+
+Built on the `five-modules` branch, one commit per module, for the
+owner's phone test before merging to main. One migration (v12)
+created all nine tables up front, so the database changed only
+once; backup carries every table from the first commit, and
+pre-v12 backups still restore (new tables empty).
+
+- **Cash milano (1.1.4+9)** — count cash per account; record-only
+  or adjust with a reason. Adjustment = one linked
+  `adjustment_in`/`adjustment_out` transaction (balance moves,
+  reports/budgets never count it); delete reverses exactly.
+- **Documents & expiry (1.1.5+10)** — More > Documents: holder,
+  masked number, issue/expiry, reminder days, renewal history,
+  expiry reminders. Status always derived from expiry vs today.
+- **Bill calendar (1.1.6+11)** — Finance > Bill calendar:
+  monthly/weekly/yearly bills, fixed or variable amount, overdue /
+  due-soon summary, reminders. Mark paid = exactly one linked
+  expense per period (UNIQUE bill + period), never counted twice.
+- **Salary slips (1.1.7+12)** — Work > Salary slips: expected,
+  itemised deductions, actual received, overdue derivation,
+  yearly comparison. No double income: marking received links an
+  existing unlinked income, records "already recorded" (work
+  receipts / recurring), or creates exactly one income — the
+  sheet pre-selects the choice that cannot double-count.
+  Deleting/undoing a slip only unlinks its income, never deletes
+  money recorded by hand.
+- **Barir hishab (1.2.0+13)** — Finance > Barir hishab: the
+  separate home (BDT) book. Income/expense/opening by category
+  and member, month view with carry-forward + closing balance
+  (all derived), monthly category budgets vs actual, copy
+  previous month budgets. It never writes a transaction and
+  never touches personal balances/reports. A remittance's
+  received BDT amount can be added once as home income (UNIQUE
+  link, re-checked in the transaction); the linked entry mirrors
+  amount/receiver/date — editing the remittance (or marking
+  received/sent) syncs it in the same database transaction, a
+  future entry date is refused while linked, only the note is
+  editable on the home side, removing the entry only unlinks it,
+  and deleting the remittance removes the linked home entry with
+  it. Home entries cannot be future-dated.
+- **Home alerts (1.2.0+13)** — Home shows a Needs-attention card
+  only when documents are expired/expiring (30 days), bills are
+  overdue/due soon (7 days), or salary slips are overdue; each
+  line opens its screen. Counts reuse the same domain summaries
+  as those screens.
+- Accounting rules held across all five: integer minor units,
+  derived balances/totals, QAR and BDT never summed, linked
+  records UNIQUE + one database transaction, double-tap guards,
+  EN/BN strings, backup restore cross-checks every link and
+  refuses a mismatch.

@@ -6,6 +6,7 @@ import 'bill_provider.dart';
 import 'budget_provider.dart';
 import 'cash_reconciliation_provider.dart';
 import 'category_provider.dart';
+import 'home_ledger_provider.dart';
 import 'loan_provider.dart';
 import 'monthly_report_provider.dart';
 import 'remittance_provider.dart';
@@ -28,6 +29,9 @@ void refreshAllFinanceData(WidgetRef ref) {
   ref.invalidate(monthlyReportProvider);
   ref.invalidate(remittancesProvider);
   ref.invalidate(pastReceiversProvider);
+  // Editing/deleting a remittance syncs or removes its linked
+  // barir hishab entry; deleting an account/category can too.
+  ref.invalidate(homeLedgerOverviewProvider);
   ref.invalidate(cashMilanoAccountsProvider);
   ref.invalidate(cashHistoryProvider);
   ref.invalidate(loansProvider);

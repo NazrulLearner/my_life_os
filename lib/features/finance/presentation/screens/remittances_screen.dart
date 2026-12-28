@@ -91,14 +91,18 @@ class RemittancesScreen extends ConsumerWidget {
                 '${AppDates.display(AppDates.fromDb(item.sentOn))}, and its '
                 'expense transaction of ${Money.format(item.totalOutMinor)} '
                 '(sent + fee). The money will come back into the '
-                '${item.accountName} balance. This cannot be undone. '
+                '${item.accountName} balance. If this remittance '
+                'was added to Barir hishab, that home entry is '
+                'removed too. This cannot be undone. '
                 'Tip: export a backup first (Settings > Backup).',
             'এতে ${_dateLabel(dialogContext, AppDates.fromDb(item.sentOn))} '
                 'তারিখে পাঠানো ${Money.format(item.amountSentMinor)}-এর '
                 'রেমিট্যান্স এবং তার ${Money.format(item.totalOutMinor)} '
                 '(পাঠানো + ফি) খরচের লেনদেন স্থায়ীভাবে মুছে যাবে। টাকাটা '
-                '${item.accountName} ব্যালেন্সে ফিরে আসবে। এটা আর ফেরানো '
-                'যাবে না। পরামর্শ: আগে ব্যাকআপ নিন (সেটিংস > ব্যাকআপ)।',
+                '${item.accountName} ব্যালেন্সে ফিরে আসবে। এই রেমিট্যান্স '
+                'বাড়ির হিসাবে যোগ করা থাকলে সেই এন্ট্রিও মুছে যাবে। '
+                'এটা আর ফেরানো যাবে না। পরামর্শ: আগে ব্যাকআপ নিন '
+                '(সেটিংস > ব্যাকআপ)।',
           ),
         ),
         actions: [

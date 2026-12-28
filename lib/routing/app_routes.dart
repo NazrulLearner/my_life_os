@@ -58,6 +58,11 @@ class AppRoutes {
   /// Cash milano: count cash per account, record or adjust.
   static const String cashMilano = '/finance/cash-milano';
 
+  /// Barir hishab: the separate home (BDT) book, month by
+  /// month, and its add / edit entry form.
+  static const String barirHishab = '/finance/barir-hishab';
+  static const String homeEntryForm = '/finance/barir-hishab/form';
+
   /// Bill calendar: dues by month, one bill's detail with its
   /// payment history, and the add / edit bill form.
   static const String bills = '/finance/bill-calendar';

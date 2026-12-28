@@ -173,6 +173,12 @@ class _FinanceDashboardScreenState extends ConsumerState<FinanceDashboardScreen>
           () => _open(AppRoutes.bills),
           color: colors.expense,
         ),
+        DashboardShortcut(
+          Icons.home_outlined,
+          context.tr('Barir hishab', 'বাড়ির হিসাব'),
+          () => _open(AppRoutes.barirHishab),
+          color: colors.transfer,
+        ),
       ],
     );
 

@@ -10,6 +10,9 @@ import '../features/finance/domain/loan.dart';
 import '../features/finance/domain/remittance.dart';
 import '../features/finance/domain/transaction_type.dart';
 import '../features/finance/domain/bill.dart';
+import '../features/finance/domain/home_ledger.dart';
+import '../features/finance/presentation/screens/barir_hishab_screen.dart';
+import '../features/finance/presentation/screens/home_entry_form_screen.dart';
 import '../features/finance/presentation/screens/bill_detail_screen.dart';
 import '../features/finance/presentation/screens/bill_form_screen.dart';
 import '../features/finance/presentation/screens/bills_screen.dart';
@@ -213,6 +216,22 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.cashMilano,
         builder: (context, state) => const CashMilanoScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.barirHishab,
+        builder: (context, state) => const BarirHishabScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.homeEntryForm,
+        // `extra` is the entry being edited, or the kind to
+        // start a new one with, or nothing.
+        builder: (context, state) {
+          final extra = state.extra;
+          return HomeEntryFormScreen(
+            entry: extra is HomeEntry ? extra : null,
+            initialKind: extra is HomeEntryKind ? extra : null,
+          );
+        },
       ),
       GoRoute(
         path: AppRoutes.bills,
