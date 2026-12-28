@@ -132,6 +132,8 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
               ? 'loan'
               : item.billId != null
               ? 'bill'
+              : item.salarySlipId != null
+              ? 'salary'
               : item.type.isAdjustment
               ? 'cash'
               : 'edit',
@@ -148,6 +150,12 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
       }
     } else if (action == 'bill' && item.billId != null) {
       await context.push(AppRoutes.billDetail, extra: item.billId);
+      if (mounted) {
+        ref.invalidate(transactionsProvider);
+        ref.invalidate(accountsProvider);
+      }
+    } else if (action == 'salary' && item.salarySlipId != null) {
+      await context.push(AppRoutes.salarySlipDetail, extra: item.salarySlipId);
       if (mounted) {
         ref.invalidate(transactionsProvider);
         ref.invalidate(accountsProvider);
@@ -531,6 +539,14 @@ class _TransactionDetails extends StatelessWidget {
                 icon: const Icon(Icons.payments_outlined),
                 label: Text(
                   context.tr('Open in Bill calendar', 'বিল ক্যালেন্ডারে খুলুন'),
+                ),
+              )
+            else if (item.salarySlipId != null)
+              FilledButton.icon(
+                onPressed: onEdit,
+                icon: const Icon(Icons.receipt_long_outlined),
+                label: Text(
+                  context.tr('Open in Salary slips', 'বেতনের স্লিপে খুলুন'),
                 ),
               )
             else if (item.type.isAdjustment)

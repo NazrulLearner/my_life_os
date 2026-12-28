@@ -17,6 +17,7 @@ class FinanceTransaction {
     this.note,
     this.loanId,
     this.billId,
+    this.salarySlipId,
   });
 
   final int id;
@@ -39,6 +40,11 @@ class FinanceTransaction {
   /// to, so tapping it opens the bill instead of the transaction
   /// form (editing it here would break the payment record).
   final int? billId;
+
+  /// Set when this income is a salary slip's salary: the slip it
+  /// belongs to, so tapping it opens the slip instead of the
+  /// transaction form (editing it here would break the slip).
+  final int? salarySlipId;
 
   bool get isFuture =>
       AppDates.toDb(occurredOn).compareTo(AppDates.today()) > 0;

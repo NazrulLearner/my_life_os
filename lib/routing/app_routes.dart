@@ -91,4 +91,9 @@ class AppRoutes {
 
   /// Duty-slip export: choose job, month and a named format.
   static const String workSlipExport = '/work/slip-export';
+
+  /// Salary slips: history by year, one slip's detail, add/edit form.
+  static const String salarySlips = '/work/salary-slips';
+  static const String salarySlipDetail = '/work/salary-slips/slip';
+  static const String salarySlipForm = '/work/salary-slips/form';
 }

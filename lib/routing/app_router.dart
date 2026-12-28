@@ -45,9 +45,13 @@ import '../features/documents/presentation/screens/document_detail_screen.dart';
 import '../features/documents/presentation/screens/document_form_screen.dart';
 import '../features/documents/presentation/screens/documents_screen.dart';
 import '../features/settings/presentation/screens/more_screen.dart';
+import '../features/work/domain/salary_slip.dart';
 import '../features/work/domain/work_entry.dart';
 import '../features/work/domain/work_job.dart';
 import '../features/work/presentation/screens/duty_slip_export_screen.dart';
+import '../features/work/presentation/screens/salary_slip_detail_screen.dart';
+import '../features/work/presentation/screens/salary_slip_form_screen.dart';
+import '../features/work/presentation/screens/salary_slips_screen.dart';
 import '../features/work/presentation/screens/work_entry_form_screen.dart';
 import '../features/work/presentation/screens/work_job_detail_screen.dart';
 import '../features/work/presentation/screens/work_job_form_screen.dart';
@@ -288,6 +292,22 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: AppRoutes.workJobDetail,
         builder: (context, state) =>
             WorkJobDetailScreen(job: state.extra as WorkJob),
+      ),
+      GoRoute(
+        path: AppRoutes.salarySlips,
+        builder: (context, state) => const SalarySlipsScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.salarySlipDetail,
+        // `extra` is the slip id.
+        builder: (context, state) =>
+            SalarySlipDetailScreen(slipId: state.extra as int),
+      ),
+      GoRoute(
+        path: AppRoutes.salarySlipForm,
+        // `extra` is the slip being edited (nothing = add).
+        builder: (context, state) =>
+            SalarySlipFormScreen(slip: state.extra as SalarySlip?),
       ),
       GoRoute(
         path: AppRoutes.transactionForm,

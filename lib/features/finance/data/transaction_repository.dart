@@ -23,7 +23,8 @@ SELECT t.id, t.type, t.amount_minor, t.occurred_on, t.note,
        a.name AS account_name, ta.name AS to_account_name,
        c.name AS category_name,
        COALESCE(l.id, lp.loan_id) AS loan_id,
-       bp.bill_id AS bill_id
+       bp.bill_id AS bill_id,
+       ss.id AS salary_slip_id
 FROM transactions t
 JOIN accounts a ON a.id = t.account_id
 LEFT JOIN accounts ta ON ta.id = t.to_account_id
@@ -31,6 +32,7 @@ LEFT JOIN categories c ON c.id = t.category_id
 LEFT JOIN loans l ON l.transaction_id = t.id
 LEFT JOIN loan_payments lp ON lp.transaction_id = t.id
 LEFT JOIN bill_payments bp ON bp.transaction_id = t.id
+LEFT JOIN salary_slips ss ON ss.transaction_id = t.id
 ORDER BY t.occurred_on DESC, t.id DESC
 ''';
 
@@ -53,6 +55,7 @@ ORDER BY t.occurred_on DESC, t.id DESC
             note: row['note'] as String?,
             loanId: row['loan_id'] as int?,
             billId: row['bill_id'] as int?,
+            salarySlipId: row['salary_slip_id'] as int?,
           ),
         )
         .toList();
