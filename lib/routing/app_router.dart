@@ -36,6 +36,10 @@ import '../features/recurring/presentation/screens/recurring_rule_form_screen.da
 import '../features/recurring/presentation/screens/recurring_screen.dart';
 import '../features/planner/presentation/screens/planner_screen.dart';
 import '../features/planner/presentation/screens/task_form_screen.dart';
+import '../features/documents/domain/life_document.dart';
+import '../features/documents/presentation/screens/document_detail_screen.dart';
+import '../features/documents/presentation/screens/document_form_screen.dart';
+import '../features/documents/presentation/screens/documents_screen.dart';
 import '../features/settings/presentation/screens/more_screen.dart';
 import '../features/work/domain/work_entry.dart';
 import '../features/work/domain/work_job.dart';
@@ -201,6 +205,22 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.cashMilano,
         builder: (context, state) => const CashMilanoScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.documents,
+        builder: (context, state) => const DocumentsScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.documentDetail,
+        // `extra` is the document id.
+        builder: (context, state) =>
+            DocumentDetailScreen(documentId: state.extra as int),
+      ),
+      GoRoute(
+        path: AppRoutes.documentForm,
+        // `extra` is the document being edited (nothing = add).
+        builder: (context, state) =>
+            DocumentFormScreen(document: state.extra as LifeDocument?),
       ),
       GoRoute(
         path: AppRoutes.taskForm,

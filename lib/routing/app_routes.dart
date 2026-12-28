@@ -58,6 +58,12 @@ class AppRoutes {
   /// Cash milano: count cash per account, record or adjust.
   static const String cashMilano = '/finance/cash-milano';
 
+  /// Documents: QID/passport expiry tracker, one document's
+  /// detail with renewal history, and the add / edit form.
+  static const String documents = '/more/documents';
+  static const String documentDetail = '/more/documents/document';
+  static const String documentForm = '/more/documents/form';
+
   /// Rename / add the categories of one type (Income or Expense).
   static const String categoryManage = '/finance/categories';
 
