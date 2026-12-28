@@ -13,6 +13,8 @@ class DeleteImpact {
     this.remittances = 0,
     this.workReceipts = 0,
     this.recurringRules = 0,
+    this.loans = 0,
+    this.loanPayments = 0,
   });
 
   final int transactions;
@@ -32,13 +34,23 @@ class DeleteImpact {
   /// under [transactions] when they sit here too.
   final int recurringRules;
 
+  /// Dena-Paona loans whose money moved through this account.
+  /// Deleting one also deletes its payments (counted below).
+  final int loans;
+
+  /// Dena-Paona part payments that will be deleted: payments made
+  /// through this account, plus every payment of a deleted loan.
+  final int loanPayments;
+
   int get totalLinked =>
       transactions +
       budgets +
       allocations +
       remittances +
       workReceipts +
-      recurringRules;
+      recurringRules +
+      loans +
+      loanPayments;
 
   bool get hasLinkedData => totalLinked > 0;
 
@@ -60,6 +72,9 @@ class DeleteImpact {
       if (recurringRules > 0)
         '$recurringRules recurring '
             '${recurringRules == 1 ? 'rule' : 'rules'}',
+      if (loans > 0) '$loans Dena-Paona ${loans == 1 ? 'loan' : 'loans'}',
+      if (loanPayments > 0)
+        '$loanPayments loan ${loanPayments == 1 ? 'payment' : 'payments'}',
     ];
     if (parts.isEmpty) return const [];
     final joined = parts.length == 1

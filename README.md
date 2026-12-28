@@ -20,6 +20,14 @@ Built and working:
   QAR sent + fee, exchange rate, BDT received, method, status. Each
   remittance records one linked expense (sent + fee) so balances and
   reports stay correct with no double entry
+- **Dena-Paona** — money lent to people (paona) and borrowed from
+  people (dena) (Finance > Dena-Paona): person, amount, account,
+  date, optional due date, part payments, remaining amount,
+  overdue shown in red, settled when fully paid back, per-person
+  totals grouped by currency. Lending is not an expense and a
+  repayment is not income: each loan/payment records one linked
+  `loan_out`/`loan_in` transaction that moves the account balance
+  but never enters income/expense reports or budgets
 - **Recurring (ask first)** — monthly income/expense the app asks
   about before posting anything (Finance > Recurring, home Today
   card and Recurring tile).

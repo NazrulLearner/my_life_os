@@ -86,6 +86,8 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
             TransactionType.income => 'আয়',
             TransactionType.expense => 'খরচ',
             TransactionType.transfer => 'ট্রান্সফার',
+            TransactionType.loanOut => 'দেনা-পাওনা দিয়েছি',
+            TransactionType.loanIn => 'দেনা-পাওনা এসেছে',
           },
         ].join(' ').toLowerCase();
         if (!searchable.contains(query)) return false;
@@ -122,12 +124,19 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
       showDragHandle: true,
       builder: (sheetContext) => _TransactionDetails(
         transaction: item,
-        onEdit: () => Navigator.pop(sheetContext, 'edit'),
+        onEdit: () =>
+            Navigator.pop(sheetContext, item.type.isLoan ? 'loan' : 'edit'),
         onDelete: () => Navigator.pop(sheetContext, 'delete'),
       ),
     );
     if (!mounted || action == null) return;
-    if (action == 'edit') {
+    if (action == 'loan' && item.loanId != null) {
+      await context.push(AppRoutes.loanDetail, extra: item.loanId);
+      if (mounted) {
+        ref.invalidate(transactionsProvider);
+        ref.invalidate(accountsProvider);
+      }
+    } else if (action == 'edit') {
       await context.push(AppRoutes.transactionForm, extra: item);
       if (mounted) {
         ref.invalidate(transactionsProvider);
@@ -421,9 +430,9 @@ class _TransactionDetails extends StatelessWidget {
         : isExpense
         ? colors.expense
         : colors.transfer;
-    final sign = isIncome
+    final sign = isIncome || item.type == TransactionType.loanIn
         ? '+'
-        : isExpense
+        : isExpense || item.type == TransactionType.loanOut
         ? '-'
         : '';
     return SafeArea(
@@ -486,25 +495,34 @@ class _TransactionDetails extends StatelessWidget {
                 ),
               ),
             const SizedBox(height: 20),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: onDelete,
-                    icon: const Icon(Icons.delete_outline),
-                    label: Text(context.tr('Delete', 'মুছুন')),
-                  ),
+            if (item.type.isLoan)
+              FilledButton.icon(
+                onPressed: onEdit,
+                icon: const Icon(Icons.people_alt_outlined),
+                label: Text(
+                  context.tr('Open in Dena-Paona', 'দেনা-পাওনায় খুলুন'),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: FilledButton.icon(
-                    onPressed: onEdit,
-                    icon: const Icon(Icons.edit_outlined),
-                    label: Text(context.tr('Edit', 'বদলান')),
+              )
+            else
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: onDelete,
+                      icon: const Icon(Icons.delete_outline),
+                      label: Text(context.tr('Delete', 'মুছুন')),
+                    ),
                   ),
-                ),
-              ],
-            ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: FilledButton.icon(
+                      onPressed: onEdit,
+                      icon: const Icon(Icons.edit_outlined),
+                      label: Text(context.tr('Edit', 'বদলান')),
+                    ),
+                  ),
+                ],
+              ),
           ],
         ),
       ),
@@ -633,6 +651,8 @@ String _typeLabel(BuildContext context, TransactionType type) =>
       TransactionType.income => 'আয়',
       TransactionType.expense => 'খরচ',
       TransactionType.transfer => 'ট্রান্সফার',
+      TransactionType.loanOut => 'দেনা-পাওনা (গেছে)',
+      TransactionType.loanIn => 'দেনা-পাওনা (এসেছে)',
     });
 
 /// Date with a Bangla month name in Bangla mode (Western digits stay).

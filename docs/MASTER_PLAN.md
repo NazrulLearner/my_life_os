@@ -741,3 +741,26 @@ Removed unreferenced widgets (old home cards, progress/status/today-tasks cards,
 - Update rule: NEVER `flutter install` for updates; use
   `adb install -r build\app\outputs\flutter-apk\app-release.apk`
   or tap APK > Update. Version 1.1.1+4.
+
+## Dena-Paona (2026-12-28, schema v11, version 1.1.3+6)
+
+- Owner asked for the missing loan module: paona (I gave) and dena
+  (I took), built on the `dena-paona` branch for his phone test
+  before merging to main.
+- Accounting rule: lending is NOT an expense, repayment is NOT
+  income. Migration v11 rebuilds `transactions` once (same ids,
+  like v2) to allow `loan_out` / `loan_in` types with no category;
+  balance queries count them, monthly report / budgets / category
+  totals never do. Each loan and each part payment owns exactly
+  one transaction (UNIQUE link, like remittances/work receipts),
+  written in the same database transaction.
+- Remaining is always calculated (principal - sum of payments),
+  never stored; settled at zero; overdue derived from the due
+  date. Overpayment is refused inside the payment transaction.
+  Totals group by currency, never summed across. A payment must
+  use a same-currency account. Once payments exist, amount /
+  account / date / kind are locked (delete payments first).
+- Backup includes `loans` + `loan_payments`; pre-v11 backups still
+  restore (tables empty); restore cross-checks loan/payment
+  transactions and refuses payments past the principal.
+- No interest, no notifications in v1.

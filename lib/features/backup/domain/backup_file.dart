@@ -102,6 +102,12 @@ class BackupFile {
     // empty.
     'recurring_rules',
     'recurring_occurrences',
+    // Dena-Paona loans (link to an account and their transaction),
+    // then their payments (link to the loan, an account and their
+    // transaction). A backup made before schema v11 has neither
+    // table and restores with both empty.
+    'loans',
+    'loan_payments',
   ];
 
   /// Tables every real backup must contain. They have existed since
@@ -279,6 +285,31 @@ class BackupFile {
       'created_at',
       'updated_at',
     ],
+    'loans': [
+      'id',
+      'kind',
+      'person_name',
+      'amount_minor',
+      'currency_code',
+      'account_id',
+      'transaction_id',
+      'occurred_on',
+      'due_on',
+      'note',
+      'created_at',
+      'updated_at',
+    ],
+    'loan_payments': [
+      'id',
+      'loan_id',
+      'amount_minor',
+      'account_id',
+      'transaction_id',
+      'paid_on',
+      'note',
+      'created_at',
+      'updated_at',
+    ],
   };
 
   /// `my_life_os_backup_20261220_063015.json` for the given moment
@@ -435,6 +466,7 @@ class BackupFile {
       7: ['work_entries', 'work_receipts'],
       8: ['recurring_rules', 'recurring_occurrences'],
       9: ['work_jobs'],
+      11: ['loans', 'loan_payments'],
     };
     for (final entry in tablesBySchemaVersion.entries) {
       if (schemaVersion < entry.key) continue;
@@ -597,6 +629,8 @@ class BackupFile {
           'income',
           'expense',
           'transfer',
+          'loan_out',
+          'loan_in',
         });
         _int(table, row, 'amount_minor', min: 1);
         _int(table, row, 'account_id', min: 1);
@@ -608,6 +642,11 @@ class BackupFile {
           if (row['to_account_id'] == null ||
               row['to_account_id'] == row['account_id'] ||
               row['category_id'] != null) {
+            _damaged(table, 'type');
+          }
+        } else if (type == 'loan_out' || type == 'loan_in') {
+          // Dena-Paona movements have no category and no destination.
+          if (row['to_account_id'] != null || row['category_id'] != null) {
             _damaged(table, 'type');
           }
         } else if (row['to_account_id'] != null || row['category_id'] == null) {
@@ -852,6 +891,33 @@ class BackupFile {
         if (status != 'pending' && row['snoozed_until'] != null) {
           _damaged(table, 'snoozed_until');
         }
+        _timestamps(table, row);
+      case 'loans':
+        _oneOf(table, row, 'kind', const {'gave', 'took'});
+        _text(table, row, 'person_name', nonEmpty: true);
+        _int(table, row, 'amount_minor', min: 1);
+        final currency = _text(table, row, 'currency_code');
+        if (!RegExp(r'^[A-Za-z]{3}$').hasMatch(currency)) {
+          _damaged(table, 'currency_code');
+        }
+        _int(table, row, 'account_id', min: 1);
+        _int(table, row, 'transaction_id', min: 1);
+        _date(table, row, 'occurred_on');
+        _optionalDate(table, row, 'due_on');
+        final dueOn = row['due_on'];
+        if (dueOn is String &&
+            dueOn.compareTo(row['occurred_on'] as String) < 0) {
+          _damaged(table, 'due_on');
+        }
+        _optionalText(table, row, 'note');
+        _timestamps(table, row);
+      case 'loan_payments':
+        _int(table, row, 'loan_id', min: 1);
+        _int(table, row, 'amount_minor', min: 1);
+        _int(table, row, 'account_id', min: 1);
+        _int(table, row, 'transaction_id', min: 1);
+        _date(table, row, 'paid_on');
+        _optionalText(table, row, 'note');
         _timestamps(table, row);
     }
   }

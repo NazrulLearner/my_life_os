@@ -122,6 +122,8 @@ Map<String, List<Map<String, Object?>>> sampleTables() => {
       'updated_at': '2026-12-20',
     },
   ],
+  'loans': [],
+  'loan_payments': [],
 };
 
 String sampleBackup({
@@ -172,7 +174,9 @@ void main() {
         ..remove('work_entries')
         ..remove('work_receipts')
         ..remove('recurring_rules')
-        ..remove('recurring_occurrences');
+        ..remove('recurring_occurrences')
+        ..remove('loans')
+        ..remove('loan_payments');
       final backup = BackupFile.decode(
         sampleBackup(schemaVersion: 1, tables: tables),
         appSchemaVersion: 8,

@@ -467,6 +467,54 @@ class BackupRepository {
           'its transaction record). Nothing was restored.',
         );
       }
+
+      // Same idea for Dena-Paona: a loan's transaction must be the
+      // right movement (gave -> loan_out, took -> loan_in, same
+      // account and amount, account currency = loan currency), a
+      // payment's transaction must move the money back the other
+      // way through a same-currency account, no payment may predate
+      // its loan, and payments may never add up past the principal.
+      // Otherwise balances and remaining amounts would disagree.
+      final loanMismatched = await txn.rawQuery('''
+        SELECT COUNT(*) AS c FROM (
+          SELECT l.id
+          FROM loans l
+          JOIN transactions t ON t.id = l.transaction_id
+          JOIN accounts a ON a.id = l.account_id
+          WHERE t.account_id <> l.account_id
+             OR t.amount_minor <> l.amount_minor
+             OR t.occurred_on <> l.occurred_on
+             OR a.currency_code <> l.currency_code
+             OR t.type <> CASE l.kind
+                            WHEN 'gave' THEN 'loan_out'
+                            ELSE 'loan_in' END
+          UNION ALL
+          SELECT p.id
+          FROM loan_payments p
+          JOIN loans l ON l.id = p.loan_id
+          JOIN transactions t ON t.id = p.transaction_id
+          JOIN accounts a ON a.id = p.account_id
+          WHERE t.account_id <> p.account_id
+             OR t.amount_minor <> p.amount_minor
+             OR t.occurred_on <> p.paid_on
+             OR a.currency_code <> l.currency_code
+             OR p.paid_on < l.occurred_on
+             OR t.type <> CASE l.kind
+                            WHEN 'gave' THEN 'loan_in'
+                            ELSE 'loan_out' END
+          UNION ALL
+          SELECT l.id
+          FROM loans l
+          WHERE COALESCE((SELECT SUM(amount_minor) FROM loan_payments
+                           WHERE loan_id = l.id), 0) > l.amount_minor
+        )
+      ''');
+      if ((Sqflite.firstIntValue(loanMismatched) ?? 0) > 0) {
+        throw const BackupException(
+          'This backup is damaged (a Dena-Paona loan does not match '
+          'its transaction record). Nothing was restored.',
+        );
+      }
     });
 
     return backup;

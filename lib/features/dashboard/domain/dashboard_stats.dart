@@ -142,6 +142,9 @@ class DashboardStats {
         case TransactionType.expense:
           expense += item.amountMinor;
         case TransactionType.transfer:
+        case TransactionType.loanOut:
+        case TransactionType.loanIn:
+          // Transfers and Dena-Paona movements are not income/expense.
           break;
       }
     }
