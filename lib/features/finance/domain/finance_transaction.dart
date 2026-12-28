@@ -16,6 +16,7 @@ class FinanceTransaction {
     this.categoryName,
     this.note,
     this.loanId,
+    this.billId,
   });
 
   final int id;
@@ -33,6 +34,11 @@ class FinanceTransaction {
   /// Set when this is a Dena-Paona movement: the loan it belongs to,
   /// so tapping it opens the loan instead of the transaction form.
   final int? loanId;
+
+  /// Set when this expense is a bill payment: the bill it belongs
+  /// to, so tapping it opens the bill instead of the transaction
+  /// form (editing it here would break the payment record).
+  final int? billId;
 
   bool get isFuture =>
       AppDates.toDb(occurredOn).compareTo(AppDates.today()) > 0;

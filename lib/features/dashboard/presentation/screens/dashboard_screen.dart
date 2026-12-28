@@ -255,6 +255,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
       onOpenAll: () => _open(AppRoutes.transactions),
       onOpenTransaction: (item) => item.loanId != null
           ? _open(AppRoutes.loanDetail, extra: item.loanId)
+          : item.billId != null
+          ? _open(AppRoutes.billDetail, extra: item.billId)
           : item.type.isAdjustment
           ? _open(AppRoutes.cashMilano)
           : _open(AppRoutes.transactionForm, extra: item),

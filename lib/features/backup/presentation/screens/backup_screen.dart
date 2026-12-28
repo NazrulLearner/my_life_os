@@ -18,6 +18,7 @@ import '../../../finance/presentation/providers/savings_provider.dart';
 import '../../../finance/presentation/providers/transaction_provider.dart';
 import '../../../planner/presentation/providers/task_provider.dart';
 import '../../../documents/presentation/providers/document_provider.dart';
+import '../../../finance/presentation/providers/bill_provider.dart';
 import '../../../recurring/presentation/providers/recurring_provider.dart';
 import '../../../work/presentation/providers/work_provider.dart';
 import '../../../settings/presentation/providers/settings_provider.dart';
@@ -447,6 +448,11 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
       ref.invalidate(documentsProvider);
       ref.invalidate(documentDetailProvider);
       syncDocumentReminders(ref.read(documentReminderServiceProvider));
+      // Bills were replaced too: reload and re-plan the due
+      // reminders so none survives from the old data.
+      ref.invalidate(billsOverviewProvider);
+      ref.invalidate(billDetailProvider);
+      syncBillReminders(ref.read(billReminderServiceProvider));
       _showMessage(
         context.tr(
           'Restore finished. ${backup.totalRows} records are now in the app.',

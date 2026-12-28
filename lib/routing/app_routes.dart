@@ -58,6 +58,12 @@ class AppRoutes {
   /// Cash milano: count cash per account, record or adjust.
   static const String cashMilano = '/finance/cash-milano';
 
+  /// Bill calendar: dues by month, one bill's detail with its
+  /// payment history, and the add / edit bill form.
+  static const String bills = '/finance/bill-calendar';
+  static const String billDetail = '/finance/bill-calendar/bill';
+  static const String billForm = '/finance/bill-calendar/form';
+
   /// Documents: QID/passport expiry tracker, one document's
   /// detail with renewal history, and the add / edit form.
   static const String documents = '/more/documents';

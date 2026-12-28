@@ -9,6 +9,10 @@ import '../features/finance/domain/finance_transaction.dart';
 import '../features/finance/domain/loan.dart';
 import '../features/finance/domain/remittance.dart';
 import '../features/finance/domain/transaction_type.dart';
+import '../features/finance/domain/bill.dart';
+import '../features/finance/presentation/screens/bill_detail_screen.dart';
+import '../features/finance/presentation/screens/bill_form_screen.dart';
+import '../features/finance/presentation/screens/bills_screen.dart';
 import '../features/finance/presentation/screens/cash_milano_screen.dart';
 import '../features/finance/presentation/screens/category_manage_screen.dart';
 import '../features/finance/presentation/screens/account_form_screen.dart';
@@ -205,6 +209,21 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.cashMilano,
         builder: (context, state) => const CashMilanoScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.bills,
+        builder: (context, state) => const BillsScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.billDetail,
+        // `extra` is the bill id.
+        builder: (context, state) =>
+            BillDetailScreen(billId: state.extra as int),
+      ),
+      GoRoute(
+        path: AppRoutes.billForm,
+        // `extra` is the bill being edited (nothing = add).
+        builder: (context, state) => BillFormScreen(bill: state.extra as Bill?),
       ),
       GoRoute(
         path: AppRoutes.documents,
