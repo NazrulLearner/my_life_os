@@ -40,7 +40,9 @@ a.name AS account_name,
 COALESCE((SELECT SUM(p.amount_minor) FROM loan_payments p
           WHERE p.loan_id = l.id), 0) AS paid_minor,
 (SELECT COUNT(*) FROM loan_payments p WHERE p.loan_id = l.id)
-  AS payment_count
+  AS payment_count,
+(SELECT MAX(p.paid_on) FROM loan_payments p WHERE p.loan_id = l.id)
+  AS last_payment_on
 ''';
 
   /// All loans: open ones first (overdue and soonest due at the
@@ -123,6 +125,7 @@ ORDER BY last_on DESC, person_name
       note: row['note'] as String?,
       paidMinor: (row['paid_minor'] as num).toInt(),
       paymentCount: (row['payment_count'] as num).toInt(),
+      lastPaymentOn: row['last_payment_on'] as String?,
     );
   }
 

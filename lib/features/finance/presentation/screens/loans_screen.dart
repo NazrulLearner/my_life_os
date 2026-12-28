@@ -11,6 +11,7 @@ import '../../../../routing/app_routes.dart';
 import '../../domain/loan.dart';
 import '../providers/finance_refresh.dart';
 import '../providers/loan_provider.dart';
+import '../widgets/add_loan_payment_sheet.dart';
 
 /// Dena-Paona: money lent to people (paona) and money borrowed
 /// from people (dena), with part payments.
@@ -24,12 +25,54 @@ class LoansScreen extends ConsumerStatefulWidget {
   ConsumerState<LoansScreen> createState() => _LoansScreenState();
 }
 
+enum _LoansTab { active, settled }
+
 class _LoansScreenState extends ConsumerState<LoansScreen> {
   LoanKind? _filter;
+  _LoansTab _tab = _LoansTab.active;
 
   Future<void> _open(String route, {Object? extra}) async {
     await context.push(route, extra: extra);
     if (mounted) refreshAllFinanceData(ref);
+  }
+
+  /// The round + button: choose Add loan or Add payment.
+  Future<void> _showAddMenu(List<Loan> items) async {
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => const _AddMenuSheet(),
+    );
+    if (!mounted) return;
+    if (action == 'loan') {
+      await _open(AppRoutes.loanForm);
+    } else if (action == 'payment') {
+      await _pickLoanForPayment(items);
+    }
+  }
+
+  /// Add payment from the list: first choose the Dena/Paona
+  /// person (an open loan), then the shared payment sheet.
+  Future<void> _pickLoanForPayment(List<Loan> items) async {
+    final picked = await showModalBottomSheet<Object>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetContext) => _PaymentPickerSheet(loans: openLoans(items)),
+    );
+    if (!mounted) return;
+    if (picked == 'addLoan') {
+      await _open(AppRoutes.loanForm);
+      return;
+    }
+    if (picked is! Loan) return;
+    final saved = await showAddLoanPaymentSheet(context, picked);
+    if (saved && mounted) {
+      refreshAllFinanceData(ref);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.tr('Payment saved', 'ফেরত সেভ হয়েছে'))),
+      );
+    }
   }
 
   @override
@@ -55,8 +98,11 @@ class _LoansScreenState extends ConsumerState<LoansScreen> {
           }
           final today = AppDates.today();
           final summary = LoanSummary.from(items, today);
+          final tabLoans = _tab == _LoansTab.active
+              ? openLoans(items)
+              : settledLoans(items);
           final visible = [
-            for (final loan in items)
+            for (final loan in tabLoans)
               if (_filter == null || loan.kind == _filter) loan,
           ];
           final gave = [
@@ -70,8 +116,28 @@ class _LoansScreenState extends ConsumerState<LoansScreen> {
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
             children: [
-              _SummaryCard(summary: summary),
+              SegmentedButton<_LoansTab>(
+                segments: [
+                  ButtonSegment(
+                    value: _LoansTab.active,
+                    icon: const Icon(Icons.hourglass_bottom_outlined),
+                    label: Text(context.tr('Active', 'চলমান')),
+                  ),
+                  ButtonSegment(
+                    value: _LoansTab.settled,
+                    icon: const Icon(Icons.check_circle_outline),
+                    label: Text(context.tr('Settled', 'শোধ হয়েছে')),
+                  ),
+                ],
+                selected: {_tab},
+                onSelectionChanged: (selection) =>
+                    setState(() => _tab = selection.first),
+              ),
               const SizedBox(height: 12),
+              if (_tab == _LoansTab.active) ...[
+                _SummaryCard(summary: summary),
+                const SizedBox(height: 12),
+              ],
               SegmentedButton<LoanKind?>(
                 segments: [
                   ButtonSegment(
@@ -117,14 +183,23 @@ class _LoansScreenState extends ConsumerState<LoansScreen> {
                   const SizedBox(height: 8),
                 ],
               ],
+              if (visible.isEmpty)
+                _TabEmpty(
+                  tab: _tab,
+                  filtered: _filter != null && tabLoans.isNotEmpty,
+                ),
             ],
           );
         },
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _open(AppRoutes.loanForm),
-        icon: const Icon(Icons.add),
-        label: Text(context.tr('Add loan', 'দেনা-পাওনা যোগ করুন')),
+      floatingActionButton: FloatingActionButton(
+        // Just a round +, as Mohammed asked: tapping it offers
+        // Add loan and Add payment.
+        shape: const CircleBorder(),
+        tooltip: context.tr('Add', 'যোগ করুন'),
+        onPressed: () =>
+            _showAddMenu(ref.read(loansProvider).value ?? const []),
+        child: const Icon(Icons.add),
       ),
     );
   }
@@ -337,6 +412,14 @@ class _LoanTile extends StatelessWidget {
                       ),
                       style: theme.textTheme.bodySmall,
                     ),
+                    if (loan.isSettled && loan.lastPaymentOn != null)
+                      Text(
+                        context.tr(
+                          'Settled ${AppDates.display(AppDates.fromDb(loan.lastPaymentOn!))}',
+                          'শোধ হয়েছে ${AppDates.display(AppDates.fromDb(loan.lastPaymentOn!))}',
+                        ),
+                        style: theme.textTheme.bodySmall,
+                      ),
                     if (loan.paidMinor > 0 && !loan.isSettled)
                       Text(
                         context.tr(
@@ -386,7 +469,7 @@ class _LoanTile extends StatelessWidget {
                 children: [
                   Text(
                     Money.format(
-                      loan.remainingMinor,
+                      loan.isSettled ? loan.amountMinor : loan.remainingMinor,
                       currency: loan.currencyCode,
                     ),
                     style: theme.textTheme.titleMedium?.copyWith(
@@ -395,7 +478,9 @@ class _LoanTile extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    context.tr('remaining', 'বাকি'),
+                    loan.isSettled
+                        ? context.tr('settled', 'শোধ')
+                        : context.tr('remaining', 'বাকি'),
                     style: theme.textTheme.labelSmall,
                   ),
                 ],
@@ -433,6 +518,275 @@ class _Chip extends StatelessWidget {
             style: Theme.of(context).textTheme.labelMedium
                 ?.copyWith(color: color, fontWeight: FontWeight.w700),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// What the round + button opens: Add loan or Add payment.
+class _AddMenuSheet extends StatelessWidget {
+  const _AddMenuSheet();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = FinanceColors.of(context);
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ListTile(
+              leading: CircleAvatar(
+                backgroundColor: colors.income.withValues(alpha: 0.14),
+                foregroundColor: colors.income,
+                child: const Icon(Icons.people_alt_outlined),
+              ),
+              title: Text(context.tr('Add loan', 'দেনা-পাওনা যোগ করুন')),
+              subtitle: Text(
+                context.tr('Money you gave or took', 'আমি দিয়েছি বা নিয়েছি'),
+              ),
+              onTap: () => Navigator.pop(context, 'loan'),
+            ),
+            ListTile(
+              leading: CircleAvatar(
+                backgroundColor: colors.transfer.withValues(alpha: 0.14),
+                foregroundColor: colors.transfer,
+                child: const Icon(Icons.payments_outlined),
+              ),
+              title: Text(context.tr('Add payment', 'ফেরত যোগ করুন')),
+              subtitle: Text(
+                context.tr(
+                  'Part or full repayment for a person',
+                  'কারো ফেরত — আংশিক বা পুরো',
+                ),
+              ),
+              onTap: () => Navigator.pop(context, 'payment'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Choose which open Dena/Paona person a payment belongs to.
+/// Paona (I gave) and Dena (I took) are grouped and labelled so
+/// the direction is never a guess. Pops with the chosen [Loan],
+/// or 'addLoan' when there is nothing open to pay against.
+class _PaymentPickerSheet extends StatelessWidget {
+  const _PaymentPickerSheet({required this.loans});
+
+  /// Open loans only.
+  final List<Loan> loans;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final today = AppDates.today();
+    final gave = [
+      for (final loan in loans)
+        if (loan.kind == LoanKind.gave) loan,
+    ];
+    final took = [
+      for (final loan in loans)
+        if (loan.kind == LoanKind.took) loan,
+    ];
+    return SafeArea(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.8,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+          child: loans.isEmpty
+              ? Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Icon(
+                      Icons.check_circle_outline,
+                      size: 48,
+                      color: FinanceColors.of(context).income,
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      context.tr('No open Dena-Paona', 'খোলা দেনা-পাওনা নেই'),
+                      style: theme.textTheme.titleLarge,
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      context.tr(
+                        'Everything is settled, so there is no payment '
+                            'to add. Add a loan first when money is '
+                            'lent or borrowed again.',
+                        'সব শোধ হয়ে গেছে, তাই ফেরত যোগ করার কিছু নেই। '
+                            'আবার ধার দিলে বা নিলে আগে দেনা-পাওনা যোগ করুন।',
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 20),
+                    FilledButton.icon(
+                      onPressed: () => Navigator.pop(context, 'addLoan'),
+                      icon: const Icon(Icons.add),
+                      label: Text(
+                        context.tr('Add loan', 'দেনা-পাওনা যোগ করুন'),
+                      ),
+                    ),
+                  ],
+                )
+              : ListView(
+                  shrinkWrap: true,
+                  children: [
+                    Text(
+                      context.tr('Whose payment?', 'কার ফেরত যোগ করবেন?'),
+                      style: theme.textTheme.titleLarge,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      context.tr(
+                        'Choose the person this payment belongs to.',
+                        'এই ফেরত কার, তা বেছে নিন।',
+                      ),
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                    if (gave.isNotEmpty) ...[
+                      _SectionTitle(
+                        context.tr(
+                          'Paona — I gave, they pay back',
+                          'পাওনা — আমি দিয়েছি, ফেরত পাবো',
+                        ),
+                      ),
+                      for (final loan in gave)
+                        _pickerTile(context, loan, today),
+                    ],
+                    if (took.isNotEmpty) ...[
+                      _SectionTitle(
+                        context.tr(
+                          'Dena — I took, I pay back',
+                          'দেনা — আমি নিয়েছি, ফেরত দেবো',
+                        ),
+                      ),
+                      for (final loan in took)
+                        _pickerTile(context, loan, today),
+                    ],
+                  ],
+                ),
+        ),
+      ),
+    );
+  }
+
+  Widget _pickerTile(BuildContext context, Loan loan, String today) {
+    final theme = Theme.of(context);
+    final colors = FinanceColors.of(context);
+    final gave = loan.kind == LoanKind.gave;
+    final overdue = loan.isOverdue(today);
+    final color = gave ? colors.income : colors.expense;
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      margin: const EdgeInsets.only(bottom: 8),
+      child: ListTile(
+        leading: CircleAvatar(
+          backgroundColor: color.withValues(alpha: 0.14),
+          foregroundColor: color,
+          child: Icon(gave ? Icons.north_east : Icons.south_west),
+        ),
+        title: Text(
+          loan.personName,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        subtitle: Text(
+          context.tr(
+            '${gave ? 'Paona' : 'Dena'} · '
+                '${Money.format(loan.remainingMinor, currency: loan.currencyCode)} remaining'
+                '${overdue ? ' · overdue' : ''}',
+            '${gave ? 'পাওনা' : 'দেনা'} · '
+                '${Money.format(loan.remainingMinor, currency: loan.currencyCode)} বাকি'
+                '${overdue ? ' · সময় পার হয়েছে' : ''}',
+          ),
+          style: overdue
+              ? TextStyle(
+                  color: theme.colorScheme.error,
+                  fontWeight: FontWeight.w700,
+                )
+              : null,
+        ),
+        trailing: Text(
+          Money.format(loan.remainingMinor, currency: loan.currencyCode),
+          style: theme.textTheme.titleSmall?.copyWith(
+            fontWeight: FontWeight.bold,
+            color: overdue ? theme.colorScheme.error : color,
+          ),
+        ),
+        onTap: () => Navigator.pop(context, loan),
+      ),
+    );
+  }
+}
+
+/// Friendly message when the Active or Settled tab has nothing
+/// to show (under the current Paona/Dena filter).
+class _TabEmpty extends StatelessWidget {
+  const _TabEmpty({required this.tab, required this.filtered});
+
+  final _LoansTab tab;
+  final bool filtered;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final (title, body) = switch ((tab, filtered)) {
+      (_, true) => (
+        context.tr('Nothing here', 'এখানে কিছু নেই'),
+        context.tr(
+          'No loan matches this Paona/Dena filter. Tap All to see '
+              'everything in this tab.',
+          'এই পাওনা/দেনা ফিল্টারে কিছু নেই। সব দেখতে “সব” চাপুন।',
+        ),
+      ),
+      (_LoansTab.active, false) => (
+        context.tr('Nothing active', 'চলমান কিছু নেই'),
+        context.tr(
+          'Every loan is settled. Finished loans live in the '
+              'Settled tab above.',
+          'সব দেনা-পাওনা শোধ হয়ে গেছে। শেষ হওয়াগুলো উপরের '
+              '“শোধ হয়েছে” ট্যাবে আছে।',
+        ),
+      ),
+      (_LoansTab.settled, false) => (
+        context.tr('Nothing settled yet', 'এখনো কিছু শোধ হয়নি'),
+        context.tr(
+          'When a loan is fully paid back, it will move here — '
+              'with the day it was settled.',
+          'কোনো দেনা-পাওনা পুরো শোধ হলে তা এখানে আসবে — '
+              'শোধের তারিখসহ।',
+        ),
+      ),
+    };
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 32, 16, 16),
+      child: Column(
+        children: [
+          Icon(
+            tab == _LoansTab.settled
+                ? Icons.check_circle_outline
+                : Icons.hourglass_bottom_outlined,
+            size: 48,
+            color: theme.colorScheme.primary,
+          ),
+          const SizedBox(height: 12),
+          Text(
+            title,
+            style: theme.textTheme.titleLarge,
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 8),
+          Text(body, textAlign: TextAlign.center),
         ],
       ),
     );

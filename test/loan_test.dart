@@ -26,6 +26,7 @@ Loan loan({
   String? dueOn,
   int paidMinor = 0,
   int paymentCount = 0,
+  String? lastPaymentOn,
 }) {
   return Loan(
     id: id,
@@ -40,6 +41,7 @@ Loan loan({
     dueOn: dueOn,
     paidMinor: paidMinor,
     paymentCount: paymentCount,
+    lastPaymentOn: lastPaymentOn,
   );
 }
 
@@ -366,6 +368,58 @@ void main() {
         () => BackupFile.decode(text, appSchemaVersion: 11),
         throwsA(isA<BackupException>()),
       );
+    });
+  });
+  group('active / settled tabs and payment picker', () {
+    test('openLoans keeps only unsettled, in order', () {
+      final loans = [
+        loan(id: 1),
+        loan(id: 2, paidMinor: 100000, paymentCount: 1),
+        loan(id: 3, kind: LoanKind.took, paidMinor: 40000, paymentCount: 1),
+      ];
+      expect(openLoans(loans).map((l) => l.id), [1, 3]);
+    });
+
+    test('settledLoans keeps only settled, newest settled first', () {
+      final loans = [
+        loan(id: 1),
+        loan(
+          id: 2,
+          paidMinor: 100000,
+          paymentCount: 2,
+          lastPaymentOn: '2026-12-10',
+        ),
+        loan(
+          id: 3,
+          kind: LoanKind.took,
+          paidMinor: 100000,
+          paymentCount: 1,
+          lastPaymentOn: '2026-12-20',
+        ),
+        // No payment date recorded: falls back to the loan date.
+        loan(
+          id: 4,
+          occurredOn: '2026-12-15',
+          paidMinor: 100000,
+          paymentCount: 1,
+        ),
+      ];
+      expect(settledLoans(loans).map((l) => l.id), [3, 4, 2]);
+    });
+
+    test('every loan is in exactly one tab', () {
+      final loans = [
+        loan(id: 1),
+        loan(id: 2, paidMinor: 100000, paymentCount: 1),
+        loan(id: 3, paidMinor: 99999, paymentCount: 5),
+      ];
+      final ids = [
+        ...openLoans(loans).map((l) => l.id),
+        ...settledLoans(loans).map((l) => l.id),
+      ]..sort();
+      expect(ids, [1, 2, 3]);
+      expect(openLoans(const []), isEmpty);
+      expect(settledLoans(const []), isEmpty);
     });
   });
 }

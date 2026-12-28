@@ -42,6 +42,7 @@ class Loan {
     this.note,
     this.paidMinor = 0,
     this.paymentCount = 0,
+    this.lastPaymentOn,
   });
 
   final int id;
@@ -69,6 +70,10 @@ class Loan {
   final int paidMinor;
   final int paymentCount;
 
+  /// 'YYYY-MM-DD' of the most recent payment, when there is one.
+  /// For a settled loan this is the day it was settled.
+  final String? lastPaymentOn;
+
   int get remainingMinor => amountMinor - paidMinor;
 
   bool get isSettled => remainingMinor <= 0;
@@ -86,6 +91,31 @@ class Loan {
   /// 0..1 of the principal already settled, for the progress bar.
   double get settledFraction =>
       amountMinor <= 0 ? 1 : (paidMinor / amountMinor).clamp(0, 1);
+}
+
+/// Open (unsettled) loans, in the order given. These are the
+/// Active tab and the Add Payment picker on the Dena-Paona screen:
+/// only an open loan can receive a payment.
+List<Loan> openLoans(List<Loan> loans) => [
+  for (final loan in loans)
+    if (!loan.isSettled) loan,
+];
+
+/// Settled loans, most recently settled first (by last payment
+/// date, falling back to the loan date). These are the Settled tab.
+List<Loan> settledLoans(List<Loan> loans) {
+  final settled = [
+    for (final loan in loans)
+      if (loan.isSettled) loan,
+  ];
+  settled.sort((a, b) {
+    final bySettledOn = (b.lastPaymentOn ?? b.occurredOn).compareTo(
+      a.lastPaymentOn ?? a.occurredOn,
+    );
+    if (bySettledOn != 0) return bySettledOn;
+    return b.id.compareTo(a.id);
+  });
+  return settled;
 }
 
 /// One part payment against a loan. Its transaction moves the money
