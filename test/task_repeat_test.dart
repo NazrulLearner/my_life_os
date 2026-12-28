@@ -203,8 +203,8 @@ void main() {
     });
   });
 
-  test('migration v10 is latest and its shape check accepts real SQL', () {
-    expect(Migrations.latestVersion, 10);
+  test('migration v10 shape check accepts real SQL', () {
+    expect(Migrations.latestVersion, greaterThanOrEqualTo(10));
     final v10 = Migrations.all.firstWhere((m) => m.version == 10);
     final tasksSql =
         'CREATE TABLE tasks (id INTEGER, ${v10.statements.where((s) => s.contains('ADD COLUMN')).map((s) => s.split('ADD COLUMN').last.trim()).join(', ')})';

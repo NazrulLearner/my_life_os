@@ -253,8 +253,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
     final recentRows = HomeRecentRows(
       recent: recent,
       onOpenAll: () => _open(AppRoutes.transactions),
-      onOpenTransaction: (item) =>
-          _open(AppRoutes.transactionForm, extra: item),
+      onOpenTransaction: (item) => item.loanId != null
+          ? _open(AppRoutes.loanDetail, extra: item.loanId)
+          : _open(AppRoutes.transactionForm, extra: item),
     );
 
     return Scaffold(

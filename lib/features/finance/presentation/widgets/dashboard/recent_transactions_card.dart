@@ -93,14 +93,20 @@ class _Row extends StatelessWidget {
       TransactionType.income => colors.income,
       TransactionType.expense => colors.expense,
       TransactionType.transfer => colors.transfer,
+      TransactionType.loanOut => colors.transfer,
+      TransactionType.loanIn => colors.transfer,
     };
     final sign = switch (item.type) {
       TransactionType.income => '+',
       TransactionType.expense => '-',
       TransactionType.transfer => '',
+      TransactionType.loanOut => '-',
+      TransactionType.loanIn => '+',
     };
     final title = isTransfer
         ? context.tr('Transfer', 'ট্রান্সফার')
+        : item.type.isLoan
+        ? context.tr('Dena-Paona', 'দেনা-পাওনা')
         : (item.categoryName ?? context.tr('No category', 'ক্যাটাগরি নেই'));
     final where = isTransfer
         ? '${item.accountName} → ${item.toAccountName ?? ''}'

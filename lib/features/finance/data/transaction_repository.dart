@@ -21,11 +21,14 @@ class TransactionRepository {
 SELECT t.id, t.type, t.amount_minor, t.occurred_on, t.note,
        t.account_id, t.to_account_id, t.category_id,
        a.name AS account_name, ta.name AS to_account_name,
-       c.name AS category_name
+       c.name AS category_name,
+       COALESCE(l.id, lp.loan_id) AS loan_id
 FROM transactions t
 JOIN accounts a ON a.id = t.account_id
 LEFT JOIN accounts ta ON ta.id = t.to_account_id
 LEFT JOIN categories c ON c.id = t.category_id
+LEFT JOIN loans l ON l.transaction_id = t.id
+LEFT JOIN loan_payments lp ON lp.transaction_id = t.id
 ORDER BY t.occurred_on DESC, t.id DESC
 ''';
 
@@ -46,6 +49,7 @@ ORDER BY t.occurred_on DESC, t.id DESC
             categoryId: row['category_id'] as int?,
             categoryName: row['category_name'] as String?,
             note: row['note'] as String?,
+            loanId: row['loan_id'] as int?,
           ),
         )
         .toList();
@@ -156,8 +160,8 @@ ORDER BY t.occurred_on DESC, t.id DESC
   }
 
   /// A transaction owned by a remittance (its expense), a work
-  /// receipt (its income) or a confirmed recurring month is edited
-  /// and deleted from that screen,
+  /// receipt (its income), a confirmed recurring month or a
+  /// Dena-Paona loan/payment is edited and deleted from that screen,
   /// never on its own: changing it here would make the record and
   /// the account balance disagree.
   Future<void> _ensureNotLinkedTransaction(Transaction txn, int id) async {
@@ -187,6 +191,26 @@ ORDER BY t.occurred_on DESC, t.id DESC
         'Edit or delete it from Work.',
       );
     }
+    final loan = await txn.query(
+      'loans',
+      columns: ['id'],
+      where: 'transaction_id = ?',
+      whereArgs: [id],
+      limit: 1,
+    );
+    final loanPayment = await txn.query(
+      'loan_payments',
+      columns: ['id'],
+      where: 'transaction_id = ?',
+      whereArgs: [id],
+      limit: 1,
+    );
+    if (loan.isNotEmpty || loanPayment.isNotEmpty) {
+      throw const InvalidTransactionException(
+        'This belongs to a Dena-Paona loan. '
+        'Edit or delete it from Finance > Dena-Paona.',
+      );
+    }
     final recurring = await txn.query(
       'recurring_occurrences',
       columns: ['id'],
@@ -209,6 +233,13 @@ ORDER BY t.occurred_on DESC, t.id DESC
     int? toAccountId,
     int? categoryId,
   ) {
+    if (type.isLoan) {
+      // Loan movements are created only by the Dena-Paona screens,
+      // together with their loan/payment record.
+      throw const InvalidTransactionException(
+        'Loan money is recorded from Finance > Dena-Paona.',
+      );
+    }
     if (amountMinor <= 0) {
       throw const InvalidTransactionException(
         'The amount must be greater than zero.',

@@ -325,7 +325,7 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
             child: SegmentedButton<TransactionType>(
               showSelectedIcon: false,
               segments: [
-                for (final type in TransactionType.values)
+                for (final type in TransactionType.formTypes)
                   ButtonSegment<TransactionType>(
                     value: type,
                     icon: Icon(type.icon),
@@ -368,6 +368,10 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
                 'From account',
                 'যে অ্যাকাউন্ট থেকে',
               ),
+              // Loan types never reach this form; the label only
+              // keeps the switch complete.
+              TransactionType.loanOut ||
+              TransactionType.loanIn => context.tr('Account', 'অ্যাকাউন্ট'),
             },
             choices: accountChoices,
             selected: _accountId,
@@ -649,6 +653,8 @@ String _typeLabel(BuildContext context, TransactionType type) =>
       TransactionType.income => 'আয়',
       TransactionType.expense => 'খরচ',
       TransactionType.transfer => 'ট্রান্সফার',
+      TransactionType.loanOut => 'দেনা-পাওনা (গেছে)',
+      TransactionType.loanIn => 'দেনা-পাওনা (এসেছে)',
     });
 
 /// Date with a Bangla month name in Bangla mode (Western digits stay).

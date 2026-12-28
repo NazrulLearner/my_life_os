@@ -39,6 +39,7 @@ class MigrationChecks {
     8: _checkRecurringV8,
     9: _checkWorkJobsV9,
     10: _checkTaskRepeatV10,
+    11: _checkLoansV11,
   };
 
   /// Runs the check for [version] (if there is one).
@@ -432,6 +433,67 @@ class MigrationChecks {
       throw const MigrationCheckException(
         10,
         'the tasks table does not have the repeat structure',
+      );
+    }
+  }
+
+  /// Migration v11 promise (takes the three CREATE TABLE texts):
+  ///  - transactions allow loan_out/loan_in, and a loan movement
+  ///    never has a category or a destination account,
+  ///  - a loan kind is gave/took, the person cannot be empty, the
+  ///    amount is above zero, dates are real, due is not before the
+  ///    loan date, and its transaction link is UNIQUE,
+  ///  - a payment amount is above zero, its date is real, and its
+  ///    transaction link is UNIQUE.
+  static bool isLoansV11Shape(
+    String transactionsSql,
+    String loansSql,
+    String paymentsSql,
+  ) {
+    String clean(String sql) =>
+        sql.toUpperCase().replaceAll(RegExp(r'\s+'), ' ');
+    final transactions = clean(transactionsSql);
+    final loans = clean(loansSql);
+    final payments = clean(paymentsSql);
+    final transactionsOk =
+        transactions.contains("'LOAN_OUT'") &&
+        transactions.contains("'LOAN_IN'") &&
+        RegExp(
+          r"TYPE\s+IN\s*\(\s*'LOAN_OUT'\s*,\s*'LOAN_IN'\s*\)"
+          r"\s+AND\s+TO_ACCOUNT_ID\s+IS\s+NULL"
+          r"\s+AND\s+CATEGORY_ID\s+IS\s+NULL",
+        ).hasMatch(transactions);
+    final loansOk =
+        RegExp(r"KIND\s+IN\s*\(\s*'GAVE'\s*,\s*'TOOK'\s*\)").hasMatch(loans) &&
+        RegExp(r'LENGTH\s*\(\s*TRIM\s*\(\s*PERSON_NAME\s*\)\s*\)\s*>\s*0')
+            .hasMatch(loans) &&
+        RegExp(r'AMOUNT_MINOR\s*>\s*0').hasMatch(loans) &&
+        RegExp(r'DATE\s*\(\s*OCCURRED_ON\s*\)\s*=\s*OCCURRED_ON')
+            .hasMatch(loans) &&
+        RegExp(r'DUE_ON\s*>=\s*OCCURRED_ON').hasMatch(loans) &&
+        RegExp(r'TRANSACTION_ID\s+INTEGER\s+NOT\s+NULL\s+UNIQUE')
+            .hasMatch(loans);
+    final paymentsOk =
+        RegExp(r'AMOUNT_MINOR\s*>\s*0').hasMatch(payments) &&
+        RegExp(r'DATE\s*\(\s*PAID_ON\s*\)\s*=\s*PAID_ON').hasMatch(payments) &&
+        RegExp(r'TRANSACTION_ID\s+INTEGER\s+NOT\s+NULL\s+UNIQUE')
+            .hasMatch(payments) &&
+        RegExp(r'LOAN_ID\s+INTEGER\s+NOT\s+NULL\s+REFERENCES\s+LOANS')
+            .hasMatch(payments);
+    return transactionsOk && loansOk && paymentsOk;
+  }
+
+  static Future<void> _checkLoansV11(Database db) async {
+    final transactions = await _tableSql(db, 'transactions');
+    final loans = await _tableSql(db, 'loans');
+    final payments = await _tableSql(db, 'loan_payments');
+    if (transactions == null || loans == null || payments == null) {
+      throw const MigrationCheckException(11, 'a Dena-Paona table is missing');
+    }
+    if (!isLoansV11Shape(transactions, loans, payments)) {
+      throw const MigrationCheckException(
+        11,
+        'the Dena-Paona tables do not have the expected structure',
       );
     }
   }

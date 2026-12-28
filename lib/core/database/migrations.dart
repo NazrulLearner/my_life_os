@@ -34,6 +34,7 @@ class Migrations {
     _v8,
     _v9,
     _v10,
+    _v11,
   ];
 
   static int get latestVersion => all.last.version;
@@ -747,6 +748,161 @@ ALTER TABLE tasks ADD COLUMN reminder_daily INTEGER NOT NULL DEFAULT 0
   CHECK (reminder_daily IN (0, 1))
 ''',
       'CREATE INDEX idx_tasks_series ON tasks (series_id)',
+    ],
+  );
+
+  // ---------------------------------------------------------------------
+  // Version 11: Dena-Paona (loans given and taken)
+  //
+  // loans: one row = money lent to a person (kind 'gave', paona) or
+  // borrowed from a person (kind 'took', dena). loan_payments: one
+  // row = one part payment back. The remaining amount is always
+  // calculated (principal - sum of payments), never stored, and a
+  // loan is settled exactly when the remaining reaches zero.
+  //
+  // ACCOUNTING (the important part): lending is NOT an expense and a
+  // repayment is NOT income. So the transactions table is rebuilt
+  // once (the same way v2 rebuilt accounts) to allow two new types:
+  //   loan_out : money leaves account_id (lent, or a dena repaid)
+  //   loan_in  : money enters account_id (borrowed, or a paona back)
+  // Balance queries count them like expense/income; monthly reports,
+  // budgets and category totals only ever count income/expense, so
+  // loan money can never inflate them. Loan movements have no
+  // category and no destination account, enforced by the CHECK.
+  //
+  // Each loan and each payment owns exactly ONE transaction
+  // (transaction_id UNIQUE, ON DELETE RESTRICT), like remittances
+  // and work receipts. The repository writes both rows in one
+  // database transaction, so the loan record and the balance can
+  // never disagree. currency_code is copied from the account the
+  // money moved through, so totals group by currency and a payment
+  // must come back through an account of the same currency.
+  //
+  // Dates must be REAL calendar dates; a due date cannot be before
+  // the loan date. Overpayment (payments adding up past the
+  // principal) cannot be a table CHECK, so the repository refuses it
+  // inside the same transaction that writes the payment, and backup
+  // restore re-checks it.
+  //
+  // SAFETY: existing transactions are copied aside, the table is
+  // recreated, and every row is copied back with the SAME id, so
+  // remittances, work receipts and recurring months keep pointing
+  // at the right transaction. defer_foreign_keys lets the table be
+  // dropped for a moment; SQLite re-checks every link when the
+  // migration finishes. If anything fails, the whole migration is
+  // rolled back and your data stays as it was.
+  // ---------------------------------------------------------------------
+  static const Migration _v11 = Migration(
+    version: 11,
+    description: 'Dena-Paona: loans given/taken with part payments',
+    statements: [
+      '''
+PRAGMA defer_foreign_keys = ON
+''',
+      '''
+CREATE TABLE transactions_v10_backup AS SELECT * FROM transactions
+''',
+      '''
+DROP TABLE transactions
+''',
+      '''
+CREATE TABLE transactions (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  type          TEXT    NOT NULL CHECK (
+    type IN ('income', 'expense', 'transfer', 'loan_out', 'loan_in')
+  ),
+  amount_minor  INTEGER NOT NULL CHECK (amount_minor > 0),
+  account_id    INTEGER NOT NULL REFERENCES accounts (id) ON DELETE RESTRICT,
+  to_account_id INTEGER REFERENCES accounts (id) ON DELETE RESTRICT,
+  category_id   INTEGER REFERENCES categories (id) ON DELETE RESTRICT,
+  occurred_on   TEXT    NOT NULL,
+  note          TEXT,
+  created_at    TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  updated_at    TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  CHECK (
+    (type = 'transfer'
+       AND to_account_id IS NOT NULL
+       AND to_account_id <> account_id
+       AND category_id IS NULL)
+    OR
+    (type IN ('income', 'expense')
+       AND to_account_id IS NULL
+       AND category_id IS NOT NULL)
+    OR
+    (type IN ('loan_out', 'loan_in')
+       AND to_account_id IS NULL
+       AND category_id IS NULL)
+  )
+)
+''',
+      '''
+INSERT INTO transactions
+  (id, type, amount_minor, account_id, to_account_id, category_id,
+   occurred_on, note, created_at, updated_at)
+SELECT
+  id, type, amount_minor, account_id, to_account_id, category_id,
+  occurred_on, note, created_at, updated_at
+FROM transactions_v10_backup
+''',
+      '''
+DROP TABLE transactions_v10_backup
+''',
+      'CREATE INDEX idx_transactions_date ON transactions (occurred_on)',
+      'CREATE INDEX idx_transactions_account ON transactions (account_id)',
+      'CREATE INDEX idx_transactions_to_account ON transactions (to_account_id)',
+      'CREATE INDEX idx_transactions_category ON transactions (category_id)',
+      'CREATE INDEX idx_transactions_type_date ON transactions (type, occurred_on)',
+      '''
+CREATE TABLE loans (
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  kind           TEXT    NOT NULL CHECK (kind IN ('gave', 'took')),
+  person_name    TEXT    NOT NULL CHECK (length(trim(person_name)) > 0),
+  amount_minor   INTEGER NOT NULL CHECK (amount_minor > 0),
+  currency_code  TEXT    NOT NULL DEFAULT 'QAR',
+  account_id     INTEGER NOT NULL REFERENCES accounts (id) ON DELETE RESTRICT,
+  transaction_id INTEGER NOT NULL UNIQUE
+                 REFERENCES transactions (id) ON DELETE RESTRICT,
+  occurred_on    TEXT    NOT NULL CHECK (
+    occurred_on GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+    AND date(occurred_on) IS NOT NULL
+    AND date(occurred_on) = occurred_on
+  ),
+  due_on         TEXT    CHECK (
+    due_on IS NULL
+    OR (due_on GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+        AND date(due_on) IS NOT NULL
+        AND date(due_on) = due_on
+        AND due_on >= occurred_on)
+  ),
+  note           TEXT,
+  created_at     TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  updated_at     TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+)
+''',
+      'CREATE INDEX idx_loans_person ON loans (person_name)',
+      'CREATE INDEX idx_loans_account ON loans (account_id)',
+      'CREATE INDEX idx_loans_kind_due ON loans (kind, due_on)',
+      '''
+CREATE TABLE loan_payments (
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  loan_id        INTEGER NOT NULL REFERENCES loans (id) ON DELETE RESTRICT,
+  amount_minor   INTEGER NOT NULL CHECK (amount_minor > 0),
+  account_id     INTEGER NOT NULL REFERENCES accounts (id) ON DELETE RESTRICT,
+  transaction_id INTEGER NOT NULL UNIQUE
+                 REFERENCES transactions (id) ON DELETE RESTRICT,
+  paid_on        TEXT    NOT NULL CHECK (
+    paid_on GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+    AND date(paid_on) IS NOT NULL
+    AND date(paid_on) = paid_on
+  ),
+  note           TEXT,
+  created_at     TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  updated_at     TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+)
+''',
+      'CREATE INDEX idx_loan_payments_loan ON loan_payments (loan_id)',
+      'CREATE INDEX idx_loan_payments_account ON loan_payments (account_id)',
+      'CREATE INDEX idx_loan_payments_paid_on ON loan_payments (paid_on)',
     ],
   );
 }

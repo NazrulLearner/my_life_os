@@ -33,6 +33,17 @@ class AccountHasSetAsideMoneyException implements Exception {
       'the account.';
 }
 
+/// Thrown when an account cannot be archived because an unsettled
+/// Dena-Paona loan still moves money through it.
+class AccountHasOpenLoanException implements Exception {
+  const AccountHasOpenLoanException();
+
+  @override
+  String toString() =>
+      'This account is used by an unsettled Dena-Paona loan. '
+      'Settle or delete the loan first, then archive the account.';
+}
+
 /// The only place that reads and writes accounts in SQLite.
 /// Screens never write SQL; they ask this class.
 class AccountRepository {
@@ -44,6 +55,10 @@ class AccountRepository {
   ///   income   -> adds to account_id
   ///   expense  -> subtracts from account_id
   ///   transfer -> subtracts from account_id, adds to to_account_id
+  ///   loan_out -> subtracts (lent, or a dena repaid)
+  ///   loan_in  -> adds (borrowed, or a paona received back)
+  /// Loan movements move the balance but are never income/expense,
+  /// so reports never count them.
   /// Nothing is saved: it is calculated every time, so it cannot go wrong.
   ///
   /// Only transactions dated today or earlier count (`occurred_on <= ?`).
@@ -60,6 +75,8 @@ SELECT a.id,
          WHEN t.type = 'expense'  AND t.account_id    = a.id THEN -t.amount_minor
          WHEN t.type = 'transfer' AND t.account_id    = a.id THEN -t.amount_minor
          WHEN t.type = 'transfer' AND t.to_account_id = a.id THEN  t.amount_minor
+         WHEN t.type = 'loan_out' AND t.account_id    = a.id THEN -t.amount_minor
+         WHEN t.type = 'loan_in'  AND t.account_id    = a.id THEN  t.amount_minor
          ELSE 0 END), 0) AS balance_minor,
        COALESCE((SELECT SUM(s.amount_minor)
                  FROM savings_allocations s
@@ -118,6 +135,8 @@ SELECT a.is_archived,
            WHEN t.type = 'expense'  AND t.account_id    = a.id THEN -t.amount_minor
            WHEN t.type = 'transfer' AND t.account_id    = a.id THEN -t.amount_minor
            WHEN t.type = 'transfer' AND t.to_account_id = a.id THEN  t.amount_minor
+           WHEN t.type = 'loan_out' AND t.account_id    = a.id THEN -t.amount_minor
+           WHEN t.type = 'loan_in'  AND t.account_id    = a.id THEN  t.amount_minor
            ELSE 0 END)
          FROM transactions t
          WHERE (t.account_id = a.id OR t.to_account_id = a.id)
@@ -196,6 +215,23 @@ WHERE a.id = ?
       final setAside = (rows.first['set_aside_minor'] as num).toInt();
       if (setAside != 0) throw AccountHasSetAsideMoneyException(setAside);
 
+      // An unsettled loan through this account must stay visible:
+      // its remaining money is real, and hiding the account would
+      // hide it from the total balance.
+      final openLoans = await txn.rawQuery(
+        'SELECT COUNT(*) AS c FROM loans l '
+        'WHERE (l.account_id = ? OR EXISTS ('
+        '  SELECT 1 FROM loan_payments p '
+        '  WHERE p.loan_id = l.id AND p.account_id = ?)) '
+        'AND l.amount_minor > COALESCE('
+        '  (SELECT SUM(p2.amount_minor) FROM loan_payments p2 '
+        '   WHERE p2.loan_id = l.id), 0)',
+        [id, id],
+      );
+      if ((openLoans.first['c'] as num).toInt() > 0) {
+        throw const AccountHasOpenLoanException();
+      }
+
       await txn.update(
         'accounts',
         {
@@ -238,9 +274,15 @@ WHERE a.id = ?
         (SELECT COUNT(*) FROM work_receipts
           WHERE account_id = ?) AS work_receipts,
         (SELECT COUNT(*) FROM recurring_rules
-          WHERE account_id = ?) AS recurring_rules
+          WHERE account_id = ?) AS recurring_rules,
+        (SELECT COUNT(*) FROM loans
+          WHERE account_id = ?) AS loans,
+        (SELECT COUNT(*) FROM loan_payments
+          WHERE account_id = ?
+             OR loan_id IN (SELECT id FROM loans WHERE account_id = ?))
+          AS loan_payments
       ''',
-      [id, id, id, id, id, id],
+      [id, id, id, id, id, id, id, id, id],
     );
     final row = rows.first;
     return DeleteImpact(
@@ -249,6 +291,8 @@ WHERE a.id = ?
       remittances: (row['remittances'] as num).toInt(),
       workReceipts: (row['work_receipts'] as num).toInt(),
       recurringRules: (row['recurring_rules'] as num).toInt(),
+      loans: (row['loans'] as num).toInt(),
+      loanPayments: (row['loan_payments'] as num).toInt(),
     );
   }
 
@@ -316,6 +360,31 @@ WHERE a.id = ?
           [entryId, entryId],
         );
       }
+      // Dena-Paona: payments made through this account go (the
+      // loan stays, its remaining amount grows back), and loans
+      // whose money moved through this account go with all their
+      // payments. Their transactions are deleted below with every
+      // other transaction touching this account; a deleted loan's
+      // payment transactions on OTHER accounts must go here, or
+      // those balances would keep money from a deleted loan.
+      final loanPaymentTx = await txn.rawQuery(
+        'SELECT transaction_id FROM loan_payments '
+        'WHERE loan_id IN (SELECT id FROM loans WHERE account_id = ?)',
+        [id],
+      );
+      await txn.rawDelete(
+        'DELETE FROM loan_payments WHERE account_id = ? '
+        'OR loan_id IN (SELECT id FROM loans WHERE account_id = ?)',
+        [id, id],
+      );
+      for (final row in loanPaymentTx) {
+        await txn.delete(
+          'transactions',
+          where: 'id = ?',
+          whereArgs: [row['transaction_id']],
+        );
+      }
+      await txn.delete('loans', where: 'account_id = ?', whereArgs: [id]);
       await txn.delete(
         'savings_allocations',
         where: 'account_id = ?',

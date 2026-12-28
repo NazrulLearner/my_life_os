@@ -232,6 +232,9 @@ class MonthlyReport {
           case TransactionType.expense:
             expense[t.currency] = (expense[t.currency] ?? 0) + t.amountMinor;
           case TransactionType.transfer:
+          case TransactionType.loanOut:
+          case TransactionType.loanIn:
+            // Loan money is not income or expense.
             break;
         }
       }

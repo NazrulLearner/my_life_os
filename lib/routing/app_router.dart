@@ -6,6 +6,7 @@ import '../features/backup/presentation/screens/backup_screen.dart';
 import '../features/dashboard/presentation/screens/dashboard_screen.dart';
 import '../features/finance/domain/account.dart';
 import '../features/finance/domain/finance_transaction.dart';
+import '../features/finance/domain/loan.dart';
 import '../features/finance/domain/remittance.dart';
 import '../features/finance/domain/transaction_type.dart';
 import '../features/finance/presentation/screens/category_manage_screen.dart';
@@ -21,6 +22,10 @@ import '../features/finance/presentation/screens/accounts_screen.dart';
 import '../features/finance/presentation/screens/finance_dashboard_screen.dart';
 import '../features/finance/presentation/screens/transaction_form_screen.dart';
 import '../features/finance/presentation/screens/monthly_report_screen.dart';
+import '../features/finance/presentation/screens/loan_detail_screen.dart';
+import '../features/finance/presentation/screens/loan_form_screen.dart';
+import '../features/finance/presentation/screens/loans_screen.dart';
+import '../features/finance/presentation/screens/settled_loans_screen.dart';
 import '../features/finance/presentation/screens/remittance_form_screen.dart';
 import '../features/finance/presentation/screens/remittances_screen.dart';
 import '../features/finance/presentation/screens/transactions_screen.dart';
@@ -165,6 +170,32 @@ final routerProvider = Provider<GoRouter>((ref) {
         // `extra` is the remittance being edited (nothing = add a new one).
         builder: (context, state) =>
             RemittanceFormScreen(remittance: state.extra as Remittance?),
+      ),
+      GoRoute(
+        path: AppRoutes.loans,
+        builder: (context, state) => const LoansScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.settledLoans,
+        builder: (context, state) => const SettledLoansScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.loanDetail,
+        // `extra` is the loan id.
+        builder: (context, state) =>
+            LoanDetailScreen(loanId: state.extra as int),
+      ),
+      GoRoute(
+        path: AppRoutes.loanForm,
+        // `extra` is the loan being edited, or the kind to start a
+        // new one with, or nothing.
+        builder: (context, state) {
+          final extra = state.extra;
+          return LoanFormScreen(
+            loan: extra is Loan ? extra : null,
+            initialKind: extra is LoanKind ? extra : null,
+          );
+        },
       ),
       GoRoute(
         path: AppRoutes.taskForm,

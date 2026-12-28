@@ -150,6 +150,12 @@ class _FinanceDashboardScreenState extends ConsumerState<FinanceDashboardScreen>
           color: colors.transfer,
         ),
         DashboardShortcut(
+          Icons.people_alt_outlined,
+          context.tr('Dena-Paona', 'দেনা-পাওনা'),
+          () => _open(AppRoutes.loans),
+          color: colors.income,
+        ),
+        DashboardShortcut(
           Icons.repeat_outlined,
           context.tr('Recurring', 'রিকারিং'),
           () => _open(AppRoutes.recurring),
@@ -194,8 +200,9 @@ class _FinanceDashboardScreenState extends ConsumerState<FinanceDashboardScreen>
           recent: recent.recent,
           upcomingCount: recent.upcomingCount,
           onOpenAll: () => _open(AppRoutes.transactions),
-          onOpenTransaction: (FinanceTransaction item) =>
-              _open(AppRoutes.transactionForm, extra: item),
+          onOpenTransaction: (FinanceTransaction item) => item.loanId != null
+              ? _open(AppRoutes.loanDetail, extra: item.loanId)
+              : _open(AppRoutes.transactionForm, extra: item),
           onAdd: () => _open(AppRoutes.transactionForm),
         );
       },
