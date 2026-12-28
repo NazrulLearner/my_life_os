@@ -371,7 +371,12 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
               // Loan types never reach this form; the label only
               // keeps the switch complete.
               TransactionType.loanOut ||
-              TransactionType.loanIn => context.tr('Account', 'অ্যাকাউন্ট'),
+              TransactionType.loanIn ||
+              TransactionType.adjustmentIn ||
+              TransactionType.adjustmentOut => context.tr(
+                'Account',
+                'অ্যাকাউন্ট',
+              ),
             },
             choices: accountChoices,
             selected: _accountId,
@@ -655,6 +660,8 @@ String _typeLabel(BuildContext context, TransactionType type) =>
       TransactionType.transfer => 'ট্রান্সফার',
       TransactionType.loanOut => 'দেনা-পাওনা (গেছে)',
       TransactionType.loanIn => 'দেনা-পাওনা (এসেছে)',
+      TransactionType.adjustmentIn => 'ক্যাশ মিলানো (বেড়েছে)',
+      TransactionType.adjustmentOut => 'ক্যাশ মিলানো (কমেছে)',
     });
 
 /// Date with a Bangla month name in Bangla mode (Western digits stay).

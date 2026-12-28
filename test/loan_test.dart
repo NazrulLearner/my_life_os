@@ -194,8 +194,8 @@ void main() {
   });
 
   group('migration v11', () {
-    test('is the latest and its shape check accepts the real SQL', () {
-      expect(Migrations.latestVersion, 11);
+    test('its shape check accepts the real SQL', () {
+      expect(Migrations.latestVersion, greaterThanOrEqualTo(11));
       final v11 = Migrations.all.firstWhere((m) => m.version == 11);
       String tableSql(String name) =>
           v11.statements.firstWhere((s) => s.contains('CREATE TABLE $name ('));

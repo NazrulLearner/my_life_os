@@ -15,6 +15,12 @@ class DeleteImpact {
     this.recurringRules = 0,
     this.loans = 0,
     this.loanPayments = 0,
+    this.cashReconciliations = 0,
+    this.bills = 0,
+    this.billPayments = 0,
+    this.salarySlips = 0,
+    this.salaryDeductions = 0,
+    this.homeEntries = 0,
   });
 
   final int transactions;
@@ -42,6 +48,26 @@ class DeleteImpact {
   /// through this account, plus every payment of a deleted loan.
   final int loanPayments;
 
+  /// Cash milano count records for this account.
+  final int cashReconciliations;
+
+  /// Bills that pay from this account / use this category.
+  final int bills;
+
+  /// Bill payments that will be deleted: payments from this
+  /// account, plus every payment of a deleted bill.
+  final int billPayments;
+
+  /// Salary slips whose money landed in this account (or whose
+  /// income transaction is in this category).
+  final int salarySlips;
+
+  /// Deduction lines of deleted salary slips.
+  final int salaryDeductions;
+
+  /// Barir hishab entries linked to remittances being deleted.
+  final int homeEntries;
+
   int get totalLinked =>
       transactions +
       budgets +
@@ -50,7 +76,13 @@ class DeleteImpact {
       workReceipts +
       recurringRules +
       loans +
-      loanPayments;
+      loanPayments +
+      cashReconciliations +
+      bills +
+      billPayments +
+      salarySlips +
+      salaryDeductions +
+      homeEntries;
 
   bool get hasLinkedData => totalLinked > 0;
 
@@ -75,6 +107,20 @@ class DeleteImpact {
       if (loans > 0) '$loans Dena-Paona ${loans == 1 ? 'loan' : 'loans'}',
       if (loanPayments > 0)
         '$loanPayments loan ${loanPayments == 1 ? 'payment' : 'payments'}',
+      if (cashReconciliations > 0)
+        '$cashReconciliations Cash milano '
+            '${cashReconciliations == 1 ? 'record' : 'records'}',
+      if (bills > 0) '$bills ${bills == 1 ? 'bill' : 'bills'}',
+      if (billPayments > 0)
+        '$billPayments bill ${billPayments == 1 ? 'payment' : 'payments'}',
+      if (salarySlips > 0)
+        '$salarySlips salary ${salarySlips == 1 ? 'slip' : 'slips'}',
+      if (salaryDeductions > 0)
+        '$salaryDeductions salary '
+            '${salaryDeductions == 1 ? 'deduction' : 'deductions'}',
+      if (homeEntries > 0)
+        '$homeEntries barir hishab '
+            '${homeEntries == 1 ? 'entry' : 'entries'}',
     ];
     if (parts.isEmpty) return const [];
     final joined = parts.length == 1

@@ -93,9 +93,29 @@ class CategoryRepository {
             (SELECT id FROM transactions WHERE category_id = ?))
           AS work_receipts,
         (SELECT COUNT(*) FROM recurring_rules WHERE category_id = ?)
-          AS recurring_rules
+          AS recurring_rules,
+        (SELECT COUNT(*) FROM bills WHERE category_id = ?) AS bills,
+        (SELECT COUNT(*) FROM bill_payments
+          WHERE bill_id IN (SELECT id FROM bills WHERE category_id = ?)
+             OR transaction_id IN
+               (SELECT id FROM transactions WHERE category_id = ?))
+          AS bill_payments,
+        (SELECT COUNT(*) FROM salary_slips
+          WHERE transaction_id IN
+            (SELECT id FROM transactions WHERE category_id = ?))
+          AS salary_slips,
+        (SELECT COUNT(*) FROM salary_deductions
+          WHERE slip_id IN (SELECT id FROM salary_slips
+            WHERE transaction_id IN
+              (SELECT id FROM transactions WHERE category_id = ?)))
+          AS salary_deductions,
+        (SELECT COUNT(*) FROM home_entries
+          WHERE remittance_id IN (SELECT id FROM remittances
+            WHERE transaction_id IN
+              (SELECT id FROM transactions WHERE category_id = ?)))
+          AS home_entries
       ''',
-      [id, id, id, id, id],
+      [id, id, id, id, id, id, id, id, id, id, id],
     );
     final row = rows.first;
     return DeleteImpact(
@@ -104,6 +124,11 @@ class CategoryRepository {
       remittances: (row['remittances'] as num).toInt(),
       workReceipts: (row['work_receipts'] as num).toInt(),
       recurringRules: (row['recurring_rules'] as num).toInt(),
+      bills: (row['bills'] as num).toInt(),
+      billPayments: (row['bill_payments'] as num).toInt(),
+      salarySlips: (row['salary_slips'] as num).toInt(),
+      salaryDeductions: (row['salary_deductions'] as num).toInt(),
+      homeEntries: (row['home_entries'] as num).toInt(),
     );
   }
 
@@ -136,6 +161,54 @@ class CategoryRepository {
         "UPDATE recurring_occurrences SET status = 'skipped', "
         'transaction_id = NULL, snoozed_until = NULL '
         'WHERE transaction_id IN '
+        '(SELECT id FROM transactions WHERE category_id = ?)',
+        [id],
+      );
+      // Barir hishab entries linked to remittances deleted below
+      // go first (they point at those remittances).
+      await txn.rawDelete(
+        'DELETE FROM home_entries WHERE remittance_id IN '
+        '(SELECT id FROM remittances WHERE transaction_id IN '
+        '(SELECT id FROM transactions WHERE category_id = ?))',
+        [id],
+      );
+      // Bills in this category go with all their payments; their
+      // payment transactions (on any account) go too, or balances
+      // would keep expenses from a deleted bill. A payment whose
+      // expense is in this category but whose bill is not also
+      // goes, like a work receipt below.
+      final billPaymentTx = await txn.rawQuery(
+        'SELECT transaction_id FROM bill_payments '
+        'WHERE bill_id IN (SELECT id FROM bills WHERE category_id = ?)',
+        [id],
+      );
+      await txn.rawDelete(
+        'DELETE FROM bill_payments '
+        'WHERE bill_id IN (SELECT id FROM bills WHERE category_id = ?) '
+        'OR transaction_id IN '
+        '(SELECT id FROM transactions WHERE category_id = ?)',
+        [id, id],
+      );
+      for (final row in billPaymentTx) {
+        await txn.delete(
+          'transactions',
+          where: 'id = ?',
+          whereArgs: [row['transaction_id']],
+        );
+      }
+      await txn.delete('bills', where: 'category_id = ?', whereArgs: [id]);
+      // Salary slips whose income is in this category go with
+      // their deductions, like work receipts below: a slip
+      // without its income transaction would claim money no
+      // balance counts.
+      await txn.rawDelete(
+        'DELETE FROM salary_deductions WHERE slip_id IN '
+        '(SELECT id FROM salary_slips WHERE transaction_id IN '
+        '(SELECT id FROM transactions WHERE category_id = ?))',
+        [id],
+      );
+      await txn.rawDelete(
+        'DELETE FROM salary_slips WHERE transaction_id IN '
         '(SELECT id FROM transactions WHERE category_id = ?)',
         [id],
       );

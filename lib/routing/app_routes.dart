@@ -55,6 +55,9 @@ class AppRoutes {
   static const String loanDetail = '/finance/dena-paona/loan';
   static const String loanForm = '/finance/dena-paona/form';
 
+  /// Cash milano: count cash per account, record or adjust.
+  static const String cashMilano = '/finance/cash-milano';
+
   /// Rename / add the categories of one type (Income or Expense).
   static const String categoryManage = '/finance/categories';
 

@@ -9,6 +9,7 @@ import '../features/finance/domain/finance_transaction.dart';
 import '../features/finance/domain/loan.dart';
 import '../features/finance/domain/remittance.dart';
 import '../features/finance/domain/transaction_type.dart';
+import '../features/finance/presentation/screens/cash_milano_screen.dart';
 import '../features/finance/presentation/screens/category_manage_screen.dart';
 import '../features/finance/presentation/screens/account_form_screen.dart';
 import '../features/finance/presentation/screens/budget_form_screen.dart';
@@ -196,6 +197,10 @@ final routerProvider = Provider<GoRouter>((ref) {
             initialKind: extra is LoanKind ? extra : null,
           );
         },
+      ),
+      GoRoute(
+        path: AppRoutes.cashMilano,
+        builder: (context, state) => const CashMilanoScreen(),
       ),
       GoRoute(
         path: AppRoutes.taskForm,

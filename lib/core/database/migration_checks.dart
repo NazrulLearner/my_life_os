@@ -40,6 +40,7 @@ class MigrationChecks {
     9: _checkWorkJobsV9,
     10: _checkTaskRepeatV10,
     11: _checkLoansV11,
+    12: _checkFiveModulesV12,
   };
 
   /// Runs the check for [version] (if there is one).
@@ -459,7 +460,7 @@ class MigrationChecks {
         transactions.contains("'LOAN_OUT'") &&
         transactions.contains("'LOAN_IN'") &&
         RegExp(
-          r"TYPE\s+IN\s*\(\s*'LOAN_OUT'\s*,\s*'LOAN_IN'\s*\)"
+          r"TYPE\s+IN\s*\([^)]*'LOAN_OUT'[^)]*'LOAN_IN'[^)]*\)"
           r"\s+AND\s+TO_ACCOUNT_ID\s+IS\s+NULL"
           r"\s+AND\s+CATEGORY_ID\s+IS\s+NULL",
         ).hasMatch(transactions);
@@ -494,6 +495,148 @@ class MigrationChecks {
       throw const MigrationCheckException(
         11,
         'the Dena-Paona tables do not have the expected structure',
+      );
+    }
+  }
+
+  /// Migration v12 promise (takes the CREATE TABLE texts by table
+  /// name, so it can be tested without a database):
+  ///  - transactions allow adjustment_in/adjustment_out, and an
+  ///    adjustment never has a category or a destination account,
+  ///  - a cash reconciliation's difference is counted minus app
+  ///    balance, adjusted always links exactly one transaction
+  ///    (UNIQUE) with a reason, record-only never links one,
+  ///  - documents keep real dates, expiry not before issue, and a
+  ///    renewal links to its document,
+  ///  - a fixed bill names its amount, frequency is a fixed code,
+  ///    and a bill period can be paid only once (UNIQUE),
+  ///  - a salary slip is expected or received honestly (received
+  ///    names the actual amount and date; a linked income needs an
+  ///    account), one slip per period per job,
+  ///  - home entries are income/expense/opening, a remittance link
+  ///    is UNIQUE and income-only, one home budget per category
+  ///    per month.
+  static bool isFiveModulesV12Shape(Map<String, String> tables) {
+    String clean(String? sql) =>
+        (sql ?? '').toUpperCase().replaceAll(RegExp(r'\s+'), ' ');
+    final transactions = clean(tables['transactions']);
+    final cash = clean(tables['cash_reconciliations']);
+    final documents = clean(tables['documents']);
+    final renewals = clean(tables['document_renewals']);
+    final bills = clean(tables['bills']);
+    final billPayments = clean(tables['bill_payments']);
+    final slips = clean(tables['salary_slips']);
+    final deductions = clean(tables['salary_deductions']);
+    final homeEntries = clean(tables['home_entries']);
+    final homeBudgets = clean(tables['home_budgets']);
+
+    final transactionsOk =
+        transactions.contains("'ADJUSTMENT_IN'") &&
+        transactions.contains("'ADJUSTMENT_OUT'") &&
+        RegExp(
+          r"TYPE\s+IN\s*\([^)]*'ADJUSTMENT_IN'[^)]*'ADJUSTMENT_OUT'[^)]*\)"
+          r"\s+AND\s+TO_ACCOUNT_ID\s+IS\s+NULL"
+          r"\s+AND\s+CATEGORY_ID\s+IS\s+NULL",
+        ).hasMatch(transactions);
+    final cashOk =
+        RegExp(r'COUNTED_MINOR\s*>=\s*0').hasMatch(cash) &&
+        RegExp(r'DIFFERENCE_MINOR\s*=\s*COUNTED_MINOR\s*-\s*APP_BALANCE_MINOR')
+            .hasMatch(cash) &&
+        RegExp(r'ADJUSTED\s+IN\s*\(\s*0\s*,\s*1\s*\)').hasMatch(cash) &&
+        RegExp(r'TRANSACTION_ID\s+INTEGER\s+UNIQUE').hasMatch(cash) &&
+        RegExp(
+          r'ADJUSTED\s*=\s*1\s+AND\s+TRANSACTION_ID\s+IS\s+NOT\s+NULL'
+          r'\s+AND\s+DIFFERENCE_MINOR\s*<>\s*0',
+        ).hasMatch(cash) &&
+        RegExp(r'ADJUSTED\s*=\s*0\s+AND\s+TRANSACTION_ID\s+IS\s+NULL')
+            .hasMatch(cash) &&
+        RegExp(r'DATE\s*\(\s*RECONCILED_ON\s*\)\s*=\s*RECONCILED_ON')
+            .hasMatch(cash);
+    final documentsOk =
+        RegExp(r'LENGTH\s*\(\s*TRIM\s*\(\s*TITLE\s*\)\s*\)\s*>\s*0')
+            .hasMatch(documents) &&
+        RegExp(r'DATE\s*\(\s*EXPIRY_ON\s*\)\s*=\s*EXPIRY_ON')
+            .hasMatch(documents) &&
+        RegExp(r'EXPIRY_ON\s*>=\s*ISSUED_ON').hasMatch(documents) &&
+        RegExp(r'REMIND_DAYS_BEFORE\s*<=\s*365').hasMatch(documents) &&
+        RegExp(r'DOCUMENT_ID\s+INTEGER\s+NOT\s+NULL\s+REFERENCES\s+DOCUMENTS')
+            .hasMatch(renewals) &&
+        RegExp(r'DATE\s*\(\s*NEW_EXPIRY_ON\s*\)\s*=\s*NEW_EXPIRY_ON')
+            .hasMatch(renewals);
+    final billsOk =
+        bills.contains("'MONTHLY'") &&
+        bills.contains("'WEEKLY'") &&
+        bills.contains("'YEARLY'") &&
+        RegExp(r'IS_VARIABLE\s*=\s*1\s+OR\s+AMOUNT_MINOR\s+IS\s+NOT\s+NULL')
+            .hasMatch(bills) &&
+        RegExp(r'DATE\s*\(\s*ANCHOR_DATE\s*\)\s*=\s*ANCHOR_DATE')
+            .hasMatch(bills) &&
+        RegExp(r'UNIQUE\s*\(\s*BILL_ID\s*,\s*PERIOD_KEY\s*\)')
+            .hasMatch(billPayments) &&
+        RegExp(r'TRANSACTION_ID\s+INTEGER\s+NOT\s+NULL\s+UNIQUE')
+            .hasMatch(billPayments) &&
+        RegExp(r'AMOUNT_MINOR\s*>\s*0').hasMatch(billPayments);
+    final slipsOk =
+        slips.contains('-0[1-9]') &&
+        slips.contains('-1[0-2]') &&
+        RegExp(r"STATUS\s+IN\s*\(\s*'EXPECTED'\s*,\s*'RECEIVED'\s*\)")
+            .hasMatch(slips) &&
+        RegExp(r'UNIQUE\s*\(\s*PERIOD\s*,\s*JOB_ID\s*\)').hasMatch(slips) &&
+        RegExp(
+          r"STATUS\s*=\s*'RECEIVED'\s+AND\s+ACTUAL_RECEIVED_MINOR"
+          r'\s+IS\s+NOT\s+NULL\s+AND\s+RECEIVED_ON\s+IS\s+NOT\s+NULL',
+        ).hasMatch(slips) &&
+        RegExp(r'TRANSACTION_ID\s+INTEGER\s+UNIQUE').hasMatch(slips) &&
+        RegExp(r'SLIP_ID\s+INTEGER\s+NOT\s+NULL\s+REFERENCES\s+SALARY_SLIPS')
+            .hasMatch(deductions) &&
+        RegExp(r'AMOUNT_MINOR\s*>\s*0').hasMatch(deductions);
+    final homeOk =
+        RegExp(
+          r"KIND\s+IN\s*\(\s*'INCOME'\s*,\s*'EXPENSE'\s*,\s*'OPENING'\s*\)",
+        ).hasMatch(homeEntries) &&
+        RegExp(r'REMITTANCE_ID\s+INTEGER\s+UNIQUE').hasMatch(homeEntries) &&
+        RegExp(r"REMITTANCE_ID\s+IS\s+NULL\s+OR\s+KIND\s*=\s*'INCOME'")
+            .hasMatch(homeEntries) &&
+        RegExp(r'UNIQUE\s*\(\s*CATEGORY_CODE\s*,\s*MONTH\s*\)')
+            .hasMatch(homeBudgets) &&
+        homeBudgets.contains('-0[1-9]') &&
+        homeBudgets.contains('-1[0-2]');
+    return transactionsOk &&
+        cashOk &&
+        documentsOk &&
+        billsOk &&
+        slipsOk &&
+        homeOk;
+  }
+
+  static Future<void> _checkFiveModulesV12(Database db) async {
+    const names = [
+      'transactions',
+      'cash_reconciliations',
+      'documents',
+      'document_renewals',
+      'bills',
+      'bill_payments',
+      'salary_slips',
+      'salary_deductions',
+      'home_entries',
+      'home_budgets',
+    ];
+    final tables = <String, String>{};
+    for (final name in names) {
+      final sql = await _tableSql(db, name);
+      if (sql == null) {
+        throw const MigrationCheckException(
+          12,
+          'a five-modules table is missing',
+        );
+      }
+      tables[name] = sql;
+    }
+    if (!isFiveModulesV12Shape(tables)) {
+      throw const MigrationCheckException(
+        12,
+        'the five-modules tables do not have the expected structure',
       );
     }
   }

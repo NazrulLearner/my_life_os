@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../dashboard/presentation/providers/database_status_provider.dart';
 import 'account_provider.dart';
 import 'budget_provider.dart';
+import 'cash_reconciliation_provider.dart';
 import 'category_provider.dart';
 import 'loan_provider.dart';
 import 'monthly_report_provider.dart';
@@ -26,6 +27,8 @@ void refreshAllFinanceData(WidgetRef ref) {
   ref.invalidate(monthlyReportProvider);
   ref.invalidate(remittancesProvider);
   ref.invalidate(pastReceiversProvider);
+  ref.invalidate(cashMilanoAccountsProvider);
+  ref.invalidate(cashHistoryProvider);
   ref.invalidate(loansProvider);
   ref.invalidate(loanDetailProvider);
   ref.invalidate(pastPersonsProvider);

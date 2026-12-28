@@ -161,6 +161,12 @@ class _FinanceDashboardScreenState extends ConsumerState<FinanceDashboardScreen>
           () => _open(AppRoutes.recurring),
           color: colors.upcoming,
         ),
+        DashboardShortcut(
+          Icons.balance_outlined,
+          context.tr('Cash milano', 'ক্যাশ মিলানো'),
+          () => _open(AppRoutes.cashMilano),
+          color: scheme.primary,
+        ),
       ],
     );
 
@@ -202,6 +208,8 @@ class _FinanceDashboardScreenState extends ConsumerState<FinanceDashboardScreen>
           onOpenAll: () => _open(AppRoutes.transactions),
           onOpenTransaction: (FinanceTransaction item) => item.loanId != null
               ? _open(AppRoutes.loanDetail, extra: item.loanId)
+              : item.type.isAdjustment
+              ? _open(AppRoutes.cashMilano)
               : _open(AppRoutes.transactionForm, extra: item),
           onAdd: () => _open(AppRoutes.transactionForm),
         );

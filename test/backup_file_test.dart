@@ -124,6 +124,15 @@ Map<String, List<Map<String, Object?>>> sampleTables() => {
   ],
   'loans': [],
   'loan_payments': [],
+  'cash_reconciliations': [],
+  'documents': [],
+  'document_renewals': [],
+  'bills': [],
+  'bill_payments': [],
+  'salary_slips': [],
+  'salary_deductions': [],
+  'home_entries': [],
+  'home_budgets': [],
 };
 
 String sampleBackup({

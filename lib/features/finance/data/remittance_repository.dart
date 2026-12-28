@@ -284,8 +284,15 @@ ORDER BY last_sent DESC, receiver_name
           'This remittance no longer exists. Refresh the list and try again.',
         );
       }
-      // Remittance first: it links to the transaction, and the link is
-      // ON DELETE RESTRICT, so the transaction cannot go first.
+      // A barir hishab entry linked to this remittance goes first
+      // (it points at the remittance), then the remittance: it
+      // links to the transaction, and the link is ON DELETE
+      // RESTRICT, so the transaction cannot go first.
+      await txn.delete(
+        'home_entries',
+        where: 'remittance_id = ?',
+        whereArgs: [id],
+      );
       await txn.delete('remittances', where: 'id = ?', whereArgs: [id]);
       final transactionId = rows.first['transaction_id'] as int?;
       if (transactionId != null) {
