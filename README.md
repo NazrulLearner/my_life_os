@@ -118,10 +118,36 @@ Not built yet:
 
 ```bash
 flutter pub get
-flutter run          # on a connected phone or emulator
+flutter run -d 9f130803   # test app on the connected phone (see below)
 flutter analyze
 flutter test
 ```
+
+## Testing safely (test app vs real app)
+
+There are **two separate apps** on the phone:
+
+- **My Life OS** — the real app (`app.nazrul.mylifeos`), with your
+  real data. This is the release build.
+- **My Life OS Test** — the test app (`app.nazrul.mylifeos.debug`),
+  with its own separate data. This is what `flutter run` installs.
+
+So to try a change, just run:
+
+```powershell
+flutter run -d 9f130803
+```
+
+That installs/updates only **My Life OS Test**. The real app and
+its data are not touched — test data can be added, changed or
+deleted freely, and uninstalling the test app harms nothing.
+
+When the change looks good in the test app, put it into the real
+app with the 3 update steps in
+[Updating the app on your phone](#updating-the-app-on-your-phone-important)
+below: backup (Save to Downloads) → `flutter build apk --release`
+→ `adb install -r ...`. Never update the real app with
+`flutter install`.
 
 ## Backup
 
@@ -172,7 +198,10 @@ choose a PIN you will remember.
 - **Application ID:** `app.nazrul.mylifeos` (chosen 2026-12-25; this is
   permanent — changing it makes Android treat the app as a different
   app, with separate data). Backups live under
-  `Android/data/app.nazrul.mylifeos/files/backups`.
+  `Android/data/app.nazrul.mylifeos/files/backups`. Debug/test
+  builds deliberately use `app.nazrul.mylifeos.debug` and the name
+  "My Life OS Test" so they install beside the real app (see
+  [Testing safely](#testing-safely-test-app-vs-real-app)).
 - **Release signing key:** create your own keystore **once**, keep it
   and its passwords somewhere safe (not only on the laptop), and
   **never commit the keystore or `key.properties` to git** (both are

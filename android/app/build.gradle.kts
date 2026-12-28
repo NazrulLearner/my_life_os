@@ -47,6 +47,9 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // App name shown on the phone. The debug build type below
+        // overrides this so the test app is easy to tell apart.
+        manifestPlaceholders["appLabel"] = "My Life OS"
     }
 
     signingConfigs {
@@ -61,6 +64,15 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Test builds install as a SEPARATE app
+            // (app.nazrul.mylifeos.debug, "My Life OS Test") next to
+            // the real release app, with their own separate data.
+            // `flutter run` therefore never touches the real app or
+            // its data (set up 2026-12-28). Release is unchanged.
+            applicationIdSuffix = ".debug"
+            manifestPlaceholders["appLabel"] = "My Life OS Test"
+        }
         release {
             signingConfig = if (hasReleaseKeystore) {
                 signingConfigs.getByName("release")
