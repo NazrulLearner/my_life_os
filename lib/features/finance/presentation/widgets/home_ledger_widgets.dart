@@ -288,18 +288,26 @@ class HomeBudgetBar extends StatelessWidget {
                 Expanded(
                   child: Text(
                     homeCategoryLabel(context, line.categoryCode),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
-                Text(
-                  line.hasBudget
-                      ? '${homeMoney(line.spentMinor)} / ${homeMoney(line.budgetMinor!)}'
-                      : homeMoney(line.spentMinor),
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: over ? colors.expense : null,
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    line.hasBudget
+                        ? '${homeMoney(line.spentMinor)} / ${homeMoney(line.budgetMinor!)}'
+                        : homeMoney(line.spentMinor),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.end,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: over ? colors.expense : null,
+                    ),
                   ),
                 ),
               ],
@@ -714,7 +722,11 @@ class _BudgetSheetState extends ConsumerState<_BudgetSheet> {
                 },
               ),
               const SizedBox(height: 16),
-              Row(
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 8,
                 children: [
                   if (widget.currentMinor != null)
                     TextButton(
@@ -724,7 +736,6 @@ class _BudgetSheetState extends ConsumerState<_BudgetSheet> {
                         style: TextStyle(color: theme.colorScheme.error),
                       ),
                     ),
-                  const Spacer(),
                   FilledButton(
                     onPressed: _isSaving ? null : _save,
                     child: Text(context.tr('Save budget', 'বাজেট সেভ করুন')),

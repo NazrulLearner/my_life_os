@@ -587,7 +587,16 @@ class _SectionTitle extends StatelessWidget {
           ),
         ),
         if (actionLabel != null)
-          TextButton(onPressed: onAction, child: Text(actionLabel!)),
+          Flexible(
+            child: TextButton(
+              onPressed: onAction,
+              child: Text(
+                actionLabel!,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.end,
+              ),
+            ),
+          ),
       ],
     );
   }

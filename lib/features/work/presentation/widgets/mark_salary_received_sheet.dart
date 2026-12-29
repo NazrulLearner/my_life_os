@@ -662,18 +662,18 @@ class _CandidateTile extends StatelessWidget {
           selected ? Icons.check_circle : Icons.circle_outlined,
           color: selected ? theme.colorScheme.primary : null,
         ),
-        title: Row(
+        title: Wrap(
+          spacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             Text(Money.format(candidate.amountMinor)),
-            if (exact) ...[
-              const SizedBox(width: 8),
+            if (exact)
               Chip(
                 label: Text(context.tr('Exact amount', 'ঠিক পরিমাণ')),
                 visualDensity: VisualDensity.compact,
                 labelStyle: const TextStyle(fontSize: 11),
                 side: BorderSide.none,
               ),
-            ],
           ],
         ),
         subtitle: Text(details, maxLines: 2, overflow: TextOverflow.ellipsis),
