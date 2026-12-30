@@ -515,6 +515,112 @@ class BackupRepository {
           'its transaction record). Nothing was restored.',
         );
       }
+
+      // Same idea for Cash milano: an adjusted reconciliation's
+      // transaction must be the right correction (adjustment_in
+      // when counted was more, adjustment_out when less, same
+      // account, amount = the difference, same date). And every
+      // adjustment transaction must belong to a reconciliation:
+      // an orphan adjustment would change a balance with no count
+      // or reason behind it.
+      final cashMismatched = await txn.rawQuery('''
+        SELECT COUNT(*) AS c FROM (
+          SELECT r.id
+          FROM cash_reconciliations r
+          JOIN transactions t ON t.id = r.transaction_id
+          WHERE t.account_id <> r.account_id
+             OR t.amount_minor <> ABS(r.difference_minor)
+             OR t.occurred_on <> r.reconciled_on
+             OR t.type <> CASE WHEN r.difference_minor > 0
+                               THEN 'adjustment_in'
+                               ELSE 'adjustment_out' END
+          UNION ALL
+          SELECT t.id
+          FROM transactions t
+          WHERE t.type IN ('adjustment_in', 'adjustment_out')
+            AND NOT EXISTS (
+              SELECT 1 FROM cash_reconciliations r
+              WHERE r.transaction_id = t.id)
+        )
+      ''');
+      if ((Sqflite.firstIntValue(cashMismatched) ?? 0) > 0) {
+        throw const BackupException(
+          'This backup is damaged (a Cash milano adjustment does '
+          'not match its count record). Nothing was restored.',
+        );
+      }
+
+      // Same idea for bills: a bill's category must be an expense
+      // category, a payment's transaction must be that bill's
+      // expense (same category, amount and account), and the
+      // period key must fit the bill's frequency and due date
+      // (monthly 'YYYY-MM', yearly 'YYYY', weekly the due date),
+      // or a period could be paid twice after a restore.
+      final billMismatched = await txn.rawQuery('''
+        SELECT COUNT(*) AS c FROM (
+          SELECT b.id
+          FROM bills b
+          JOIN categories c ON c.id = b.category_id
+          WHERE c.kind <> 'expense'
+          UNION ALL
+          SELECT p.id
+          FROM bill_payments p
+          JOIN bills b ON b.id = p.bill_id
+          JOIN transactions t ON t.id = p.transaction_id
+          WHERE t.type <> 'expense'
+             OR t.category_id <> b.category_id
+             OR t.amount_minor <> p.amount_minor
+             OR t.account_id <> p.account_id
+             OR p.period_key <> CASE b.frequency
+                                   WHEN 'monthly'
+                                     THEN substr(p.due_on, 1, 7)
+                                   WHEN 'yearly'
+                                     THEN substr(p.due_on, 1, 4)
+                                   ELSE p.due_on END
+        )
+      ''');
+      if ((Sqflite.firstIntValue(billMismatched) ?? 0) > 0) {
+        throw const BackupException(
+          'This backup is damaged (a bill payment does not match '
+          'its expense record). Nothing was restored.',
+        );
+      }
+
+      // Same idea for salary slips: a linked income must be the
+      // salary that arrived (type income, amount = actual
+      // received, same account, same date).
+      final salaryMismatched = await txn.rawQuery('''
+        SELECT COUNT(*) AS c
+        FROM salary_slips s
+        JOIN transactions t ON t.id = s.transaction_id
+        WHERE t.type <> 'income'
+           OR t.amount_minor <> s.actual_received_minor
+           OR t.account_id <> s.account_id
+           OR t.occurred_on <> s.received_on
+      ''');
+      if ((Sqflite.firstIntValue(salaryMismatched) ?? 0) > 0) {
+        throw const BackupException(
+          'This backup is damaged (a salary slip does not match '
+          'its income record). Nothing was restored.',
+        );
+      }
+
+      // Same idea for barir hishab: a home entry linked to a
+      // remittance must be exactly the amount received at home,
+      // or the home book and the remittance record would disagree
+      // about the same money.
+      final homeMismatched = await txn.rawQuery('''
+        SELECT COUNT(*) AS c
+        FROM home_entries h
+        JOIN remittances r ON r.id = h.remittance_id
+        WHERE h.amount_minor <> r.amount_received_minor
+      ''');
+      if ((Sqflite.firstIntValue(homeMismatched) ?? 0) > 0) {
+        throw const BackupException(
+          'This backup is damaged (a barir hishab entry does not '
+          'match its remittance). Nothing was restored.',
+        );
+      }
     });
 
     return backup;

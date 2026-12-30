@@ -9,8 +9,10 @@ import '../../../../core/utils/money.dart';
 import '../../../../routing/app_routes.dart';
 import '../../../finance/domain/budget_month.dart';
 import '../../../finance/presentation/widgets/dashboard/dashboard_section.dart';
+import '../../domain/salary_slip.dart';
 import '../../domain/work_entry.dart';
 import '../../domain/work_job.dart';
+import '../providers/salary_slip_provider.dart';
 import '../providers/work_provider.dart';
 import '../widgets/receipt_dialog.dart';
 
@@ -141,8 +143,8 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
         title: Text(context.tr('Work', 'কাজ')),
         actions: [
           IconButton(
-            icon: const Icon(Icons.receipt_long),
-            tooltip: context.tr('Export slip', 'স্লিপ এক্সপোর্ট'),
+            icon: const Icon(Icons.ios_share),
+            tooltip: context.tr('Export duty slip', 'ডিউটি স্লিপ এক্সপোর্ট'),
             onPressed: () => context.push(AppRoutes.workSlipExport),
           ),
         ],
@@ -219,6 +221,8 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
                         onNext: () => _moveMonth(1),
                       ),
                       const SizedBox(height: 16),
+                      const _SalarySlipsTile(),
+                      const SizedBox(height: 16),
                       _EntryList(
                         entries: list,
                         onReceive: (entry) =>
@@ -233,6 +237,73 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Salary slips entry point: expected vs deducted vs received per
+/// month, with a nudge when a past month is still not received.
+class _SalarySlipsTile extends ConsumerWidget {
+  const _SalarySlipsTile();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final slips = ref.watch(salarySlipsProvider);
+    final today = AppDates.today();
+    final subtitle = slips.when(
+      loading: () => context.tr(
+        'Expected, deductions and what actually arrived, month by month',
+        'মাসে মাসে প্রত্যাশিত, কাটা ও আসলে পাওয়া টাকা',
+      ),
+      error: (_, _) => context.tr(
+        'Expected, deductions and what actually arrived, month by month',
+        'মাসে মাসে প্রত্যাশিত, কাটা ও আসলে পাওয়া টাকা',
+      ),
+      data: (list) {
+        final overdue = list
+            .where((s) => s.stateOn(today) == SalarySlipState.overdue)
+            .length;
+        if (overdue > 0) {
+          return context.tr(
+            '$overdue ${overdue == 1 ? 'slip' : 'slips'} not received yet',
+            '$overdueটি স্লিপ এখনো পাওয়া যায়নি',
+          );
+        }
+        if (list.isEmpty) {
+          return context.tr(
+            'Expected, deductions and what actually arrived, month by month',
+            'মাসে মাসে প্রত্যাশিত, কাটা ও আসলে পাওয়া টাকা',
+          );
+        }
+        final latest = list.first;
+        return latest.isReceived
+            ? context.tr(
+                'Latest: ${SalaryPeriod.label(latest.period)} received '
+                    '${Money.format(latest.actualReceivedMinor ?? 0)}',
+                'সর্বশেষ: ${SalaryPeriod.label(latest.period, bangla: true)} '
+                    'পাওয়া ${Money.format(latest.actualReceivedMinor ?? 0)}',
+              )
+            : context.tr(
+                'Latest: ${SalaryPeriod.label(latest.period)} expected '
+                    '${Money.format(latest.netExpectedMinor)} net',
+                'সর্বশেষ: ${SalaryPeriod.label(latest.period, bangla: true)} '
+                    'নেট প্রত্যাশিত ${Money.format(latest.netExpectedMinor)}',
+              );
+      },
+    );
+    return Card(
+      child: ListTile(
+        leading: const CircleAvatar(child: Icon(Icons.payments_outlined)),
+        title: Text(context.tr('Salary slips', 'বেতনের স্লিপ')),
+        subtitle: Text(
+          '${context.tr('Expected vs actually received, with deductions', 'প্রত্যাশিত বনাম আসলে পাওয়া, কাটাসহ')}\n$subtitle',
+        ),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () async {
+          await context.push(AppRoutes.salarySlips);
+          if (context.mounted) refreshSalarySlipsData(ref);
+        },
       ),
     );
   }

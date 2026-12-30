@@ -30,9 +30,9 @@ class TransactionTile extends StatelessWidget {
         : isExpense
         ? colors.expense
         : colors.transfer;
-    final sign = isIncome || item.type == TransactionType.loanIn
+    final sign = item.type.isInflow
         ? '+'
-        : isExpense || item.type == TransactionType.loanOut
+        : item.type.isOutflow
         ? '-'
         : '';
 
@@ -40,6 +40,8 @@ class TransactionTile extends StatelessWidget {
         ? context.tr('Transfer', 'ট্রান্সফার')
         : item.type.isLoan
         ? context.tr('Dena-Paona', 'দেনা-পাওনা')
+        : item.type.isAdjustment
+        ? context.tr('Cash milano', 'ক্যাশ মিলানো')
         : (item.categoryName ?? context.tr('No category', 'ক্যাটাগরি নেই'));
     final subtitle = isTransfer
         ? '${item.accountName} → ${item.toAccountName ?? ''}'

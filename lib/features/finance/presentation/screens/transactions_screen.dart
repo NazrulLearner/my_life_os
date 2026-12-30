@@ -88,6 +88,8 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
             TransactionType.transfer => 'ট্রান্সফার',
             TransactionType.loanOut => 'দেনা-পাওনা দিয়েছি',
             TransactionType.loanIn => 'দেনা-পাওনা এসেছে',
+            TransactionType.adjustmentIn => 'ক্যাশ মিলানো বেড়েছে',
+            TransactionType.adjustmentOut => 'ক্যাশ মিলানো কমেছে',
           },
         ].join(' ').toLowerCase();
         if (!searchable.contains(query)) return false;
@@ -124,14 +126,42 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
       showDragHandle: true,
       builder: (sheetContext) => _TransactionDetails(
         transaction: item,
-        onEdit: () =>
-            Navigator.pop(sheetContext, item.type.isLoan ? 'loan' : 'edit'),
+        onEdit: () => Navigator.pop(
+          sheetContext,
+          item.type.isLoan
+              ? 'loan'
+              : item.billId != null
+              ? 'bill'
+              : item.salarySlipId != null
+              ? 'salary'
+              : item.type.isAdjustment
+              ? 'cash'
+              : 'edit',
+        ),
         onDelete: () => Navigator.pop(sheetContext, 'delete'),
       ),
     );
     if (!mounted || action == null) return;
     if (action == 'loan' && item.loanId != null) {
       await context.push(AppRoutes.loanDetail, extra: item.loanId);
+      if (mounted) {
+        ref.invalidate(transactionsProvider);
+        ref.invalidate(accountsProvider);
+      }
+    } else if (action == 'bill' && item.billId != null) {
+      await context.push(AppRoutes.billDetail, extra: item.billId);
+      if (mounted) {
+        ref.invalidate(transactionsProvider);
+        ref.invalidate(accountsProvider);
+      }
+    } else if (action == 'salary' && item.salarySlipId != null) {
+      await context.push(AppRoutes.salarySlipDetail, extra: item.salarySlipId);
+      if (mounted) {
+        ref.invalidate(transactionsProvider);
+        ref.invalidate(accountsProvider);
+      }
+    } else if (action == 'cash') {
+      await context.push(AppRoutes.cashMilano);
       if (mounted) {
         ref.invalidate(transactionsProvider);
         ref.invalidate(accountsProvider);
@@ -430,9 +460,9 @@ class _TransactionDetails extends StatelessWidget {
         : isExpense
         ? colors.expense
         : colors.transfer;
-    final sign = isIncome || item.type == TransactionType.loanIn
+    final sign = item.type.isInflow
         ? '+'
-        : isExpense || item.type == TransactionType.loanOut
+        : item.type.isOutflow
         ? '-'
         : '';
     return SafeArea(
@@ -501,6 +531,30 @@ class _TransactionDetails extends StatelessWidget {
                 icon: const Icon(Icons.people_alt_outlined),
                 label: Text(
                   context.tr('Open in Dena-Paona', 'দেনা-পাওনায় খুলুন'),
+                ),
+              )
+            else if (item.billId != null)
+              FilledButton.icon(
+                onPressed: onEdit,
+                icon: const Icon(Icons.payments_outlined),
+                label: Text(
+                  context.tr('Open in Bill calendar', 'বিল ক্যালেন্ডারে খুলুন'),
+                ),
+              )
+            else if (item.salarySlipId != null)
+              FilledButton.icon(
+                onPressed: onEdit,
+                icon: const Icon(Icons.receipt_long_outlined),
+                label: Text(
+                  context.tr('Open in Salary slips', 'বেতনের স্লিপে খুলুন'),
+                ),
+              )
+            else if (item.type.isAdjustment)
+              FilledButton.icon(
+                onPressed: onEdit,
+                icon: const Icon(Icons.balance_outlined),
+                label: Text(
+                  context.tr('Open in Cash milano', 'ক্যাশ মিলানোয় খুলুন'),
                 ),
               )
             else
@@ -653,6 +707,8 @@ String _typeLabel(BuildContext context, TransactionType type) =>
       TransactionType.transfer => 'ট্রান্সফার',
       TransactionType.loanOut => 'দেনা-পাওনা (গেছে)',
       TransactionType.loanIn => 'দেনা-পাওনা (এসেছে)',
+      TransactionType.adjustmentIn => 'ক্যাশ মিলানো (বেড়েছে)',
+      TransactionType.adjustmentOut => 'ক্যাশ মিলানো (কমেছে)',
     });
 
 /// Date with a Bangla month name in Bangla mode (Western digits stay).

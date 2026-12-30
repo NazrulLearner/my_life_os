@@ -9,6 +9,14 @@ import '../features/finance/domain/finance_transaction.dart';
 import '../features/finance/domain/loan.dart';
 import '../features/finance/domain/remittance.dart';
 import '../features/finance/domain/transaction_type.dart';
+import '../features/finance/domain/bill.dart';
+import '../features/finance/domain/home_ledger.dart';
+import '../features/finance/presentation/screens/barir_hishab_screen.dart';
+import '../features/finance/presentation/screens/home_entry_form_screen.dart';
+import '../features/finance/presentation/screens/bill_detail_screen.dart';
+import '../features/finance/presentation/screens/bill_form_screen.dart';
+import '../features/finance/presentation/screens/bills_screen.dart';
+import '../features/finance/presentation/screens/cash_milano_screen.dart';
 import '../features/finance/presentation/screens/category_manage_screen.dart';
 import '../features/finance/presentation/screens/account_form_screen.dart';
 import '../features/finance/presentation/screens/budget_form_screen.dart';
@@ -35,10 +43,18 @@ import '../features/recurring/presentation/screens/recurring_rule_form_screen.da
 import '../features/recurring/presentation/screens/recurring_screen.dart';
 import '../features/planner/presentation/screens/planner_screen.dart';
 import '../features/planner/presentation/screens/task_form_screen.dart';
+import '../features/documents/domain/life_document.dart';
+import '../features/documents/presentation/screens/document_detail_screen.dart';
+import '../features/documents/presentation/screens/document_form_screen.dart';
+import '../features/documents/presentation/screens/documents_screen.dart';
 import '../features/settings/presentation/screens/more_screen.dart';
+import '../features/work/domain/salary_slip.dart';
 import '../features/work/domain/work_entry.dart';
 import '../features/work/domain/work_job.dart';
 import '../features/work/presentation/screens/duty_slip_export_screen.dart';
+import '../features/work/presentation/screens/salary_slip_detail_screen.dart';
+import '../features/work/presentation/screens/salary_slip_form_screen.dart';
+import '../features/work/presentation/screens/salary_slips_screen.dart';
 import '../features/work/presentation/screens/work_entry_form_screen.dart';
 import '../features/work/presentation/screens/work_job_detail_screen.dart';
 import '../features/work/presentation/screens/work_job_form_screen.dart';
@@ -198,6 +214,57 @@ final routerProvider = Provider<GoRouter>((ref) {
         },
       ),
       GoRoute(
+        path: AppRoutes.cashMilano,
+        builder: (context, state) => const CashMilanoScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.barirHishab,
+        builder: (context, state) => const BarirHishabScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.homeEntryForm,
+        // `extra` is the entry being edited, or the kind to
+        // start a new one with, or nothing.
+        builder: (context, state) {
+          final extra = state.extra;
+          return HomeEntryFormScreen(
+            entry: extra is HomeEntry ? extra : null,
+            initialKind: extra is HomeEntryKind ? extra : null,
+          );
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.bills,
+        builder: (context, state) => const BillsScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.billDetail,
+        // `extra` is the bill id.
+        builder: (context, state) =>
+            BillDetailScreen(billId: state.extra as int),
+      ),
+      GoRoute(
+        path: AppRoutes.billForm,
+        // `extra` is the bill being edited (nothing = add).
+        builder: (context, state) => BillFormScreen(bill: state.extra as Bill?),
+      ),
+      GoRoute(
+        path: AppRoutes.documents,
+        builder: (context, state) => const DocumentsScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.documentDetail,
+        // `extra` is the document id.
+        builder: (context, state) =>
+            DocumentDetailScreen(documentId: state.extra as int),
+      ),
+      GoRoute(
+        path: AppRoutes.documentForm,
+        // `extra` is the document being edited (nothing = add).
+        builder: (context, state) =>
+            DocumentFormScreen(document: state.extra as LifeDocument?),
+      ),
+      GoRoute(
         path: AppRoutes.taskForm,
         // `extra` is the task being edited (nothing = add a new one).
         builder: (context, state) =>
@@ -244,6 +311,22 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: AppRoutes.workJobDetail,
         builder: (context, state) =>
             WorkJobDetailScreen(job: state.extra as WorkJob),
+      ),
+      GoRoute(
+        path: AppRoutes.salarySlips,
+        builder: (context, state) => const SalarySlipsScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.salarySlipDetail,
+        // `extra` is the slip id.
+        builder: (context, state) =>
+            SalarySlipDetailScreen(slipId: state.extra as int),
+      ),
+      GoRoute(
+        path: AppRoutes.salarySlipForm,
+        // `extra` is the slip being edited (nothing = add).
+        builder: (context, state) =>
+            SalarySlipFormScreen(slip: state.extra as SalarySlip?),
       ),
       GoRoute(
         path: AppRoutes.transactionForm,

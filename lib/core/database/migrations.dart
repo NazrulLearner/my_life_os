@@ -35,6 +35,7 @@ class Migrations {
     _v9,
     _v10,
     _v11,
+    _v12,
   ];
 
   static int get latestVersion => all.last.version;
@@ -903,6 +904,386 @@ CREATE TABLE loan_payments (
       'CREATE INDEX idx_loan_payments_loan ON loan_payments (loan_id)',
       'CREATE INDEX idx_loan_payments_account ON loan_payments (account_id)',
       'CREATE INDEX idx_loan_payments_paid_on ON loan_payments (paid_on)',
+    ],
+  );
+
+  // ---------------------------------------------------------------------
+  // Version 12: foundation for five new modules (Cash milano first)
+  //
+  // This one migration creates the tables for ALL five modules that
+  // follow (cash reconciliation, documents, bill calendar, salary
+  // slips, barir hishab), so the database changes only once while
+  // the screens arrive one module at a time. A table with no screen
+  // yet is simply empty; backup already carries every table, so no
+  // data can be lost between modules.
+  //
+  // TRANSACTIONS REBUILD (same pattern as v11): two new types,
+  //   adjustment_in  : counted cash was MORE than the app balance
+  //   adjustment_out : counted cash was LESS than the app balance
+  // Balance queries count them like income/expense; reports,
+  // budgets and category totals only ever count income/expense, so
+  // a correction can never inflate earning or spending. Like loan
+  // movements they have no category and no destination account.
+  //
+  // cash_reconciliations: one row = one cash count of one account.
+  //   counted_minor     what was actually in hand (>= 0)
+  //   app_balance_minor what the app said that day (may be negative)
+  //   difference_minor  counted - app, enforced by CHECK, so the
+  //                     three numbers can never disagree
+  //   adjusted = 1      the balance was corrected to the counted
+  //                     amount by exactly ONE linked adjustment
+  //                     transaction (UNIQUE) of abs(difference);
+  //                     a reason is then required (CHECK + app)
+  //   adjusted = 0      record only: the balance did not change
+  // Deleting a reconciliation deletes its adjustment transaction in
+  // the same database transaction, reversing it exactly.
+  //
+  // documents / document_renewals: papers with expiry dates
+  // (passport, QID, ...). A renewal keeps the old expiry as history.
+  //
+  // bills / bill_payments: regular bills (rent, internet, ...).
+  //   amount_minor NULL = the amount varies (is_variable = 1); a
+  //   fixed bill must name its amount. anchor_date is the first due
+  //   date; frequency says how it repeats. One payment row per bill
+  //   per period (UNIQUE bill_id + period_key: monthly 'YYYY-MM',
+  //   yearly 'YYYY', weekly the due date 'YYYY-MM-DD'), and each
+  //   payment owns exactly ONE expense transaction (UNIQUE), so a
+  //   period can never be paid (or counted) twice.
+  //
+  // salary_slips / salary_deductions: one slip per period per job.
+  //   expected_minor is what should come; actual_received_minor,
+  //   received_on, account and the linked income transaction are
+  //   filled only when the money really arrives (CHECKs keep
+  //   expected/received honest). Deductions itemise the slip.
+  //
+  // home_entries / home_budgets: barir hishab, the home (BDT) book.
+  //   It is its own book: amounts here never mix with QAR account
+  //   balances. An income entry may link to the remittance that
+  //   brought the money (UNIQUE: one remittance, one home entry),
+  //   so sent-home money is counted once on each side.
+  //
+  // All links ON DELETE RESTRICT; dates must be REAL calendar
+  // dates; periods must be real months. Money is integer minor
+  // units everywhere, balances/totals are calculated, never stored
+  // (the reconciliation snapshot numbers are the one deliberate
+  // exception: they record what was counted and what the app said
+  // THAT day, which cannot be recalculated later).
+  //
+  // SAFETY: existing transactions are copied aside, the table is
+  // recreated, and every row is copied back with the SAME id, so
+  // remittances, work receipts, recurring months and loans keep
+  // pointing at the right transaction. defer_foreign_keys lets the
+  // table be dropped for a moment; SQLite re-checks every link when
+  // the migration finishes. If anything fails, the whole migration
+  // is rolled back and your data stays as it was.
+  // ---------------------------------------------------------------------
+  static const Migration _v12 = Migration(
+    version: 12,
+    description:
+        'Five modules foundation: Cash milano adjustments, documents, '
+        'bills, salary slips, barir hishab tables',
+    statements: [
+      '''
+PRAGMA defer_foreign_keys = ON
+''',
+      '''
+CREATE TABLE transactions_v11_backup AS SELECT * FROM transactions
+''',
+      '''
+DROP TABLE transactions
+''',
+      '''
+CREATE TABLE transactions (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  type          TEXT    NOT NULL CHECK (
+    type IN ('income', 'expense', 'transfer', 'loan_out', 'loan_in',
+             'adjustment_in', 'adjustment_out')
+  ),
+  amount_minor  INTEGER NOT NULL CHECK (amount_minor > 0),
+  account_id    INTEGER NOT NULL REFERENCES accounts (id) ON DELETE RESTRICT,
+  to_account_id INTEGER REFERENCES accounts (id) ON DELETE RESTRICT,
+  category_id   INTEGER REFERENCES categories (id) ON DELETE RESTRICT,
+  occurred_on   TEXT    NOT NULL,
+  note          TEXT,
+  created_at    TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  updated_at    TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  CHECK (
+    (type = 'transfer'
+       AND to_account_id IS NOT NULL
+       AND to_account_id <> account_id
+       AND category_id IS NULL)
+    OR
+    (type IN ('income', 'expense')
+       AND to_account_id IS NULL
+       AND category_id IS NOT NULL)
+    OR
+    (type IN ('loan_out', 'loan_in', 'adjustment_in', 'adjustment_out')
+       AND to_account_id IS NULL
+       AND category_id IS NULL)
+  )
+)
+''',
+      '''
+INSERT INTO transactions
+  (id, type, amount_minor, account_id, to_account_id, category_id,
+   occurred_on, note, created_at, updated_at)
+SELECT
+  id, type, amount_minor, account_id, to_account_id, category_id,
+  occurred_on, note, created_at, updated_at
+FROM transactions_v11_backup
+''',
+      '''
+DROP TABLE transactions_v11_backup
+''',
+      'CREATE INDEX idx_transactions_date ON transactions (occurred_on)',
+      'CREATE INDEX idx_transactions_account ON transactions (account_id)',
+      'CREATE INDEX idx_transactions_to_account ON transactions (to_account_id)',
+      'CREATE INDEX idx_transactions_category ON transactions (category_id)',
+      'CREATE INDEX idx_transactions_type_date ON transactions (type, occurred_on)',
+      '''
+CREATE TABLE cash_reconciliations (
+  id                INTEGER PRIMARY KEY AUTOINCREMENT,
+  account_id        INTEGER NOT NULL REFERENCES accounts (id) ON DELETE RESTRICT,
+  counted_minor     INTEGER NOT NULL CHECK (counted_minor >= 0),
+  app_balance_minor INTEGER NOT NULL,
+  difference_minor  INTEGER NOT NULL,
+  adjusted          INTEGER NOT NULL DEFAULT 0 CHECK (adjusted IN (0, 1)),
+  transaction_id    INTEGER UNIQUE
+                    REFERENCES transactions (id) ON DELETE RESTRICT,
+  reason            TEXT,
+  reconciled_on     TEXT    NOT NULL CHECK (
+    reconciled_on GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+    AND date(reconciled_on) IS NOT NULL
+    AND date(reconciled_on) = reconciled_on
+  ),
+  created_at        TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  updated_at        TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  CHECK (difference_minor = counted_minor - app_balance_minor),
+  CHECK (
+    (adjusted = 1 AND transaction_id IS NOT NULL AND difference_minor <> 0
+       AND reason IS NOT NULL AND length(trim(reason)) > 0)
+    OR
+    (adjusted = 0 AND transaction_id IS NULL)
+  )
+)
+''',
+      'CREATE INDEX idx_cash_reconciliations_account '
+          'ON cash_reconciliations (account_id)',
+      'CREATE INDEX idx_cash_reconciliations_date '
+          'ON cash_reconciliations (reconciled_on)',
+      '''
+CREATE TABLE documents (
+  id               INTEGER PRIMARY KEY AUTOINCREMENT,
+  title            TEXT    NOT NULL CHECK (length(trim(title)) > 0),
+  type_code        TEXT    NOT NULL CHECK (length(trim(type_code)) > 0),
+  type_label       TEXT,
+  holder_name      TEXT    NOT NULL,
+  document_number  TEXT,
+  issued_on        TEXT    CHECK (
+    issued_on IS NULL
+    OR (issued_on GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+        AND date(issued_on) IS NOT NULL
+        AND date(issued_on) = issued_on)
+  ),
+  expiry_on        TEXT    CHECK (
+    expiry_on IS NULL
+    OR (expiry_on GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+        AND date(expiry_on) IS NOT NULL
+        AND date(expiry_on) = expiry_on)
+  ),
+  remind_days_before INTEGER NOT NULL DEFAULT 30 CHECK (
+    remind_days_before >= 0 AND remind_days_before <= 365
+  ),
+  note             TEXT,
+  created_at       TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  updated_at       TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  CHECK (
+    issued_on IS NULL OR expiry_on IS NULL OR expiry_on >= issued_on
+  )
+)
+''',
+      'CREATE INDEX idx_documents_expiry ON documents (expiry_on)',
+      'CREATE INDEX idx_documents_type ON documents (type_code)',
+      '''
+CREATE TABLE document_renewals (
+  id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+  document_id        INTEGER NOT NULL REFERENCES documents (id) ON DELETE RESTRICT,
+  previous_expiry_on TEXT    CHECK (
+    previous_expiry_on IS NULL
+    OR (previous_expiry_on GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+        AND date(previous_expiry_on) IS NOT NULL
+        AND date(previous_expiry_on) = previous_expiry_on)
+  ),
+  new_expiry_on      TEXT    NOT NULL CHECK (
+    new_expiry_on GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+    AND date(new_expiry_on) IS NOT NULL
+    AND date(new_expiry_on) = new_expiry_on
+  ),
+  renewed_on         TEXT    NOT NULL CHECK (
+    renewed_on GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+    AND date(renewed_on) IS NOT NULL
+    AND date(renewed_on) = renewed_on
+  ),
+  note               TEXT,
+  created_at         TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+)
+''',
+      'CREATE INDEX idx_document_renewals_document '
+          'ON document_renewals (document_id)',
+      '''
+CREATE TABLE bills (
+  id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+  name               TEXT    NOT NULL CHECK (length(trim(name)) > 0),
+  amount_minor       INTEGER CHECK (amount_minor IS NULL OR amount_minor > 0),
+  is_variable        INTEGER NOT NULL DEFAULT 0 CHECK (is_variable IN (0, 1)),
+  account_id         INTEGER NOT NULL REFERENCES accounts (id) ON DELETE RESTRICT,
+  category_id        INTEGER NOT NULL REFERENCES categories (id) ON DELETE RESTRICT,
+  frequency          TEXT    NOT NULL CHECK (
+    frequency IN ('monthly', 'weekly', 'yearly')
+  ),
+  anchor_date        TEXT    NOT NULL CHECK (
+    anchor_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+    AND date(anchor_date) IS NOT NULL
+    AND date(anchor_date) = anchor_date
+  ),
+  remind_days_before INTEGER NOT NULL DEFAULT 3 CHECK (
+    remind_days_before >= 0 AND remind_days_before <= 30
+  ),
+  is_active          INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+  note               TEXT,
+  created_at         TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  updated_at         TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  CHECK (is_variable = 1 OR amount_minor IS NOT NULL)
+)
+''',
+      'CREATE INDEX idx_bills_account ON bills (account_id)',
+      'CREATE INDEX idx_bills_category ON bills (category_id)',
+      'CREATE INDEX idx_bills_active ON bills (is_active)',
+      '''
+CREATE TABLE bill_payments (
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  bill_id        INTEGER NOT NULL REFERENCES bills (id) ON DELETE RESTRICT,
+  period_key     TEXT    NOT NULL CHECK (length(trim(period_key)) > 0),
+  due_on         TEXT    NOT NULL CHECK (
+    due_on GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+    AND date(due_on) IS NOT NULL
+    AND date(due_on) = due_on
+  ),
+  amount_minor   INTEGER NOT NULL CHECK (amount_minor > 0),
+  account_id     INTEGER NOT NULL REFERENCES accounts (id) ON DELETE RESTRICT,
+  transaction_id INTEGER NOT NULL UNIQUE
+                 REFERENCES transactions (id) ON DELETE RESTRICT,
+  paid_on        TEXT    NOT NULL CHECK (
+    paid_on GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+    AND date(paid_on) IS NOT NULL
+    AND date(paid_on) = paid_on
+  ),
+  note           TEXT,
+  created_at     TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  updated_at     TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  UNIQUE (bill_id, period_key)
+)
+''',
+      'CREATE INDEX idx_bill_payments_bill ON bill_payments (bill_id)',
+      'CREATE INDEX idx_bill_payments_account ON bill_payments (account_id)',
+      'CREATE INDEX idx_bill_payments_due_on ON bill_payments (due_on)',
+      '''
+CREATE TABLE salary_slips (
+  id                    INTEGER PRIMARY KEY AUTOINCREMENT,
+  period                TEXT    NOT NULL CHECK (
+    (period GLOB '[0-9][0-9][0-9][0-9]-0[1-9]' OR period GLOB '[0-9][0-9][0-9][0-9]-1[0-2]')
+    AND CAST(substr(period, 1, 4) AS INTEGER) BETWEEN 2000 AND 2100
+  ),
+  job_id                INTEGER REFERENCES work_jobs (id) ON DELETE RESTRICT,
+  employer_name         TEXT    NOT NULL CHECK (length(trim(employer_name)) > 0),
+  expected_minor        INTEGER NOT NULL CHECK (expected_minor >= 0),
+  actual_received_minor INTEGER CHECK (
+    actual_received_minor IS NULL OR actual_received_minor >= 0
+  ),
+  received_on           TEXT    CHECK (
+    received_on IS NULL
+    OR (received_on GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+        AND date(received_on) IS NOT NULL
+        AND date(received_on) = received_on)
+  ),
+  account_id            INTEGER REFERENCES accounts (id) ON DELETE RESTRICT,
+  transaction_id        INTEGER UNIQUE
+                        REFERENCES transactions (id) ON DELETE RESTRICT,
+  status                TEXT    NOT NULL DEFAULT 'expected' CHECK (
+    status IN ('expected', 'received')
+  ),
+  note                  TEXT,
+  created_at            TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  updated_at            TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  UNIQUE (period, job_id),
+  CHECK (
+    (status = 'received'
+       AND actual_received_minor IS NOT NULL
+       AND received_on IS NOT NULL)
+    OR
+    (status = 'expected'
+       AND actual_received_minor IS NULL
+       AND received_on IS NULL
+       AND transaction_id IS NULL)
+  ),
+  CHECK (
+    transaction_id IS NULL
+    OR (account_id IS NOT NULL AND status = 'received')
+  )
+)
+''',
+      'CREATE INDEX idx_salary_slips_period ON salary_slips (period)',
+      'CREATE INDEX idx_salary_slips_job ON salary_slips (job_id)',
+      'CREATE INDEX idx_salary_slips_account ON salary_slips (account_id)',
+      '''
+CREATE TABLE salary_deductions (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  slip_id      INTEGER NOT NULL REFERENCES salary_slips (id) ON DELETE RESTRICT,
+  name         TEXT    NOT NULL CHECK (length(trim(name)) > 0),
+  amount_minor INTEGER NOT NULL CHECK (amount_minor > 0),
+  sort_order   INTEGER NOT NULL DEFAULT 0,
+  created_at   TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  updated_at   TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+)
+''',
+      'CREATE INDEX idx_salary_deductions_slip ON salary_deductions (slip_id)',
+      '''
+CREATE TABLE home_entries (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  kind          TEXT    NOT NULL CHECK (kind IN ('income', 'expense', 'opening')),
+  category_code TEXT    NOT NULL CHECK (length(trim(category_code)) > 0),
+  member_name   TEXT    NOT NULL,
+  amount_minor  INTEGER NOT NULL CHECK (amount_minor > 0),
+  occurred_on   TEXT    NOT NULL CHECK (
+    occurred_on GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+    AND date(occurred_on) IS NOT NULL
+    AND date(occurred_on) = occurred_on
+  ),
+  note          TEXT,
+  remittance_id INTEGER UNIQUE REFERENCES remittances (id) ON DELETE RESTRICT,
+  created_at    TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  updated_at    TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  CHECK (remittance_id IS NULL OR kind = 'income')
+)
+''',
+      'CREATE INDEX idx_home_entries_occurred_on ON home_entries (occurred_on)',
+      'CREATE INDEX idx_home_entries_kind_date '
+          'ON home_entries (kind, occurred_on)',
+      '''
+CREATE TABLE home_budgets (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  category_code TEXT    NOT NULL CHECK (length(trim(category_code)) > 0),
+  month         TEXT    NOT NULL CHECK (
+    (month GLOB '[0-9][0-9][0-9][0-9]-0[1-9]' OR month GLOB '[0-9][0-9][0-9][0-9]-1[0-2]')
+    AND CAST(substr(month, 1, 4) AS INTEGER) BETWEEN 2000 AND 2100
+  ),
+  amount_minor  INTEGER NOT NULL CHECK (amount_minor > 0),
+  created_at    TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  updated_at    TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  UNIQUE (category_code, month)
+)
+''',
+      'CREATE INDEX idx_home_budgets_month ON home_budgets (month)',
     ],
   );
 }

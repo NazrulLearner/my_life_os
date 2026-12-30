@@ -20,6 +20,16 @@ class InvalidRemittanceException implements Exception {
 /// dated the sent date). Add, edit and delete always change both rows
 /// in ONE database transaction, so the remittance record and the
 /// account balance can never disagree.
+///
+/// Barir hishab link: when this remittance was added to the
+/// home (BDT) book, that home entry mirrors amount received,
+/// receiver and entry date (received, else sent). Editing the
+/// remittance — or marking it received/sent — updates the home
+/// entry in the SAME transaction, so the home book can never
+/// silently drift from the remittance (backup restore refuses
+/// a mismatch). The one edit refused while linked is moving
+/// the entry date into the future: home money has already
+/// moved. Remove the entry from Barir hishab first, then edit.
 class RemittanceRepository {
   RemittanceRepository(this._appDatabase);
 
@@ -217,6 +227,15 @@ ORDER BY last_sent DESC, receiver_name
           'This remittance no longer exists. Refresh the list and try again.',
         );
       }
+      // Keep a linked barir hishab entry mirroring this
+      // remittance (amount / receiver / date), same transaction.
+      await _syncLinkedHomeEntry(
+        txn,
+        remittanceId: id,
+        amountReceivedMinor: amountReceivedMinor,
+        receiverName: clean.receiver,
+        entryDate: clean.receivedOn ?? sentOn,
+      );
     });
   }
 
@@ -232,7 +251,7 @@ ORDER BY last_sent DESC, receiver_name
     await db.transaction((txn) async {
       final rows = await txn.query(
         'remittances',
-        columns: ['sent_on'],
+        columns: ['sent_on', 'receiver_name', 'amount_received_minor'],
         where: 'id = ?',
         whereArgs: [id],
       );
@@ -265,7 +284,55 @@ ORDER BY last_sent DESC, receiver_name
         where: 'id = ?',
         whereArgs: [id],
       );
+      // The home entry's date is received (else sent), so a
+      // status change moves it too — same transaction.
+      await _syncLinkedHomeEntry(
+        txn,
+        remittanceId: id,
+        amountReceivedMinor: rows.first['amount_received_minor'] as int,
+        receiverName: rows.first['receiver_name'] as String,
+        entryDate: cleanReceivedOn ?? (rows.first['sent_on'] as String),
+      );
     });
+  }
+
+  /// Updates the barir hishab entry linked to this remittance,
+  /// if any, so it keeps mirroring amount received, receiver
+  /// and entry date. A future entry date is refused while
+  /// linked (home money has already moved); the whole edit
+  /// rolls back, so nothing is left half-changed.
+  Future<void> _syncLinkedHomeEntry(
+    Transaction txn, {
+    required int remittanceId,
+    required int amountReceivedMinor,
+    required String receiverName,
+    required String entryDate,
+  }) async {
+    final linked = await txn.query(
+      'home_entries',
+      columns: ['id'],
+      where: 'remittance_id = ?',
+      whereArgs: [remittanceId],
+    );
+    if (linked.isEmpty) return;
+    if (entryDate.compareTo(AppDates.today()) > 0) {
+      throw const InvalidRemittanceException(
+        'This remittance is in Barir hishab, and home entries '
+        'cannot be dated in the future. Remove it from Barir '
+        'hishab first, or choose a date up to today.',
+      );
+    }
+    await txn.update(
+      'home_entries',
+      {
+        'amount_minor': amountReceivedMinor,
+        'member_name': CategoryName.clean(receiverName),
+        'occurred_on': entryDate,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      },
+      where: 'remittance_id = ?',
+      whereArgs: [remittanceId],
+    );
   }
 
   /// Deletes a remittance AND its expense transaction, in one
@@ -284,8 +351,15 @@ ORDER BY last_sent DESC, receiver_name
           'This remittance no longer exists. Refresh the list and try again.',
         );
       }
-      // Remittance first: it links to the transaction, and the link is
-      // ON DELETE RESTRICT, so the transaction cannot go first.
+      // A barir hishab entry linked to this remittance goes first
+      // (it points at the remittance), then the remittance: it
+      // links to the transaction, and the link is ON DELETE
+      // RESTRICT, so the transaction cannot go first.
+      await txn.delete(
+        'home_entries',
+        where: 'remittance_id = ?',
+        whereArgs: [id],
+      );
       await txn.delete('remittances', where: 'id = ?', whereArgs: [id]);
       final transactionId = rows.first['transaction_id'] as int?;
       if (transactionId != null) {

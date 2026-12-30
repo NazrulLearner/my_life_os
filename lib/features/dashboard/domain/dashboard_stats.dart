@@ -144,7 +144,10 @@ class DashboardStats {
         case TransactionType.transfer:
         case TransactionType.loanOut:
         case TransactionType.loanIn:
-          // Transfers and Dena-Paona movements are not income/expense.
+        case TransactionType.adjustmentIn:
+        case TransactionType.adjustmentOut:
+          // Transfers, Dena-Paona and Cash milano movements are
+          // not income/expense.
           break;
       }
     }

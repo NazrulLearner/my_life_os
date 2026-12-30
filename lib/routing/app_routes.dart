@@ -55,6 +55,26 @@ class AppRoutes {
   static const String loanDetail = '/finance/dena-paona/loan';
   static const String loanForm = '/finance/dena-paona/form';
 
+  /// Cash milano: count cash per account, record or adjust.
+  static const String cashMilano = '/finance/cash-milano';
+
+  /// Barir hishab: the separate home (BDT) book, month by
+  /// month, and its add / edit entry form.
+  static const String barirHishab = '/finance/barir-hishab';
+  static const String homeEntryForm = '/finance/barir-hishab/form';
+
+  /// Bill calendar: dues by month, one bill's detail with its
+  /// payment history, and the add / edit bill form.
+  static const String bills = '/finance/bill-calendar';
+  static const String billDetail = '/finance/bill-calendar/bill';
+  static const String billForm = '/finance/bill-calendar/form';
+
+  /// Documents: QID/passport expiry tracker, one document's
+  /// detail with renewal history, and the add / edit form.
+  static const String documents = '/more/documents';
+  static const String documentDetail = '/more/documents/document';
+  static const String documentForm = '/more/documents/form';
+
   /// Rename / add the categories of one type (Income or Expense).
   static const String categoryManage = '/finance/categories';
 
@@ -76,4 +96,9 @@ class AppRoutes {
 
   /// Duty-slip export: choose job, month and a named format.
   static const String workSlipExport = '/work/slip-export';
+
+  /// Salary slips: history by year, one slip's detail, add/edit form.
+  static const String salarySlips = '/work/salary-slips';
+  static const String salarySlipDetail = '/work/salary-slips/slip';
+  static const String salarySlipForm = '/work/salary-slips/form';
 }

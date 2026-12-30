@@ -103,6 +103,15 @@ List<String> _impactLinesBn(DeleteImpact impact) {
     if (impact.remittances > 0) '${impact.remittances}টি রেমিট্যান্স',
     if (impact.workReceipts > 0) '${impact.workReceipts}টি কাজের পেমেন্ট',
     if (impact.recurringRules > 0) '${impact.recurringRules}টি রিকারিং নিয়ম',
+    if (impact.loans > 0) '${impact.loans}টি দেনা-পাওনা',
+    if (impact.loanPayments > 0) '${impact.loanPayments}টি দেনা-পাওনার কিস্তি',
+    if (impact.cashReconciliations > 0)
+      '${impact.cashReconciliations}টি ক্যাশ মিলানো রেকর্ড',
+    if (impact.bills > 0) '${impact.bills}টি বিল',
+    if (impact.billPayments > 0) '${impact.billPayments}টি বিলের পেমেন্ট',
+    if (impact.salarySlips > 0) '${impact.salarySlips}টি বেতনের স্লিপ',
+    if (impact.salaryDeductions > 0) '${impact.salaryDeductions}টি বেতন কাটা',
+    if (impact.homeEntries > 0) '${impact.homeEntries}টি বাড়ির হিসাব',
   ];
   if (parts.isEmpty) return const [];
   return ['এর সঙ্গে ${parts.join(', ')}-ও মুছে যাবে।'];

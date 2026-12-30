@@ -108,6 +108,23 @@ class BackupFile {
     // table and restores with both empty.
     'loans',
     'loan_payments',
+    // Five-modules tables (schema v12), each after what it links to:
+    // a cash reconciliation links to its account and adjustment
+    // transaction; a document renewal to its document; a bill to an
+    // account and category, its payments to the bill, an account
+    // and their expense; a salary slip to a job, an account and its
+    // income, its deductions to the slip; a home entry may link to
+    // the remittance that brought the money. A backup made before
+    // schema v12 has none of these and restores with them empty.
+    'cash_reconciliations',
+    'documents',
+    'document_renewals',
+    'bills',
+    'bill_payments',
+    'salary_slips',
+    'salary_deductions',
+    'home_entries',
+    'home_budgets',
   ];
 
   /// Tables every real backup must contain. They have existed since
@@ -310,6 +327,114 @@ class BackupFile {
       'created_at',
       'updated_at',
     ],
+    'cash_reconciliations': [
+      'id',
+      'account_id',
+      'counted_minor',
+      'app_balance_minor',
+      'difference_minor',
+      'adjusted',
+      'transaction_id',
+      'reason',
+      'reconciled_on',
+      'created_at',
+      'updated_at',
+    ],
+    'documents': [
+      'id',
+      'title',
+      'type_code',
+      'type_label',
+      'holder_name',
+      'document_number',
+      'issued_on',
+      'expiry_on',
+      'remind_days_before',
+      'note',
+      'created_at',
+      'updated_at',
+    ],
+    'document_renewals': [
+      'id',
+      'document_id',
+      'previous_expiry_on',
+      'new_expiry_on',
+      'renewed_on',
+      'note',
+      'created_at',
+    ],
+    'bills': [
+      'id',
+      'name',
+      'amount_minor',
+      'is_variable',
+      'account_id',
+      'category_id',
+      'frequency',
+      'anchor_date',
+      'remind_days_before',
+      'is_active',
+      'note',
+      'created_at',
+      'updated_at',
+    ],
+    'bill_payments': [
+      'id',
+      'bill_id',
+      'period_key',
+      'due_on',
+      'amount_minor',
+      'account_id',
+      'transaction_id',
+      'paid_on',
+      'note',
+      'created_at',
+      'updated_at',
+    ],
+    'salary_slips': [
+      'id',
+      'period',
+      'job_id',
+      'employer_name',
+      'expected_minor',
+      'actual_received_minor',
+      'received_on',
+      'account_id',
+      'transaction_id',
+      'status',
+      'note',
+      'created_at',
+      'updated_at',
+    ],
+    'salary_deductions': [
+      'id',
+      'slip_id',
+      'name',
+      'amount_minor',
+      'sort_order',
+      'created_at',
+      'updated_at',
+    ],
+    'home_entries': [
+      'id',
+      'kind',
+      'category_code',
+      'member_name',
+      'amount_minor',
+      'occurred_on',
+      'note',
+      'remittance_id',
+      'created_at',
+      'updated_at',
+    ],
+    'home_budgets': [
+      'id',
+      'category_code',
+      'month',
+      'amount_minor',
+      'created_at',
+      'updated_at',
+    ],
   };
 
   /// `my_life_os_backup_20261220_063015.json` for the given moment
@@ -467,6 +592,17 @@ class BackupFile {
       8: ['recurring_rules', 'recurring_occurrences'],
       9: ['work_jobs'],
       11: ['loans', 'loan_payments'],
+      12: [
+        'cash_reconciliations',
+        'documents',
+        'document_renewals',
+        'bills',
+        'bill_payments',
+        'salary_slips',
+        'salary_deductions',
+        'home_entries',
+        'home_budgets',
+      ],
     };
     for (final entry in tablesBySchemaVersion.entries) {
       if (schemaVersion < entry.key) continue;
@@ -631,6 +767,8 @@ class BackupFile {
           'transfer',
           'loan_out',
           'loan_in',
+          'adjustment_in',
+          'adjustment_out',
         });
         _int(table, row, 'amount_minor', min: 1);
         _int(table, row, 'account_id', min: 1);
@@ -644,8 +782,12 @@ class BackupFile {
               row['category_id'] != null) {
             _damaged(table, 'type');
           }
-        } else if (type == 'loan_out' || type == 'loan_in') {
-          // Dena-Paona movements have no category and no destination.
+        } else if (type == 'loan_out' ||
+            type == 'loan_in' ||
+            type == 'adjustment_in' ||
+            type == 'adjustment_out') {
+          // Dena-Paona and Cash milano movements have no category
+          // and no destination.
           if (row['to_account_id'] != null || row['category_id'] != null) {
             _damaged(table, 'type');
           }
@@ -918,6 +1060,160 @@ class BackupFile {
         _int(table, row, 'transaction_id', min: 1);
         _date(table, row, 'paid_on');
         _optionalText(table, row, 'note');
+        _timestamps(table, row);
+      case 'cash_reconciliations':
+        _int(table, row, 'account_id', min: 1);
+        final counted = _int(table, row, 'counted_minor', min: 0);
+        final appBalance = _int(table, row, 'app_balance_minor');
+        final difference = _int(table, row, 'difference_minor');
+        // The three snapshot numbers must agree, or the record of
+        // what was counted (and adjusted) cannot be trusted.
+        if (difference != counted - appBalance) {
+          _damaged(table, 'difference_minor');
+        }
+        _flag(table, row, 'adjusted');
+        _optionalInt(table, row, 'transaction_id', min: 1);
+        _optionalText(table, row, 'reason');
+        if (row['adjusted'] == 1) {
+          // An adjustment always links its one transaction, the
+          // difference is never zero, and a reason is required.
+          final reason = row['reason'];
+          if (row['transaction_id'] == null ||
+              difference == 0 ||
+              reason is! String ||
+              reason.trim().isEmpty) {
+            _damaged(table, 'adjusted');
+          }
+        } else if (row['transaction_id'] != null) {
+          _damaged(table, 'transaction_id');
+        }
+        _date(table, row, 'reconciled_on');
+        _timestamps(table, row);
+      case 'documents':
+        _text(table, row, 'title', nonEmpty: true);
+        _text(table, row, 'type_code', nonEmpty: true);
+        _optionalText(table, row, 'type_label');
+        _text(table, row, 'holder_name');
+        _optionalText(table, row, 'document_number');
+        _optionalDate(table, row, 'issued_on');
+        _optionalDate(table, row, 'expiry_on');
+        final issuedOn = row['issued_on'];
+        final expiryOn = row['expiry_on'];
+        if (issuedOn is String &&
+            expiryOn is String &&
+            expiryOn.compareTo(issuedOn) < 0) {
+          _damaged(table, 'expiry_on');
+        }
+        final remind = _int(table, row, 'remind_days_before', min: 0);
+        if (remind > 365) _damaged(table, 'remind_days_before');
+        _optionalText(table, row, 'note');
+        _timestamps(table, row);
+      case 'document_renewals':
+        _int(table, row, 'document_id', min: 1);
+        _optionalDate(table, row, 'previous_expiry_on');
+        _date(table, row, 'new_expiry_on');
+        _date(table, row, 'renewed_on');
+        _optionalText(table, row, 'note');
+        _optionalTimestamp(table, row, 'created_at', required: true);
+      case 'bills':
+        _text(table, row, 'name', nonEmpty: true);
+        _optionalInt(table, row, 'amount_minor', min: 1);
+        _flag(table, row, 'is_variable');
+        // A fixed bill must name its amount; only a variable bill
+        // may leave it unknown.
+        if (row['is_variable'] == 0 && row['amount_minor'] == null) {
+          _damaged(table, 'amount_minor');
+        }
+        _int(table, row, 'account_id', min: 1);
+        _int(table, row, 'category_id', min: 1);
+        _oneOf(table, row, 'frequency', const {'monthly', 'weekly', 'yearly'});
+        _date(table, row, 'anchor_date');
+        final remind = _int(table, row, 'remind_days_before', min: 0);
+        if (remind > 30) _damaged(table, 'remind_days_before');
+        _flag(table, row, 'is_active');
+        _optionalText(table, row, 'note');
+        _timestamps(table, row);
+      case 'bill_payments':
+        _int(table, row, 'bill_id', min: 1);
+        final periodKey = _text(table, row, 'period_key', nonEmpty: true);
+        // Monthly 'YYYY-MM', yearly 'YYYY', weekly the due date.
+        // Which one fits is cross-checked against the bill on
+        // restore; here the shape itself must be one of the three.
+        final periodOk =
+            RegExp(r'^\d{4}-(0[1-9]|1[0-2])$').hasMatch(periodKey) ||
+            RegExp(r'^\d{4}$').hasMatch(periodKey) ||
+            _isRealDate(periodKey);
+        if (!periodOk) _damaged(table, 'period_key');
+        _date(table, row, 'due_on');
+        _int(table, row, 'amount_minor', min: 1);
+        _int(table, row, 'account_id', min: 1);
+        _int(table, row, 'transaction_id', min: 1);
+        _date(table, row, 'paid_on');
+        _optionalText(table, row, 'note');
+        _timestamps(table, row);
+      case 'salary_slips':
+        final period = _text(table, row, 'period');
+        if (!RegExp(r'^\d{4}-(0[1-9]|1[0-2])$').hasMatch(period)) {
+          _damaged(table, 'period');
+        }
+        _optionalInt(table, row, 'job_id', min: 1);
+        _text(table, row, 'employer_name', nonEmpty: true);
+        _int(table, row, 'expected_minor', min: 0);
+        _optionalInt(table, row, 'actual_received_minor', min: 0);
+        _optionalDate(table, row, 'received_on');
+        _optionalInt(table, row, 'account_id', min: 1);
+        _optionalInt(table, row, 'transaction_id', min: 1);
+        final status = _oneOf(table, row, 'status', const {
+          'expected',
+          'received',
+        });
+        // Expected and received must be honest: received names the
+        // actual amount and date; expected has neither, and no
+        // income transaction. A linked income needs its account.
+        if (status == 'received') {
+          if (row['actual_received_minor'] == null ||
+              row['received_on'] == null) {
+            _damaged(table, 'status');
+          }
+        } else if (row['actual_received_minor'] != null ||
+            row['received_on'] != null ||
+            row['transaction_id'] != null) {
+          _damaged(table, 'status');
+        }
+        if (row['transaction_id'] != null && row['account_id'] == null) {
+          _damaged(table, 'account_id');
+        }
+        _optionalText(table, row, 'note');
+        _timestamps(table, row);
+      case 'salary_deductions':
+        _int(table, row, 'slip_id', min: 1);
+        _text(table, row, 'name', nonEmpty: true);
+        _int(table, row, 'amount_minor', min: 1);
+        _int(table, row, 'sort_order');
+        _timestamps(table, row);
+      case 'home_entries':
+        final kind = _oneOf(table, row, 'kind', const {
+          'income',
+          'expense',
+          'opening',
+        });
+        _text(table, row, 'category_code', nonEmpty: true);
+        _text(table, row, 'member_name');
+        _int(table, row, 'amount_minor', min: 1);
+        _date(table, row, 'occurred_on');
+        _optionalText(table, row, 'note');
+        _optionalInt(table, row, 'remittance_id', min: 1);
+        if (row['remittance_id'] != null && kind != 'income') {
+          _damaged(table, 'remittance_id');
+        }
+        _timestamps(table, row);
+      case 'home_budgets':
+        _text(table, row, 'category_code', nonEmpty: true);
+        final month = _text(table, row, 'month');
+        if (!RegExp(r'^\d{4}-(0[1-9]|1[0-2])$').hasMatch(month)) {
+          _damaged(table, 'month');
+        }
+        _int(table, row, 'amount_minor', min: 1);
         _timestamps(table, row);
     }
   }

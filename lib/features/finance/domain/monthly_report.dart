@@ -234,7 +234,9 @@ class MonthlyReport {
           case TransactionType.transfer:
           case TransactionType.loanOut:
           case TransactionType.loanIn:
-            // Loan money is not income or expense.
+          case TransactionType.adjustmentIn:
+          case TransactionType.adjustmentOut:
+            // Loan and Cash milano money is not income or expense.
             break;
         }
       }

@@ -57,8 +57,10 @@ class AccountRepository {
   ///   transfer -> subtracts from account_id, adds to to_account_id
   ///   loan_out -> subtracts (lent, or a dena repaid)
   ///   loan_in  -> adds (borrowed, or a paona received back)
-  /// Loan movements move the balance but are never income/expense,
-  /// so reports never count them.
+  ///   adjustment_out -> subtracts (counted cash was less)
+  ///   adjustment_in  -> adds (counted cash was more)
+  /// Loan and adjustment movements move the balance but are never
+  /// income/expense, so reports never count them.
   /// Nothing is saved: it is calculated every time, so it cannot go wrong.
   ///
   /// Only transactions dated today or earlier count (`occurred_on <= ?`).
@@ -77,6 +79,8 @@ SELECT a.id,
          WHEN t.type = 'transfer' AND t.to_account_id = a.id THEN  t.amount_minor
          WHEN t.type = 'loan_out' AND t.account_id    = a.id THEN -t.amount_minor
          WHEN t.type = 'loan_in'  AND t.account_id    = a.id THEN  t.amount_minor
+         WHEN t.type = 'adjustment_out' AND t.account_id = a.id THEN -t.amount_minor
+         WHEN t.type = 'adjustment_in'  AND t.account_id = a.id THEN  t.amount_minor
          ELSE 0 END), 0) AS balance_minor,
        COALESCE((SELECT SUM(s.amount_minor)
                  FROM savings_allocations s
@@ -137,6 +141,8 @@ SELECT a.is_archived,
            WHEN t.type = 'transfer' AND t.to_account_id = a.id THEN  t.amount_minor
            WHEN t.type = 'loan_out' AND t.account_id    = a.id THEN -t.amount_minor
            WHEN t.type = 'loan_in'  AND t.account_id    = a.id THEN  t.amount_minor
+           WHEN t.type = 'adjustment_out' AND t.account_id = a.id THEN -t.amount_minor
+           WHEN t.type = 'adjustment_in'  AND t.account_id = a.id THEN  t.amount_minor
            ELSE 0 END)
          FROM transactions t
          WHERE (t.account_id = a.id OR t.to_account_id = a.id)
@@ -280,9 +286,46 @@ WHERE a.id = ?
         (SELECT COUNT(*) FROM loan_payments
           WHERE account_id = ?
              OR loan_id IN (SELECT id FROM loans WHERE account_id = ?))
-          AS loan_payments
+          AS loan_payments,
+        (SELECT COUNT(*) FROM cash_reconciliations
+          WHERE account_id = ?
+             OR transaction_id IN (SELECT id FROM transactions
+               WHERE account_id = ? OR to_account_id = ?))
+          AS cash_reconciliations,
+        (SELECT COUNT(*) FROM bills WHERE account_id = ?) AS bills,
+        (SELECT COUNT(*) FROM bill_payments
+          WHERE account_id = ?
+             OR bill_id IN (SELECT id FROM bills WHERE account_id = ?)
+             OR transaction_id IN (SELECT id FROM transactions
+               WHERE account_id = ? OR to_account_id = ?))
+          AS bill_payments,
+        (SELECT COUNT(*) FROM salary_slips
+          WHERE account_id = ?
+             OR transaction_id IN (SELECT id FROM transactions
+               WHERE account_id = ? OR to_account_id = ?))
+          AS salary_slips,
+        (SELECT COUNT(*) FROM salary_deductions
+          WHERE slip_id IN (SELECT id FROM salary_slips
+            WHERE account_id = ?
+               OR transaction_id IN (SELECT id FROM transactions
+                 WHERE account_id = ? OR to_account_id = ?)))
+          AS salary_deductions,
+        (SELECT COUNT(*) FROM home_entries
+          WHERE remittance_id IN (SELECT id FROM remittances
+            WHERE account_id = ?
+               OR transaction_id IN (SELECT id FROM transactions
+                 WHERE account_id = ? OR to_account_id = ?)))
+          AS home_entries
       ''',
-      [id, id, id, id, id, id, id, id, id],
+      [
+        id, id, id, id, id, id, id, id, id, // up to loan_payments
+        id, id, id, // cash_reconciliations
+        id, // bills
+        id, id, id, id, // bill_payments
+        id, id, id, // salary_slips
+        id, id, id, // salary_deductions
+        id, id, id, // home_entries
+      ],
     );
     final row = rows.first;
     return DeleteImpact(
@@ -293,6 +336,12 @@ WHERE a.id = ?
       recurringRules: (row['recurring_rules'] as num).toInt(),
       loans: (row['loans'] as num).toInt(),
       loanPayments: (row['loan_payments'] as num).toInt(),
+      cashReconciliations: (row['cash_reconciliations'] as num).toInt(),
+      bills: (row['bills'] as num).toInt(),
+      billPayments: (row['bill_payments'] as num).toInt(),
+      salarySlips: (row['salary_slips'] as num).toInt(),
+      salaryDeductions: (row['salary_deductions'] as num).toInt(),
+      homeEntries: (row['home_entries'] as num).toInt(),
     );
   }
 
@@ -307,6 +356,15 @@ WHERE a.id = ?
   Future<void> delete(int id) async {
     final db = await _appDatabase.database;
     await db.transaction((txn) async {
+      // Barir hishab entries linked to remittances that are about
+      // to be deleted go first (they point at those remittances).
+      await txn.rawDelete(
+        'DELETE FROM home_entries WHERE remittance_id IN '
+        '(SELECT id FROM remittances WHERE account_id = ? '
+        'OR transaction_id IN (SELECT id FROM transactions '
+        'WHERE account_id = ? OR to_account_id = ?))',
+        [id, id, id],
+      );
       // Recurring rules that default to this account go too (their
       // months first). A confirmed month of ANOTHER rule whose money
       // landed in this account becomes "skipped": its transaction is
@@ -385,6 +443,70 @@ WHERE a.id = ?
         );
       }
       await txn.delete('loans', where: 'account_id = ?', whereArgs: [id]);
+      // Cash milano records for this account go too; their
+      // adjustment transactions are deleted below with every other
+      // transaction touching this account.
+      await txn.rawDelete(
+        'DELETE FROM cash_reconciliations WHERE account_id = ? '
+        'OR transaction_id IN (SELECT id FROM transactions '
+        'WHERE account_id = ? OR to_account_id = ?)',
+        [id, id, id],
+      );
+      // Bills that pay from this account go with all their
+      // payments; a deleted bill's payment transactions on OTHER
+      // accounts must go here, or those balances would keep
+      // expenses from a deleted bill. Payments from this account
+      // for other bills go too (the bill stays, the period opens
+      // again), like loan payments above.
+      final billPaymentTx = await txn.rawQuery(
+        'SELECT transaction_id FROM bill_payments '
+        'WHERE bill_id IN (SELECT id FROM bills WHERE account_id = ?)',
+        [id],
+      );
+      await txn.rawDelete(
+        'DELETE FROM bill_payments WHERE account_id = ? '
+        'OR bill_id IN (SELECT id FROM bills WHERE account_id = ?) '
+        'OR transaction_id IN (SELECT id FROM transactions '
+        'WHERE account_id = ? OR to_account_id = ?)',
+        [id, id, id, id],
+      );
+      for (final row in billPaymentTx) {
+        await txn.delete(
+          'transactions',
+          where: 'id = ?',
+          whereArgs: [row['transaction_id']],
+        );
+      }
+      await txn.delete('bills', where: 'account_id = ?', whereArgs: [id]);
+      // Salary slips whose money landed here go with their
+      // deductions; a slip transaction on another account (should
+      // not happen) must go too, or that balance would keep
+      // income from a deleted slip.
+      final salaryTx = await txn.rawQuery(
+        'SELECT transaction_id FROM salary_slips '
+        'WHERE account_id = ? AND transaction_id IS NOT NULL',
+        [id],
+      );
+      await txn.rawDelete(
+        'DELETE FROM salary_deductions WHERE slip_id IN '
+        '(SELECT id FROM salary_slips WHERE account_id = ? '
+        'OR transaction_id IN (SELECT id FROM transactions '
+        'WHERE account_id = ? OR to_account_id = ?))',
+        [id, id, id],
+      );
+      await txn.rawDelete(
+        'DELETE FROM salary_slips WHERE account_id = ? '
+        'OR transaction_id IN (SELECT id FROM transactions '
+        'WHERE account_id = ? OR to_account_id = ?)',
+        [id, id, id],
+      );
+      for (final row in salaryTx) {
+        await txn.delete(
+          'transactions',
+          where: 'id = ?',
+          whereArgs: [row['transaction_id']],
+        );
+      }
       await txn.delete(
         'savings_allocations',
         where: 'account_id = ?',

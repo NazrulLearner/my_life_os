@@ -6,6 +6,8 @@ import 'core/i18n/language_scope.dart';
 import 'core/theme/app_theme.dart';
 import 'features/app_lock/presentation/providers/app_lock_provider.dart';
 import 'features/app_lock/presentation/screens/lock_screen.dart';
+import 'features/documents/presentation/providers/document_provider.dart';
+import 'features/finance/presentation/providers/bill_provider.dart';
 import 'features/finance/presentation/providers/savings_reminder_provider.dart';
 import 'features/planner/presentation/providers/task_provider.dart';
 import 'features/recurring/presentation/providers/recurring_provider.dart';
@@ -13,7 +15,8 @@ import 'features/settings/presentation/providers/settings_provider.dart';
 import 'routing/app_router.dart';
 
 /// The root widget of My Life OS: sets the theme and the navigation.
-/// It also refreshes the savings, task and recurring (rent) reminders
+/// It also refreshes the savings, task, recurring (rent),
+/// document expiry and bill due reminders
 /// when the app opens or comes back to the front, so they stay up to date.
 ///
 /// App lock: when the owner has turned it on, a PIN pad covers the app
@@ -74,6 +77,8 @@ class _MyLifeOsAppState extends ConsumerState<MyLifeOsApp>
     syncTaskReminders(ref.read(taskReminderServiceProvider));
     // Also creates this month's pending recurring months (ask first).
     syncRecurringReminders(ref.read(recurringReminderServiceProvider));
+    syncDocumentReminders(ref.read(documentReminderServiceProvider));
+    syncBillReminders(ref.read(billReminderServiceProvider));
   }
 
   @override

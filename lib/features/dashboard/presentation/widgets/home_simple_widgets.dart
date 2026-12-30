@@ -397,6 +397,8 @@ class HomeRecentRows extends StatelessWidget {
                                 ? context.tr('Transfer', 'স্থানান্তর')
                                 : item.type.isLoan
                                 ? context.tr('Dena-Paona', 'দেনা-পাওনা')
+                                : item.type.isAdjustment
+                                ? context.tr('Cash milano', 'ক্যাশ মিলানো')
                                 : (item.categoryName ??
                                       context.tr(
                                         'No category',
@@ -439,6 +441,8 @@ class HomeRecentRows extends StatelessWidget {
     // but is neither income nor expense.
     TransactionType.loanOut => colors.transfer,
     TransactionType.loanIn => colors.transfer,
+    TransactionType.adjustmentIn => colors.transfer,
+    TransactionType.adjustmentOut => colors.transfer,
   };
 
   String _sign(TransactionType type) => switch (type) {
@@ -447,5 +451,7 @@ class HomeRecentRows extends StatelessWidget {
     TransactionType.transfer => '',
     TransactionType.loanOut => '-',
     TransactionType.loanIn => '+',
+    TransactionType.adjustmentIn => '+',
+    TransactionType.adjustmentOut => '-',
   };
 }

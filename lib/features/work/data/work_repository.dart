@@ -332,19 +332,21 @@ ORDER BY last_work DESC, person_name
     return (rows.first['c'] as num).toInt();
   }
 
-  /// Deletes a job ONLY when no entries link to it. With entries the
-  /// history must stay, so archive is the way (explained in message).
+  /// Deletes a job ONLY when no entries or salary slips link to
+  /// it. With history the record must stay, so archive is the way
+  /// (explained in message).
   Future<void> deleteJob(int id) async {
     final db = await _appDatabase.database;
     await db.transaction((txn) async {
       final linked = await txn.rawQuery(
-        'SELECT COUNT(*) AS c FROM work_entries WHERE job_id = ?',
-        [id],
+        'SELECT (SELECT COUNT(*) FROM work_entries WHERE job_id = ?) '
+        '+ (SELECT COUNT(*) FROM salary_slips WHERE job_id = ?) AS c',
+        [id, id],
       );
       final count = (linked.first['c'] as num).toInt();
       if (count > 0) {
         throw InvalidWorkException(
-          '$count ${count == 1 ? 'entry is' : 'entries are'} linked to '
+          '$count ${count == 1 ? 'record is' : 'records are'} linked to '
           'this job, so it cannot be deleted. Archive it instead — '
           'the history stays and it leaves the active list.',
         );

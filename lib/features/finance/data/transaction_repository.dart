@@ -22,13 +22,17 @@ SELECT t.id, t.type, t.amount_minor, t.occurred_on, t.note,
        t.account_id, t.to_account_id, t.category_id,
        a.name AS account_name, ta.name AS to_account_name,
        c.name AS category_name,
-       COALESCE(l.id, lp.loan_id) AS loan_id
+       COALESCE(l.id, lp.loan_id) AS loan_id,
+       bp.bill_id AS bill_id,
+       ss.id AS salary_slip_id
 FROM transactions t
 JOIN accounts a ON a.id = t.account_id
 LEFT JOIN accounts ta ON ta.id = t.to_account_id
 LEFT JOIN categories c ON c.id = t.category_id
 LEFT JOIN loans l ON l.transaction_id = t.id
 LEFT JOIN loan_payments lp ON lp.transaction_id = t.id
+LEFT JOIN bill_payments bp ON bp.transaction_id = t.id
+LEFT JOIN salary_slips ss ON ss.transaction_id = t.id
 ORDER BY t.occurred_on DESC, t.id DESC
 ''';
 
@@ -50,6 +54,8 @@ ORDER BY t.occurred_on DESC, t.id DESC
             categoryName: row['category_name'] as String?,
             note: row['note'] as String?,
             loanId: row['loan_id'] as int?,
+            billId: row['bill_id'] as int?,
+            salarySlipId: row['salary_slip_id'] as int?,
           ),
         )
         .toList();
@@ -160,10 +166,11 @@ ORDER BY t.occurred_on DESC, t.id DESC
   }
 
   /// A transaction owned by a remittance (its expense), a work
-  /// receipt (its income), a confirmed recurring month or a
-  /// Dena-Paona loan/payment is edited and deleted from that screen,
-  /// never on its own: changing it here would make the record and
-  /// the account balance disagree.
+  /// receipt (its income), a confirmed recurring month, a
+  /// Dena-Paona loan/payment, a Cash milano reconciliation, a bill
+  /// payment or a salary slip is edited and deleted from that
+  /// screen, never on its own: changing it here would make the
+  /// record and the account balance disagree.
   Future<void> _ensureNotLinkedTransaction(Transaction txn, int id) async {
     final remittance = await txn.query(
       'remittances',
@@ -211,6 +218,45 @@ ORDER BY t.occurred_on DESC, t.id DESC
         'Edit or delete it from Finance > Dena-Paona.',
       );
     }
+    final cash = await txn.query(
+      'cash_reconciliations',
+      columns: ['id'],
+      where: 'transaction_id = ?',
+      whereArgs: [id],
+      limit: 1,
+    );
+    if (cash.isNotEmpty) {
+      throw const InvalidTransactionException(
+        'This is a Cash milano adjustment. '
+        'Delete it from Finance > Cash milano, which reverses it.',
+      );
+    }
+    final billPayment = await txn.query(
+      'bill_payments',
+      columns: ['id'],
+      where: 'transaction_id = ?',
+      whereArgs: [id],
+      limit: 1,
+    );
+    if (billPayment.isNotEmpty) {
+      throw const InvalidTransactionException(
+        'This expense belongs to a bill payment. '
+        'Edit or delete it from Finance > Bill calendar.',
+      );
+    }
+    final salarySlip = await txn.query(
+      'salary_slips',
+      columns: ['id'],
+      where: 'transaction_id = ?',
+      whereArgs: [id],
+      limit: 1,
+    );
+    if (salarySlip.isNotEmpty) {
+      throw const InvalidTransactionException(
+        'This income belongs to a salary slip. '
+        'Edit or delete it from Work > Salary slips.',
+      );
+    }
     final recurring = await txn.query(
       'recurring_occurrences',
       columns: ['id'],
@@ -238,6 +284,13 @@ ORDER BY t.occurred_on DESC, t.id DESC
       // together with their loan/payment record.
       throw const InvalidTransactionException(
         'Loan money is recorded from Finance > Dena-Paona.',
+      );
+    }
+    if (type.isAdjustment) {
+      // Adjustment movements are created only by Cash milano,
+      // together with their reconciliation record and reason.
+      throw const InvalidTransactionException(
+        'Cash adjustments are recorded from Finance > Cash milano.',
       );
     }
     if (amountMinor <= 0) {

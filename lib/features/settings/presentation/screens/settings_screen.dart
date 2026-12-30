@@ -9,8 +9,8 @@ import '../../../app_lock/presentation/providers/app_lock_provider.dart';
 import '../providers/settings_provider.dart';
 
 /// Shown in the Settings header and About section.
-/// Keep in step with `version:` in pubspec.yaml (1.1.2+5).
-const String appVersionLabel = '1.1.2';
+/// Keep in step with `version:` in pubspec.yaml (1.2.0+15).
+const String appVersionLabel = '1.2.0';
 
 /// Settings: profile-style header, then grouped sections —
 /// Notifications, Security, Data, About.

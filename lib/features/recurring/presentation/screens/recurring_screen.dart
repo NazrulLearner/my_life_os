@@ -694,6 +694,8 @@ class _RuleTile extends ConsumerWidget {
               TransactionType.transfer => 'ট্রান্সফার',
               TransactionType.loanOut => 'দেনা-পাওনা (গেছে)',
               TransactionType.loanIn => 'দেনা-পাওনা (এসেছে)',
+              TransactionType.adjustmentIn => 'ক্যাশ মিলানো (বেড়েছে)',
+              TransactionType.adjustmentOut => 'ক্যাশ মিলানো (কমেছে)',
             }),
             if (rule.amountMinor != null) Money.format(rule.amountMinor!),
             if (rule.amountVaries)
